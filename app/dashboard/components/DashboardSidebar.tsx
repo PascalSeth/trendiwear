@@ -150,6 +150,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ role, onToggle, col
               { label: 'Categories', href: '/dashboard/catalogue/category', icon: Warehouse },
               { label: 'Collections', href: '/dashboard/catalogue/collections', icon: Layers },
               { label: 'Products', href: '/dashboard/catalogue/products', icon: Shirt },
+              { label: 'Showcase', href: '/dashboard/showcase', icon: Star },
             ],
           },
           { label: 'Orders', href: '/dashboard/orders', icon: ShoppingCart },

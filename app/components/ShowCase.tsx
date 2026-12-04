@@ -1,31 +1,25 @@
-'use client'
-import { LoadingMarker } from '@/app/components/LoadingOverlay';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronLeft, ChevronRight, Play, Pause, Star } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  Star,
+} from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Image from 'next/image';
+import Link from 'next/link';
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { WishlistButton } from '@/components/ui/wishlist-button';
 import { AddToCartButton } from '@/components/ui/add-to-cart-button';
 import { Skeleton } from '@/components/ui/skeleton';
-
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  currency: string;
-  image: string;
-  category: string;
-  rating: number;
-  reviews: number;
-  badge?: string;
-  description: string;
-  seller: string;
-  seller_url: string;
-  seller_image: string;
-  isTrendiZip: boolean;
-  isPreorder: boolean;
-}
 
 interface APIProduct {
   id: string;
@@ -36,10 +30,7 @@ interface APIProduct {
   description: string | null;
   tags: string[];
   isTrendiZip: boolean;
-  categories: {
-    id: string;
-    name: string;
-  }[];
+  categories: { id: string; name: string }[];
   professional: {
     id: string;
     firstName: string;
@@ -53,386 +44,532 @@ interface APIProduct {
       slug?: string;
     };
   };
-  _count: {
-    wishlistItems: number;
-    orderItems: number;
-    reviews: number;
-  };
+  _count: { wishlistItems: number; orderItems: number; reviews: number };
   isPreorder: boolean;
   averageRating: number;
 }
 
-function LuxuryShowcase({ initialProducts }: { initialProducts?: APIProduct[] }) {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [direction, setDirection] = useState<'left' | 'right'>('right');
-  const [autoPlay, setAutoPlay] = useState(true);
-  const autoplayRef = useRef<NodeJS.Timeout>();
-
-  const mapApiProduct = useCallback((p: APIProduct) => {
-    const isTrendiZip = p.isTrendiZip || p.professional?.role === 'SUPER_ADMIN';
-    const sellerName = isTrendiZip 
+function mapProduct(p: APIProduct) {
+  const official = p.isTrendiZip || p.professional?.role === 'SUPER_ADMIN';
+  const profile = p.professional?.professionalProfile;
+  const sellerId = profile?.slug || p.professional?.id;
+  return {
+    id: p.id,
+    name: p.name,
+    price: p.price,
+    currency: p.currency || 'GHS',
+    image: p.images?.[0] || '/placeholder.jpg',
+    category: p.categories?.[0]?.name || 'Fashion',
+    description: p.description || '',
+    rating: p.averageRating || 0,
+    reviews: p._count?.reviews || 0,
+    badge: p.isPreorder ? 'Pre-order' : p.tags?.[0],
+    seller: official
       ? 'TrendiZip'
-      : p.professional?.professionalProfile?.businessName || 
-        `${p.professional?.firstName || ''} ${p.professional?.lastName || ''}`.trim() || 
-        'Seller';
-    const sellerImage = isTrendiZip
-      ? '/logo3d.jpg'
-      : p.professional?.professionalProfile?.businessImage || '/placeholder-avatar.jpg';
-    const sellerUrl = isTrendiZip
-      ? '/'
-      : p.professional?.professionalProfile?.slug 
-        ? `/tz/${p.professional.professionalProfile.slug}`
-        : `/tz/${p.professional?.id}`;
-
-    return {
-      id: p.id,
-      name: p.name,
-      price: p.price,
-      currency: p.currency || 'GHS',
-      image: p.images?.[0] || '/placeholder.jpg',
-      category: p.categories?.[0]?.name || 'Fashion',
-      rating: p.averageRating || 0,
-      reviews: p._count?.reviews || 0,
-      description: p.description || '',
-      seller: sellerName,
-      seller_url: sellerUrl,
-      seller_image: sellerImage,
-      isTrendiZip,
-      isPreorder: p.isPreorder || false,
-      badge: p.isPreorder ? "Pre-order" : (p.tags?.[0] || undefined),
-    };
-  }, []);
-
-  // Hydrate from server or fetch on client
-  useEffect(() => {
-    if (initialProducts && initialProducts.length > 0) {
-      const mapped = initialProducts.map(mapApiProduct);
-      setProducts(mapped);
-      setLoading(false);
-      return;
-    }
-
-    const fetchProducts = async () => {
-      try {
-        const response = await fetch('/api/showcase-products');
-        if (!response.ok) throw new Error('Failed to fetch');
-        const data: APIProduct[] = await response.json();
-        
-        const mappedProducts = data.map(mapApiProduct);
-        setProducts(mappedProducts);
-      } catch (error) {
-        console.error('Error fetching showcase products:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, [initialProducts, mapApiProduct]);
-
-  const moveSlide = useCallback((newDirection: 'left' | 'right') => {
-    if (products.length === 0) return;
-    setDirection(newDirection);
-    setCurrentIndex(prev => 
-      newDirection === 'right' 
-        ? (prev + 1) % products.length 
-        : (prev - 1 + products.length) % products.length
-    );
-  }, [products.length]);
-
-  useEffect(() => {
-    if (!autoPlay || products.length === 0) return;
-    autoplayRef.current = setInterval(() => moveSlide('right'), 6000);
-    return () => clearInterval(autoplayRef.current);
-  }, [autoPlay, moveSlide, products.length]);
-
-  // Loading state
-  if (loading) {
-    return <><LoadingMarker /><div className="relative pt-18 sm:pt-20 lg:pt-22 pb-10 sm:pb-12 lg:pb-14 bg-[#FAFAF9] text-stone-900 font-sans overflow-hidden border-b border-stone-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          {/* Control Bar Skeleton */}
-          <div className="flex justify-between items-center pb-3.5 sm:pb-4 mb-5 sm:mb-7 border-b border-stone-200/80">
-            <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-stone-900" />
-              <span className="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-stone-500 font-medium">Showcase</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-3 w-16 bg-stone-200/70" />
-              <div className="h-3 w-px bg-stone-200" />
-              <Skeleton className="h-3 w-12 bg-stone-200/70" />
-            </div>
-          </div>
-
-          {/* Main Grid Skeleton */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-center">
-            {/* Left Image Skeleton */}
-            <div className="lg:col-span-7 w-full">
-              <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-[4/3] max-h-[440px] bg-stone-100 rounded-2xl overflow-hidden border border-stone-200/90 shadow-2xs">
-                <Skeleton className="w-full h-full rounded-none bg-stone-200/70" />
-                <div className="absolute bottom-3.5 right-3.5 w-16 h-20 sm:w-18 sm:h-22 rounded-xl overflow-hidden border-2 border-white shadow-md">
-                  <Skeleton className="w-full h-full rounded-none bg-stone-300/80" />
-                </div>
-              </div>
-              <div className="flex gap-1.5 justify-center mt-3 sm:mt-3.5">
-                {[...Array(5)].map((_, i) => (
-                  <Skeleton key={i} className={`h-1 rounded-full ${i === 0 ? 'w-7 bg-stone-400' : 'w-2 bg-stone-200'}`} />
-                ))}
-              </div>
-            </div>
-
-            {/* Right Information Skeleton */}
-            <div className="lg:col-span-5 flex flex-col justify-center space-y-4 sm:space-y-4.5">
-              <div>
-                <Skeleton className="h-3 w-24 bg-stone-200/70 mb-2" />
-                <Skeleton className="h-8 sm:h-10 w-4/5 bg-stone-200/80 mb-1" />
-                <Skeleton className="h-4 w-1/2 bg-stone-200/50" />
-              </div>
-
-              <div className="flex items-baseline justify-between border-b border-stone-200/80 pb-3">
-                <Skeleton className="h-7 w-28 bg-stone-200/80" />
-                <Skeleton className="h-4 w-16 bg-stone-200/60" />
-              </div>
-
-              {/* Seller Card Skeleton */}
-              <div className="p-3 bg-white/70 border border-stone-200/70 rounded-xl flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Skeleton className="w-9 h-9 rounded-full bg-stone-200" />
-                  <div className="space-y-1">
-                    <Skeleton className="h-3.5 w-24 bg-stone-200/80" />
-                    <Skeleton className="h-2.5 w-16 bg-stone-200/60" />
-                  </div>
-                </div>
-                <Skeleton className="h-6 w-14 rounded-full bg-stone-100" />
-              </div>
-
-              {/* Action Buttons Skeleton */}
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <Skeleton className="h-11 rounded-xl bg-stone-200/70" />
-                <Skeleton className="h-11 rounded-xl bg-stone-900/40" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div></>;
-  }
-
-  // Empty state
-  if (products.length === 0) {
-    return (
-      <div className="relative py-16 bg-[#FAFAF9] flex items-center justify-center">
-        <div className="text-center max-w-md px-6">
-          <h2 className="text-lg font-medium text-stone-900 mb-1">No products in showcase</h2>
-          <p className="text-stone-500 text-xs">Featured products will appear here.</p>
-        </div>
-      </div>
-    );
-  }
-
-  const product = products[currentIndex];
-  const nextProduct = products[(currentIndex + 1) % products.length];
-
-  return (
-    <div className="relative pt-18 sm:pt-20 lg:pt-22 pb-10 sm:pb-12 lg:pb-14 bg-[#FAFAF9] text-stone-900 font-sans selection:bg-stone-900 selection:text-stone-50 overflow-hidden border-b border-stone-200/70">
-      
-      {/* Background Subtle Radial Accent */}
-      <div className="absolute inset-0 pointer-events-none opacity-20" 
-        style={{ backgroundImage: 'radial-gradient(#d6d3d1 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
-        {/* Section Control Bar */}
-        <div className="flex justify-between items-center pb-3.5 sm:pb-4 mb-5 sm:mb-7 border-b border-stone-200/80">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-stone-900" />
-            <span className="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-stone-500 font-medium">Showcase</span>
-          </div>
-
-          <div className="flex items-center gap-3.5">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-stone-400">
-              {String(currentIndex + 1).padStart(2, '0')} / {String(products.length).padStart(2, '0')}
-            </span>
-            <div className="h-3 w-px bg-stone-200" />
-            <button
-              onClick={() => setAutoPlay(!autoPlay)}
-              className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-stone-500 hover:text-stone-900 transition-colors"
-            >
-              {autoPlay ? <Pause size={11} /> : <Play size={11} />}
-              <span className="hidden sm:inline">{autoPlay ? 'Pause' : 'Auto'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Main Showcase Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-center">
-          
-          {/* Left: Product Image Card (7 cols) */}
-          <div className="lg:col-span-7 w-full">
-            <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-[4/3] max-h-[440px] bg-stone-100 rounded-2xl overflow-hidden border border-stone-200/90 shadow-2xs">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={product.id}
-                  initial={{ opacity: 0, x: direction === 'right' ? 24 : -24 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: direction === 'right' ? -24 : 24 }}
-                  transition={{ duration: 0.45, ease: "easeOut" }}
-                  className="w-full h-full relative"
-                >
-                  <Image
-                    src={product.image}
-                    alt={product.name}
-                    fill
-                    className="object-cover"
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 55vw"
-                  />
-                </motion.div>
-              </AnimatePresence>
-
-              {/* Navigation Arrows */}
-              <button 
-                onClick={() => moveSlide('left')} 
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 p-2 bg-white/70 hover:bg-white border border-stone-200/60 rounded-full backdrop-blur-xs transition-all text-stone-800 shadow-2xs z-20"
-                aria-label="Previous product"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button 
-                onClick={() => moveSlide('right')} 
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 bg-white/70 hover:bg-white border border-stone-200/60 rounded-full backdrop-blur-xs transition-all text-stone-800 shadow-2xs z-20"
-                aria-label="Next product"
-              >
-                <ChevronRight size={16} />
-              </button>
-
-              {/* Badges */}
-              {product.badge && (
-                <div className="absolute top-3.5 left-3.5 bg-stone-900/90 text-white px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider rounded-full backdrop-blur-xs border border-white/15 z-20">
-                  {product.badge}
-                </div>
-              )}
-
-              <WishlistButton
-                productId={product.id}
-                variant="overlay"
-                className="absolute top-3.5 right-3.5 p-2 bg-white/70 hover:bg-white border border-stone-200/60 rounded-full backdrop-blur-xs transition-all shadow-2xs z-20"
-              />
-
-              {/* Next Product Thumbnail Preview */}
-              <div 
-                className="absolute bottom-3.5 right-3.5 w-16 h-20 sm:w-18 sm:h-22 rounded-xl overflow-hidden border-2 border-white shadow-md cursor-pointer group/next z-20 transition-transform duration-300 hover:scale-105"
-                onClick={() => moveSlide('right')}
-                title={`Next: ${nextProduct.name}`}
-              >
-                <div className="relative w-full h-full">
-                  <Image src={nextProduct.image} alt={nextProduct.name} fill className="object-cover" sizes="72px" />
-                  <div className="absolute inset-0 bg-black/25 group-hover/next:bg-black/10 transition-colors flex items-center justify-center">
-                    <span className="text-[8px] font-mono text-white uppercase tracking-widest bg-black/60 px-1.5 py-0.5 rounded backdrop-blur-xs">Next</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Pagination Line / Indicator */}
-            <div className="flex gap-1.5 justify-center mt-3 sm:mt-3.5">
-              {products.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    setDirection(idx > currentIndex ? 'right' : 'left');
-                    setCurrentIndex(idx);
-                  }}
-                  className={`h-1 rounded-full transition-all duration-300 ${idx === currentIndex ? 'w-7 bg-stone-900' : 'w-2 bg-stone-300 hover:bg-stone-400'}`}
-                  aria-label={`Go to slide ${idx + 1}`}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Right: Product Information Column (5 cols) */}
-          <div className="lg:col-span-5 flex flex-col justify-center space-y-4 sm:space-y-4.5">
-            
-            {/* Category & Title */}
-            <div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-stone-500 font-medium block mb-1.5">
-                {product.category}
-              </span>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-medium text-stone-900 leading-tight tracking-tight">
-                {product.name}
-              </h2>
-            </div>
-
-            {/* Price & Rating Bar */}
-            <div className="flex items-baseline justify-between border-b border-stone-200/80 pb-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-xs font-mono text-stone-500">{product.currency}</span>
-                <span className="text-xl sm:text-2xl font-serif font-semibold text-stone-900">
-                  {product.price.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-stone-700">
-                <Star size={13} className="fill-stone-900 text-stone-900" />
-                <span className="text-xs font-mono font-medium">{product.rating > 0 ? product.rating.toFixed(1) : 'New'}</span>
-                <span className="text-[10px] font-mono text-stone-400">({product.reviews})</span>
-              </div>
-            </div>
-
-            {/* Description */}
-            {product.description && (
-              <p className="text-xs sm:text-sm text-stone-600 font-light leading-relaxed line-clamp-2 sm:line-clamp-3">
-                {product.description}
-              </p>
-            )}
-
-            {/* Seller Compact Card */}
-            <div className="rounded-xl border border-stone-200/80 bg-white/70 p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-2xs">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-stone-200 relative shrink-0 bg-stone-100">
-                  <Image 
-                    src={product.seller_image} 
-                    alt={product.seller} 
-                    fill
-                    className="object-cover" 
-                    sizes="40px"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-serif text-sm font-medium text-stone-900 truncate">{product.seller}</h3>
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-stone-400 truncate">
-                    {product.isTrendiZip ? 'Official Store' : 'Verified Artisan'}
-                  </p>
-                </div>
-              </div>
-              
-              {!product.isTrendiZip && (
-                <Link 
-                  href={product.seller_url} 
-                  className="text-[10px] font-mono uppercase tracking-wider text-stone-900 border-b border-stone-300 hover:border-stone-900 transition-colors shrink-0"
-                >
-                  Visit
-                </Link>
-              )}
-            </div>
-
-            {/* CTA Action */}
-            <div className="pt-1">
-              <AddToCartButton
-                productId={product.id}
-                variant="primary"
-                className="w-full bg-stone-900 hover:bg-black text-white py-3 px-6 rounded-full font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-xs"
-              />
-            </div>
-
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-  );
+      : profile?.businessName ||
+        `${p.professional?.firstName || ''} ${p.professional?.lastName || ''}`.trim() ||
+        'Seller',
+    sellerImage: official ? '/logo3d.jpg' : profile?.businessImage || '/placeholder-avatar.jpg',
+    sellerUrl: official ? '/' : sellerId ? `/tz/${sellerId}` : null,
+    official,
+  };
 }
 
-export default LuxuryShowcase;
+type Product = ReturnType<typeof mapProduct>;
+const formatCount = (n: number) => String(n).padStart(2, '0');
+
+export default function LuxuryShowcase({ initialProducts }: { initialProducts?: APIProduct[] }) {
+  const [products, setProducts] = useState<Product[]>(() => initialProducts?.map(mapProduct) || []);
+  const [loading, setLoading] = useState(!initialProducts?.length);
+  const [error, setError] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [autoplay, setAutoplay] = useState(true);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [request, setRequest] = useState(0);
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (initialProducts?.length) {
+      setProducts(initialProducts.map(mapProduct));
+      setLoading(false);
+      setError(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLoading(true);
+    setError(false);
+    async function load() {
+      try {
+        const response = await fetch('/api/showcase-products', { signal: controller.signal });
+        if (!response.ok) throw new Error('Failed to fetch showcase products');
+        const data: APIProduct[] = await response.json();
+        if (!controller.signal.aborted) setProducts(data.map(mapProduct));
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          console.error('Error fetching showcase products:', err);
+          setError(true);
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [initialProducts, request]);
+
+  const move = useCallback(
+    (delta: number) => {
+      if (products.length > 1) setCurrentIndex((i) => (i + delta + products.length) % products.length);
+    },
+    [products.length]
+  );
+
+  useEffect(() => {
+    if (loading || !autoplay || hovered || focused || reducedMotion || products.length < 2) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) move(1);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [loading, autoplay, hovered, focused, reducedMotion, products.length, move]);
+
+  const index = products.length ? currentIndex % products.length : 0;
+  const product = products[index];
+  const previews = Array.from({ length: Math.min(products.length, 4) }, (_, offset) => {
+    const i = (Math.floor(index / 4) * 4 + offset) % products.length;
+    return { item: products[i], i };
+  });
+
+  // Next 2 items for the mini "Next Looks" cards on the right
+  const nextLooks =
+    products.length > 1
+      ? [1, 2]
+          .filter((offset) => offset < products.length)
+          .map((offset) => {
+            const i = (index + offset) % products.length;
+            return { item: products[i], i };
+          })
+      : [];
+
+  const manualMove = (delta: number) => {
+    setAutoplay(false);
+    move(delta);
+  };
+  const selectProduct = (i: number) => {
+    setAutoplay(false);
+    setCurrentIndex(i);
+  };
+
+  return (
+    <section
+      aria-label="TrendiZip fashion showcase"
+      className="mx-auto w-full max-w-[1440px] px-3 pt-[64px] pb-3 sm:px-5 sm:pt-[70px] lg:px-8"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
+    >
+      {loading && <LoadingMarker />}
+
+      {/* ── MAIN ROUNDED DARK WINE CAMPAIGN STAGE ── */}
+      <div className="relative overflow-hidden rounded-[22px] bg-[#16060B] text-white shadow-[0_24px_55px_-25px_rgba(107,29,47,0.45)] sm:rounded-[26px]">
+        {/* Atmospheric Radial Wine Glow & Watermark */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[24px] sm:rounded-[30px]">
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 46% 45%, rgba(168, 42, 72, 0.72) 0%, rgba(92, 22, 40, 0.85) 36%, #1B070D 74%, #120408 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-y-0 inset-x-[-10%] bg-gradient-to-b from-white/[0.08] via-white/[0.02] to-transparent"
+            style={{ clipPath: 'polygon(20% 0%, 34% 0%, 62% 100%, 36% 100%)' }}
+          />
+          <div className="absolute right-[12%] top-1/2 -translate-y-1/2 font-black text-[130px] lg:text-[180px] leading-none tracking-tighter text-white/[0.03] select-none hidden lg:block">
+            TZ
+          </div>
+        </div>
+
+        <div className="relative z-10 grid min-w-0 grid-cols-1 lg:grid-cols-[auto_minmax(0,0.85fr)_minmax(0,1fr)_minmax(310px,0.95fr)] items-stretch">
+
+          {/* ── 1. LEFT VERTICAL THUMBNAIL RAIL + VERTICAL TITLE ── */}
+          <div className="hidden lg:flex items-center gap-2.5 border-r border-white/10 py-4 pl-4 pr-3">
+            {products.length > 1 && !loading && (
+              <nav aria-label="Choose a featured product" className="flex flex-col gap-2">
+                {previews.map(({ item, i }) => {
+                  const isActive = i === index;
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      onClick={() => selectProduct(i)}
+                      aria-current={isActive ? 'true' : undefined}
+                      aria-label={`Show ${item.name}`}
+                      title={item.name}
+                      className="group flex flex-col items-start gap-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300 rounded-md"
+                    >
+                      <span
+                        className={`text-[8.5px] font-mono font-semibold tabular-nums ${
+                          isActive ? 'text-rose-200' : 'text-white/45 group-hover:text-white/80'
+                        }`}
+                      >
+                        {formatCount(i + 1)}
+                      </span>
+                      <span
+                        className={`relative block h-9 w-9 overflow-hidden rounded-lg border transition-all ${
+                          isActive
+                            ? 'border-rose-300 ring-2 ring-rose-300/35 bg-white/15 scale-105'
+                            : 'border-white/15 bg-white/5 opacity-70 group-hover:opacity-100 group-hover:border-white/50'
+                        }`}
+                      >
+                        <Image src={item.image} alt="" fill sizes="36px" className="object-cover" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+
+            <div className="flex h-full flex-col items-center justify-between py-1">
+              <span className="[writing-mode:vertical-rl] rotate-180 text-2xl font-black uppercase tracking-[-0.04em] text-white/90 leading-none">
+                SHOWCASE
+              </span>
+              <span className="text-[8px] font-mono uppercase tracking-[0.2em] text-white/40 [writing-mode:vertical-rl] rotate-180">
+                Accra · GH
+              </span>
+            </div>
+          </div>
+
+          {/* ── 2. EDITORIAL COPY + TRENDING AVATAR PILL ── */}
+          <div className="flex flex-col justify-between gap-4 p-4 sm:p-5 lg:py-5 lg:px-5">
+            <div>
+              <span className="text-[9.5px] font-mono font-semibold uppercase tracking-[0.22em] text-rose-300 block mb-1.5">
+                New Arrivals
+              </span>
+              <h1 className="font-serif text-xl sm:text-2xl lg:text-[28px] font-normal leading-[1.08] tracking-tight text-white">
+                Styles for{' '}
+                <em className="italic text-rose-200">Every</em> Vibe
+              </h1>
+              <p className="mt-2 text-xs leading-relaxed text-white/75 max-w-[240px]">
+                Classic, bespoke, or contemporary — discover handcrafted pieces tailored to turn heads.
+              </p>
+
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/shopping"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#7F1D32] hover:bg-[#99243D] px-3.5 py-1.5 text-xs font-semibold text-white shadow-md transition-all group"
+                >
+                  <span>Shop Now</span>
+                  <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
+                    <ArrowRight size={10} />
+                  </span>
+                </Link>
+                <Link
+                  href="/discover"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 px-3 py-1.5 text-xs font-medium text-white/90 transition-colors"
+                >
+                  <span>Discover</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Bottom-Left Trending Looks Avatar Cluster */}
+            {products.length > 0 && !loading && (
+              <div className="hidden sm:inline-flex items-center gap-2.5 self-start rounded-xl border border-white/15 bg-white/[0.06] backdrop-blur-md px-3 py-2">
+                <div className="flex -space-x-2">
+                  {previews.slice(0, 3).map(({ item, i }) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      onClick={() => selectProduct(i)}
+                      aria-label={`Select ${item.name}`}
+                      className="relative h-7 w-7 overflow-hidden rounded-full border-2 border-[#2D0A14] bg-white/10 hover:scale-110 transition-transform"
+                    >
+                      <Image src={item.image} alt="" fill sizes="28px" className="object-cover" />
+                    </button>
+                  ))}
+                </div>
+                <div className="leading-tight">
+                  <p className="text-[10.5px] font-semibold text-white">Trending Looks</p>
+                  <p className="text-[9.5px] text-rose-200/80">{products.length} curated pieces</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── 3. CENTER HERO PRODUCT SPOTLIGHT ── */}
+          <div className="relative flex items-center justify-center px-4 py-3 lg:py-4">
+            <div className="relative w-full max-w-[260px] sm:max-w-[290px] lg:max-w-none h-[210px] sm:h-[250px] lg:h-[300px] rounded-t-full rounded-b-[22px] overflow-hidden border border-white/20 bg-gradient-to-b from-[#6B1D2F]/55 via-[#3B0D19]/75 to-[#1A060C]/90 shadow-[0_20px_40px_-12px_rgba(0,0,0,0.55)]">
+              {/* Soft Floor Shadow */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-[10%] bottom-4 h-8 rounded-full bg-black/60 blur-xl"
+              />
+
+              {loading ? (
+                <Skeleton className="absolute inset-4 rounded-t-full rounded-b-2xl bg-white/15" />
+              ) : product ? (
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={product.id}
+                    initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.95, y: reducedMotion ? 0 : 10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.97 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative h-full w-full p-4 sm:p-5"
+                  >
+                    <Image
+                      src={product.image}
+                      alt={product.name}
+                      fill
+                      priority
+                      sizes="(max-width: 640px) 85vw, (max-width: 1024px) 50vw, 32vw"
+                      className="object-contain drop-shadow-[0_22px_32px_rgba(10,2,5,0.65)]"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              ) : (
+                <div className="grid h-full place-items-center px-6 text-center text-xs text-rose-100/70">
+                  More style is on the way.
+                </div>
+              )}
+
+              {product && !loading && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[10px] font-mono font-medium tabular-nums text-white backdrop-blur-md">
+                  {formatCount(index + 1)} / {formatCount(products.length)}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ── 4. RIGHT INTERACTIVE PRODUCT PANEL ── */}
+          <div className="flex min-w-0 flex-col justify-between gap-2.5 border-t border-white/10 bg-black/25 p-4 sm:p-5 lg:border-t-0 lg:border-l lg:rounded-r-[26px]">
+            {loading ? (
+              <div aria-busy="true" className="flex min-h-[260px] flex-col justify-center gap-3.5">
+                <Skeleton className="h-5 w-24 bg-white/15 rounded-full" />
+                <Skeleton className="h-8 w-36 bg-white/15" />
+                <Skeleton className="h-6 w-4/5 bg-white/15" />
+                <Skeleton className="h-11 w-full bg-white/15 rounded-full" />
+              </div>
+            ) : !product ? (
+              <div className="flex min-h-[240px] flex-col justify-center gap-2">
+                <h2 className="font-serif text-xl text-white">
+                  {error ? 'Couldn’t load the drop.' : 'The next drop awaits.'}
+                </h2>
+                <p className="text-xs text-white/65">
+                  {error ? 'Please try again.' : 'Featured pieces will appear here.'}
+                </p>
+                {error && (
+                  <button
+                    type="button"
+                    onClick={() => setRequest((n) => n + 1)}
+                    className="mt-2 self-start rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#6B1D2F]"
+                  >
+                    Try again
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="min-w-0" aria-live={autoplay && !reducedMotion ? 'off' : 'polite'}>
+                  {/* Badge & Rating Row */}
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/35 bg-[#7F1D32]/50 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-rose-100">
+                      {product.badge || 'New Arrival'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-white/85">
+                      {product.rating > 0 ? (
+                        <>
+                          <Star size={12} className="fill-rose-300 text-rose-300" />
+                          <span>{product.rating.toFixed(1)}</span>
+                          <span className="text-[10px] text-white/50">({product.reviews})</span>
+                        </>
+                      ) : product.reviews ? (
+                        `${product.reviews} reviews`
+                      ) : (
+                        <span className="text-[10px] uppercase tracking-wider text-rose-200/80">
+                          {product.category}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+
+                  {/* Price & Name */}
+                  <motion.div
+                    key={product.id}
+                    initial={{ opacity: reducedMotion ? 1 : 0.45 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.25 }}
+                  >
+                    <div className="text-2xl sm:text-[28px] font-bold tracking-tight text-white tabular-nums leading-none">
+                      <span className="mr-1 text-xs font-medium text-rose-200">{product.currency}</span>
+                      {product.price.toFixed(2)}
+                    </div>
+                    <h2
+                      title={product.name}
+                      className="mt-1.5 line-clamp-1 font-serif text-lg sm:text-xl text-white/95"
+                    >
+                      {product.name}
+                    </h2>
+                  </motion.div>
+
+                  {/* Seller Info */}
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border border-white/25 bg-white/10">
+                        <Image src={product.sellerImage} alt="" fill sizes="28px" className="object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-white">{product.seller}</p>
+                        <p className="text-[9.5px] text-white/55">
+                          {product.official ? 'Official Store' : 'Verified Studio'}
+                        </p>
+                      </div>
+                    </div>
+                    {product.sellerUrl && (
+                      <Link
+                        href={product.sellerUrl}
+                        className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-rose-200 hover:text-white transition-colors"
+                      >
+                        <span>Store</span>
+                        <ArrowUpRight size={12} />
+                      </Link>
+                    )}
+                  </div>
+
+                  {/* Add to Cart + Wishlist Row */}
+                  <div className="mt-3.5 flex items-center gap-2">
+                    <div className="flex-1">
+                      <AddToCartButton
+                        key={product.id}
+                        productId={product.id}
+                        variant="primary"
+                        className="!flex !min-h-10 !w-full !items-center !justify-center !gap-2 !rounded-full !border-0 !bg-white !px-4 !py-2 !text-xs !font-bold !text-[#6B1D2F] !shadow-md !transition-all hover:!bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                      />
+                    </div>
+                    <WishlistButton
+                      key={`wish-${product.id}`}
+                      productId={product.id}
+                      variant="inline"
+                      size="sm"
+                      className="!grid !h-10 !w-10 !shrink-0 !place-items-center !rounded-full !border !border-white/25 !bg-white/10 !text-white hover:!bg-[#7F1D32] hover:!border-rose-300/40 !transition-colors"
+                    />
+                  </div>
+
+                  {/* 3 Feature Badges Row */}
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-2.5 text-center">
+                    <div className="flex flex-col items-center gap-0.5">
+                      <Sparkles size={12} className="text-rose-200" />
+                      <span className="text-[9px] leading-tight text-white/75">Unique Designs</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-0.5">
+                      <Award size={12} className="text-rose-200" />
+                      <span className="text-[9px] leading-tight text-white/75">Tailored Quality</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-0.5">
+                      <ShieldCheck size={12} className="text-rose-200" />
+                      <span className="text-[9px] leading-tight text-white/75">Verified Makers</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2 Mini Next-Look Cards + Carousel Controls */}
+                {products.length > 1 && (
+                  <div className="space-y-2 border-t border-white/10 pt-2.5">
+                    {nextLooks.length > 0 && (
+                      <div className="hidden sm:grid grid-cols-2 gap-2">
+                        {nextLooks.map(({ item, i }) => (
+                          <button
+                            type="button"
+                            key={item.id}
+                            onClick={() => selectProduct(i)}
+                            className="group relative flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] p-1 text-left transition-all"
+                          >
+                            <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md bg-white/10">
+                              <Image src={item.image} alt="" fill sizes="32px" className="object-cover" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[10px] font-semibold text-white">{item.name}</p>
+                              <p className="text-[9px] text-rose-200/80 tabular-nums">
+                                {item.currency} {item.price.toFixed(0)}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      {/* Mobile Thumbnail Strip */}
+                      <div className="flex items-center gap-1.5 lg:hidden">
+                        {previews.map(({ item, i }) => (
+                          <button
+                            type="button"
+                            key={item.id}
+                            aria-label={`Show ${item.name}`}
+                            aria-current={i === index ? 'true' : undefined}
+                            onClick={() => selectProduct(i)}
+                            className={`relative h-8 w-8 shrink-0 overflow-hidden rounded-md border ${
+                              i === index ? 'border-rose-300 ring-1 ring-rose-300' : 'border-white/20 opacity-70'
+                            }`}
+                          >
+                            <Image src={item.image} alt="" fill sizes="32px" className="object-cover" />
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Desktop Next Item Progress */}
+                      <div className="hidden lg:flex flex-1 items-center gap-2 text-[9.5px] font-mono uppercase tracking-wider text-white/65">
+                        <span className="shrink-0">Next Item</span>
+                        <span className="h-px flex-1 bg-white/20 overflow-hidden">
+                          <span
+                            className="block h-full bg-rose-300 transition-all duration-300"
+                            style={{ width: `${((index + 1) / products.length) * 100}%` }}
+                          />
+                        </span>
+                        <span className="tabular-nums text-white/90">
+                          {formatCount(index + 1)} / {formatCount(products.length)}
+                        </span>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={!!reducedMotion}
+                          onClick={() => setAutoplay((a) => !a)}
+                          aria-label={autoplay && !reducedMotion ? 'Pause slideshow' : 'Play slideshow'}
+                          className="grid h-8 w-7 place-items-center rounded-full text-white/60 hover:text-white disabled:opacity-35"
+                        >
+                          {autoplay && !reducedMotion ? <Pause size={13} /> : <Play size={13} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => manualMove(-1)}
+                          aria-label="Previous product"
+                          className="grid h-8 w-8 place-items-center rounded-full border border-white/25 text-white hover:bg-white/15 transition-colors"
+                        >
+                          <ChevronLeft size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => manualMove(1)}
+                          aria-label="Next product"
+                          className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#6B1D2F] hover:bg-rose-50 transition-colors shadow-sm"
+                        >
+                          <ChevronRight size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

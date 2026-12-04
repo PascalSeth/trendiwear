@@ -9,7 +9,7 @@ import {
   Sparkles, Upload, Download, X,
   ShoppingBag, Zap, Eye, EyeOff, Search, Shirt,
   Check, Sliders, ChevronRight, ChevronLeft,
-  Plus, Copy, RefreshCw, Wand2, Scissors, Maximize2,
+  Plus, Copy, Wand2, Scissors, Maximize2,
   Palette, SunMedium, ChevronDown,
   UserCheck, Crown, Flame, Wine, Briefcase, Palmtree,
   Store, Landmark, Camera, ShieldCheck, Type, Compass,

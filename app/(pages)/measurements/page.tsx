@@ -518,13 +518,3 @@ export default function MeasurementsPage() {
     </TooltipProvider>
   )
 }
-
-function Loader2({ className }: { className?: string }) {
-  return (
-    <div className={cn("relative flex items-center justify-center gap-1", className)}>
-       <div className="w-1 h-1 bg-current rounded-full animate-bounce [animation-duration:0.6s]" />
-       <div className="w-1 h-1 bg-current rounded-full animate-bounce [animation-delay:0.2s] [animation-duration:0.6s]" />
-       <div className="w-1 h-1 bg-current rounded-full animate-bounce [animation-delay:0.4s] [animation-duration:0.6s]" />
-    </div>
-  )
-}
