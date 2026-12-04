@@ -1,10 +1,11 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useMemo } from "react";
 import useSWR from 'swr';
 import Image from "next/image";
 import {
-  Truck, Package, Loader2, Search, 
+  Truck, Package,  Search, 
   Clock, LayoutGrid, List, CheckCircle2
 } from "lucide-react";
 import { toast } from 'sonner';
@@ -291,7 +292,7 @@ export default function OrdersDataTable() {
                 {isLoading ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-slate-400 font-bold">
-                      <Loader2 className="w-5 h-5 animate-spin mx-auto text-indigo-600 mb-2" />
+                      <LoadingMarker />
                       Loading Orders...
                     </td>
                   </tr>

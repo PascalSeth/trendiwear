@@ -1,10 +1,11 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { CheckCircle2, XCircle, Loader2, ArrowRight, Package, Clock } from 'lucide-react'
+import { CheckCircle2, XCircle,  ArrowRight, Package, Clock } from 'lucide-react'
 import Link from 'next/link'
 
 interface PaymentResult {
@@ -51,7 +52,7 @@ export default function PaymentCompletePage() {
         setResult(data)
 
         // Start redirect countdown on success
-        if (data.success) {
+        if (data.success && data.status === 'success') {
           const timer = setInterval(() => {
             setRedirectCount((prev) => {
               if (prev <= 1) {
@@ -82,9 +83,24 @@ export default function PaymentCompletePage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardContent className="flex flex-col items-center py-12">
-            <Loader2 className="w-12 h-12 animate-spin text-stone-900 mb-4" />
+            <LoadingMarker />
             <h2 className="text-xl font-serif text-stone-900 mb-2">Verifying Payment</h2>
             <p className="text-stone-500 text-center font-serif italic text-sm">Please wait while we confirm your payment with the seller...</p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (result?.status === 'refund_pending' || result?.status === 'refunded') {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="flex flex-col items-center py-8 gap-4">
+            <Clock className="w-12 h-12 text-amber-600" />
+            <h2 className="text-2xl font-bold">{result.status === 'refunded' ? 'Payment Refunded' : 'Refund Requested'}</h2>
+            <p className="text-center text-gray-500">{result.message}</p>
+            <Button asChild><Link href="/orders">View Orders</Link></Button>
           </CardContent>
         </Card>
       </div>
@@ -167,7 +183,7 @@ export default function PaymentCompletePage() {
 
             <div className="flex flex-col w-full gap-3">
               <Button onClick={() => window.location.reload()} className="w-full">
-                <Loader2 className="w-4 h-4 mr-2" />
+                <LoadingMarker />
                 Check Again
               </Button>
               

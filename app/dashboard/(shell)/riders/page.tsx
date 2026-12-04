@@ -1,9 +1,10 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect } from "react";
 import { 
   Plus, Truck, Phone, Hash, Car, 
-  Trash2, Loader2, Search,
+  Trash2,  Search,
   CheckCircle2, Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -196,7 +197,7 @@ export default function RidersPage() {
               <DialogFooter className="gap-2 sm:gap-0">
                 <Button type="button" variant="outline" size="sm" onClick={() => setIsAddDialogOpen(false)} className="h-8 text-xs rounded-lg">Cancel</Button>
                 <Button type="submit" size="sm" disabled={submitting} className="h-8 text-xs rounded-lg bg-slate-900 text-white hover:bg-slate-800">
-                  {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : <Truck className="w-3.5 h-3.5 mr-1.5" />}
+                  {submitting ? <LoadingMarker /> : <Truck className="w-3.5 h-3.5 mr-1.5" />}
                   Register Rider
                 </Button>
               </DialogFooter>
@@ -241,7 +242,7 @@ export default function RidersPage() {
       {/* Grid */}
       {loading ? (
         <div className="flex items-center justify-center py-20 bg-white rounded-xl border border-slate-200/80">
-          <Loader2 className="w-6 h-6 animate-spin text-violet-600" />
+          <LoadingMarker />
         </div>
       ) : filteredRiders.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import {
@@ -7,7 +8,7 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Loader2,
+  
   Search,
   LayoutGrid,
   List,
@@ -26,8 +27,7 @@ import {
   User,
   ExternalLink,
   Layers,
-  ArrowUpDown,
-} from "lucide-react";
+  ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -666,7 +666,7 @@ export default function OutfitInspirationsTrendsPage() {
                 title="Scan DB and permanently delete duplicate looks"
               >
                 {deduplicating ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-900" />
+                  <LoadingMarker />
                 ) : (
                   <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
                 )}
@@ -869,13 +869,11 @@ export default function OutfitInspirationsTrendsPage() {
       </div>
 
       {/* 4. MAIN GALLERY CONTENT */}
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+      {loading ? <><LoadingMarker /><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
           {Array.from({ length: Math.min(perPage, 10) }).map((_, idx) => (
             <OutfitCardSkeleton key={idx} />
           ))}
-        </div>
-      ) : sortedOutfits.length === 0 ? (
+        </div></> : sortedOutfits.length === 0 ? (
         <div className="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center space-y-3 shadow-xs">
           <ImageIcon className="h-10 w-10 text-slate-300 mx-auto" />
           <h3 className="text-base font-bold text-slate-800">No outfit inspirations found</h3>
@@ -964,7 +962,7 @@ export default function OutfitInspirationsTrendsPage() {
                       title="Delete look"
                     >
                       {deletingId === outfit.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <LoadingMarker />
                       ) : (
                         <Trash2 className="h-3.5 w-3.5" />
                       )}
@@ -1189,7 +1187,7 @@ export default function OutfitInspirationsTrendsPage() {
                             title="Delete"
                           >
                             {deletingId === outfit.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <LoadingMarker />
                             ) : (
                               <Trash2 className="h-3.5 w-3.5" />
                             )}
@@ -1282,7 +1280,7 @@ export default function OutfitInspirationsTrendsPage() {
             disabled={bulkDeleting}
             className="bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold px-3.5 h-8 flex items-center gap-1.5 shadow-xs"
           >
-            {bulkDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            {bulkDeleting ? <LoadingMarker /> : <Trash2 className="h-3.5 w-3.5" />}
             Bulk Delete ({selectedIds.length})
           </Button>
 
@@ -1703,7 +1701,7 @@ export default function OutfitInspirationsTrendsPage() {
                   disabled={saving}
                   className="h-8 text-xs px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold"
                 >
-                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                  {saving ? <LoadingMarker /> : null}
                   Save Inspiration
                 </Button>
               </DialogFooter>
@@ -1818,7 +1816,7 @@ export default function OutfitInspirationsTrendsPage() {
               {uploadProgress && (
                 <div className="p-3 bg-slate-900 text-white text-xs font-medium rounded-xl flex items-center justify-between animate-pulse">
                   <span className="flex items-center gap-2">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" /> {uploadProgress}
+                    <LoadingMarker /> {uploadProgress}
                   </span>
                 </div>
               )}
@@ -1838,7 +1836,7 @@ export default function OutfitInspirationsTrendsPage() {
                   className="h-8 text-xs px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5"
                 >
                   {bulkUploading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <LoadingMarker />
                   ) : (
                     <>
                       <UploadCloud className="h-3.5 w-3.5" />

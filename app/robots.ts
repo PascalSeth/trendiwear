@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           '/shopping/products/',
           '/shopping/categories/',
           '/shopping/collections/',
-          '/tailors-designers/',
+          '/discover/',
           '/tz/',
           '/blog/',
           '/fashion-trends/',

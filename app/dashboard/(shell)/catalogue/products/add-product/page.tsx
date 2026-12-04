@@ -1,5 +1,7 @@
 'use client';
 
+import PhotoStudio from '../../../ai/visual-studio/PhotoStudio';
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -7,7 +9,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Upload, X, Video, ChevronRight, ChevronLeft,
   Check, Tag, Palette, Image as ImageIcon,
-  Loader2, DollarSign, Wand2, Sparkles, Camera, Eye,
+   DollarSign, Wand2, Sparkles, Camera, Eye,
   CheckCircle2, CircleDashed
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -86,6 +88,8 @@ function AddProductForm() {
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("GHS");
   const [stockQuantity, setStockQuantity] = useState("1");
+  const [editingPhoto, setEditingPhoto] = useState<string | null>(null);
+  const [originalPhotos, setOriginalPhotos] = useState<Record<string, { url: string; file: File }>>({});
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
@@ -534,7 +538,7 @@ function AddProductForm() {
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                  <LoadingMarker />
                   Publishing...
                 </>
               ) : (
@@ -592,7 +596,7 @@ function AddProductForm() {
             >
               {aiGenerating ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                  <LoadingMarker />
                   Analyzing...
                 </>
               ) : (
@@ -878,6 +882,17 @@ function AddProductForm() {
                     <p className="text-xs text-stone-500 font-medium">Upload up to 4 high-definition photos. The first image is your catalogue cover.</p>
                   </div>
 
+                  {editingPhoto && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setEditingPhoto(null)} className="fixed inset-0 m-auto max-h-[90dvh] w-[min(96vw,68rem)] overflow-y-auto rounded-2xl border-0 p-0 backdrop:bg-black/40">
+                    <PhotoStudio initial={{url:editingPhoto,name:name || "Listing photo"}} close={()=>setEditingPhoto(null)} onApply={file=>{
+                      const index=uploadedImageUrls.indexOf(editingPhoto)
+                      if(index<0)return
+                      const edited=URL.createObjectURL(file)
+                      setOriginalPhotos(prev=>({...prev,[edited]:prev[editingPhoto] ?? {url:editingPhoto,file:selectedImages[index]}}))
+                      setSelectedImages(prev=>prev.map((old,i)=>i===index?file:old))
+                      setUploadedImageUrls(prev=>prev.map(url=>url===editingPhoto?edited:url))
+                      setEditingPhoto(null)
+                    }}/>
+                  </dialog>}
                   {/* PHOTO GRID */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <AnimatePresence>
@@ -891,6 +906,14 @@ function AddProductForm() {
                         >
                           <Image src={url} alt={`product-${idx}`} fill className="object-cover" />
 
+                          <div className="absolute top-2 left-2 grid gap-1">
+                            <button type="button" className="rounded-md bg-white/95 px-2 py-1 text-xs font-semibold" onClick={()=>setEditingPhoto(url)}>Polish photo</button>
+                            {originalPhotos[url] && <button type="button" className="rounded-md bg-white px-2 py-1 text-xs" onClick={()=>{
+                              const original=originalPhotos[url]
+                              setSelectedImages(prev=>prev.map((file,i)=>i===idx?original.file:file))
+                              setUploadedImageUrls(prev=>prev.map((item,i)=>i===idx?original.url:item))
+                            }}>Restore original</button>}
+                          </div>
                           {/* Delete Action */}
                           <button
                             type="button"
@@ -1532,7 +1555,7 @@ function AddProductForm() {
                 >
                   {loading ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                      <LoadingMarker />
                       Publishing Product...
                     </>
                   ) : (
@@ -1603,7 +1626,7 @@ function AddProductForm() {
 
 export default function AddProductPage() {
   return (
-    <React.Suspense fallback={<div className="p-8 text-center text-slate-500 text-sm">Loading product creator...</div>}>
+    <React.Suspense fallback={<LoadingMarker />}>
       <AddProductForm />
     </React.Suspense>
   );

@@ -1,8 +1,9 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react';
 import { 
-  X, Truck, Loader2, Phone, User, Hash, MapPin
+  X, Truck,  Phone, User, Hash, MapPin
 } from 'lucide-react';
 import { OrderType } from './OrderKanbanBoard';
 import { toast } from 'sonner';
@@ -149,7 +150,7 @@ export const OrderQuickActionModal: React.FC<OrderQuickActionModalProps> = ({
             disabled={submitting}
             className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2 shadow-xs"
           >
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+            {submitting ? <LoadingMarker /> : <Truck className="w-4 h-4" />}
             Confirm Dispatch
           </button>
         </div>

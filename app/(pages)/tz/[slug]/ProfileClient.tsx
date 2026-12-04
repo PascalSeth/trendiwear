@@ -1,4 +1,5 @@
 "use client";
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 
 import React, { useState, useEffect, useCallback, useRef, useId } from "react";
 import { setOptions, importLibrary } from "@googlemaps/js-api-loader";
@@ -41,6 +42,7 @@ import { type ServiceWithVariants } from "@/app/components/services/ServiceCard"
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
+import styles from "./Profile.module.css";
 import { ChatDrawer } from "@/app/components/chat/ChatDrawer";
 
 // --- TYPES ---
@@ -239,17 +241,17 @@ export interface ProfileClientProps {
   baseUrl?: string;
 }
 
-// Palette is scoped to this component; no global theme changes are required.
+// Palette matches TrendiZip editorial brand (warm stone, charcoal, and warm amber accents).
 const theme = {
-  "--studio-bg": "#F6F5EF",
-  "--studio-ink": "#173E35",
-  "--studio-accent": "#DCE99B",
-  "--studio-line": "#DFE4D9",
+  "--studio-bg": "#FCFAF9",
+  "--studio-ink": "#352D34",
+  "--studio-accent": "#A66C85",
+  "--studio-line": "#E7E5E4",
 } as React.CSSProperties;
 const primary =
-  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--studio-ink)] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#25584B]";
+  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--studio-ink)] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#292524]";
 const secondary =
-  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2 text-xs font-medium text-[var(--studio-ink)] transition hover:bg-[#EFF3E7]";
+  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[var(--studio-line)] bg-white px-3 py-2 text-xs font-medium text-[var(--studio-ink)] transition hover:bg-[#F5F5F4]";
 const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em]";
 const socialIcons: Record<string, React.ElementType> = {
   INSTAGRAM: FaInstagram,
@@ -310,7 +312,7 @@ const ProfileMap = ({ lat, lng }: { lat: number; lng: number }) => {
     };
   }, [lat, lng]);
   return failed ? (
-    <div className="flex h-full items-center justify-center gap-2 bg-[#EAF0DF] px-4 text-sm text-[#52665A]">
+    <div className="flex h-full items-center justify-center gap-2 bg-[#F5F5F4] px-4 text-sm text-[#78716C]">
       <MapPin size={18} /> Map unavailable. Use directions below.
     </div>
   ) : (
@@ -327,12 +329,12 @@ function EmptyState({
   detail: string;
 }) {
   return (
-    <div className="col-span-full flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[#CED9CB] bg-white/60 p-8 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF0DF] text-[#476047]">
+    <div className="col-span-full flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[#D6D3D1] bg-white/vngp-8 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5F5F4] text-[#44403C]">
         <Icon size={23} strokeWidth={1.5} />
       </div>
       <h3 className="text-base font-semibold">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#667268]">
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#78716C]">
         {detail}
       </p>
     </div>
@@ -417,6 +419,7 @@ const ProfileClient = ({
     (a, b) => a.order - b.order,
   );
   const legacyImages = profile.galleryImages || [];
+  const coverImage = profile.coverImage || collections[0]?.coverImage || collections[0]?.images[0] || legacyImages[0] || products[0]?.images[0];
   const reviewCount = profile.totalReviews ?? profile.reviews?.length ?? 0;
   const search = query.trim().toLowerCase();
   const visibleProducts = products.filter((p) =>
@@ -550,7 +553,7 @@ const ProfileClient = ({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative block w-full overflow-hidden rounded-2xl bg-[#E8ECDF] text-left",
+        "group relative block w-full overflow-hidden rounded-2xl bg-[#F5F5F4] text-left",
         featured ? "aspect-[4/5] sm:aspect-[4/3]" : "aspect-[4/5]",
       )}
       aria-label={`Open ${title}`}
@@ -575,201 +578,38 @@ const ProfileClient = ({
   return (
     <div
       style={theme}
-      className="studio-profile min-h-screen bg-[var(--studio-bg)] pb-12 font-sans text-[var(--studio-ink)] selection:bg-[#DCE99B]"
+      className="studio-profile pt-[76px] sm:pt-[84px] min-h-screen bg-[var(--studio-bg)] pb-12 font-sans text-[var(--studio-ink)] selection:bg-amber-100 selection:text-amber-900"
     >
-      <style>{`.studio-profile :is(button,a,input,summary):focus-visible{outline:3px solid #718E35;outline-offset:4px}.studio-profile button:disabled{cursor:not-allowed}.studio-profile dialog::backdrop{background:rgba(8,25,21,.92);backdrop-filter:blur(10px)}`}</style>
+      <style>{`.studio-profile :is(button,a,input,summary):focus-visible{outline:3px solid #1C1917;outline-offset:4px}.studio-profile button:disabled{cursor:not-allowed}.studio-profile dialog::backdrop{background:rgba(12,10,9,.85);backdrop-filter:blur(10px)}`}</style>
       <div className="mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-4 lg:px-8">
-        {/* One unified identity and cover composition. */}
-        <header className="overflow-hidden rounded-[20px] border border-[#D8E0D1] bg-[#EAF0DF] sm:rounded-[24px]">
-          <div className="grid md:grid-cols-[1fr_1fr]">
-            <div className="relative order-2 flex flex-col justify-between p-4 sm:p-5 md:order-1 lg:p-6">
-              <div className="mb-3 flex items-center justify-between gap-4">
-                <span
-                  className={cn(
-                    eyebrow,
-                    "flex items-center gap-2 text-[#52684B]",
-                  )}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#718E35]" />{" "}
-                  {profile.specialization?.name || "Independent creative"}
-                </span>
-                {isOwner && (
-                  <Link
-                    href="/settings"
-                    className="flex min-h-11 items-center gap-1.5 text-xs font-semibold"
-                  >
-                    <Settings size={15} /> Edit profile
-                  </Link>
-                )}
-              </div>
-              <div>
-                <div className="mb-3 flex items-center gap-3">
-                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border-2 border-white shadow-sm">
-                    <Image
-                      src={profileImage}
-                      alt={displayName}
-                      fill
-                      sizes="40px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="text-[11px] leading-relaxed text-[#5F715B]">
-                    {profile.isVerified ? (
-                      <span className="flex items-center gap-1.5 font-semibold text-[#31533E]">
-                        <BadgeCheck size={14} /> Verified professional
-                      </span>
-                    ) : (
-                      <span>Meet the creative</span>
-                    )}
-                    {profile.location?.city && (
-                      <span className="mt-1 flex items-center gap-1">
-                        <MapPin size={12} />
-                        {profile.location.city}
-                        {profile.location.country
-                          ? `, ${profile.location.country}`
-                          : ""}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <h1 className="max-w-xl break-words font-serif text-[28px] leading-[1.1] tracking-[-0.025em] sm:text-3xl xl:text-[36px]">
-                  {displayName}
-                  <span className="text-[#8DA54F]">.</span>
-                </h1>
-                {profile.bio && (
-                  <div className="mt-3 max-w-lg">
-                    <p
-                      className={cn(
-                        "whitespace-pre-line text-xs leading-5 text-[#566650]",
-                        !bioExpanded && "line-clamp-3",
-                      )}
-                    >
-                      {profile.bio}
-                    </p>
-                    {profile.bio.length > 160 && (
-                      <button
-                        type="button"
-                        onClick={() => setBioExpanded(!bioExpanded)}
-                        aria-expanded={bioExpanded}
-                        className="mt-0.5 min-h-8 text-[11px] font-semibold underline decoration-[#A7BA87] underline-offset-4"
-                      >
-                        {bioExpanded ? "Read less" : "More about the studio"}
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {isModel ? (
-                    <button
-                      type="button"
-                      className={primary}
-                      onClick={() => chooseTab("gallery", true)}
-                    >
-                      Explore portfolio <ArrowUpRight size={15} />
-                    </button>
-                  ) : (
-                    <Link className={primary} href={`/tz/${slug}/shop`}>
-                      Explore the shop <ArrowUpRight size={15} />
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    className={cn(secondary, "bg-transparent")}
-                    onClick={() => chooseTab("services", true)}
-                  >
-                    Book a service <Scissors size={14} />
-                  </button>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#CCD7BF] pt-2 text-[11px]">
-                {reviewCount > 0 && typeof profile.rating === "number" ? (
-                  <button
-                    type="button"
-                    className="flex min-h-8 items-center gap-2"
-                    onClick={() => chooseTab("reviews", true)}
-                  >
-                    <Star size={15} className="fill-[#718E35] text-[#718E35]" />
-                    <strong>{profile.rating.toFixed(1)}</strong>
-                    <span className="text-[#5F715B]">
-                      {reviewCount} {reviewCount === 1 ? "review" : "reviews"}
-                    </span>
-                  </button>
-                ) : (
-                  <span className="text-[#5F715B]">
-                    Independent style. Personal service.
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="ml-auto flex min-h-8 items-center gap-2 font-medium"
-                  aria-live="polite"
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? "Copied" : "Share profile"}
-                </button>
-              </div>
-            </div>
-            <div className="relative order-1 min-h-[160px] bg-[#284A3D] sm:min-h-[190px] md:order-2 md:min-h-[300px]">
-              {profile.coverImage ? (
-                <Image
-                  src={profile.coverImage}
-                  alt={`${displayName} — studio cover`}
-                  fill
-                  priority
-                  quality={90}
-                  sizes="(max-width: 768px) 100vw, 50vw"
-                  unoptimized={profile.coverImage.startsWith("/uploads")}
-                  className="object-cover"
-                />
-              ) : (
-                <div
-                  className="absolute inset-0 flex items-center justify-center overflow-hidden"
-                  aria-hidden="true"
-                >
-                  <div className="absolute h-[300px] w-[300px] rounded-full border border-[#B6C894]/25" />
-                  <div className="absolute h-[210px] w-[210px] rounded-full border border-[#B6C894]/30" />
-                  <span className="font-serif text-[100px] italic text-[#DAE6C4]">
-                    {displayName.charAt(0)}
-                  </span>
-                </div>
-              )}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#102C23]/65 via-transparent to-black/10" />
-              <div className="absolute left-4 top-4 rounded-full border border-white/30 bg-black/20 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-md sm:left-5 sm:top-5">
-                The independent edit
-              </div>
-              <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-4 text-white sm:bottom-5 sm:left-5 sm:right-5">
-                <div>
-                  <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/80">
-                    Inside the studio
-                  </p>
-                  <p className="font-serif text-lg sm:text-xl">
-                    A world of their own.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Explore portfolio"
-                  onClick={() => chooseTab("gallery", true)}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--studio-accent)] text-[var(--studio-ink)] transition hover:bg-white"
-                >
-                  <ArrowUpRight size={18} />
-                </button>
-              </div>
-            </div>
+
+        <div className={styles.breadcrumb}><Link href="/discover">Discover designers</Link><ChevronRight size={13}/><span>{displayName}</span><button type="button" onClick={handleCopyLink} aria-label="Share studio">{copied ? <Check size={14}/> : <Copy size={14}/>}{copied ? "Copied" : "Share studio"}</button></div>
+        <header className={styles.hero}>
+          <div className={styles.intro}>
+            <span className={styles.kicker}>THE TRENDIZIP STUDIO EDIT</span>
+            <div className={styles.maker}><div className={styles.portrait}><Image src={profileImage} alt="" fill sizes="56px" className="object-cover"/></div><div><span>{profile.specialization?.name || "Independent creative"}</span>{profile.isVerified && <small><BadgeCheck size={14}/>Verified professional</small>}</div></div>
+            <h1>{displayName}<em>.</em></h1>
+            {address && <p className={styles.location}><MapPin size={14}/>{[profile.location?.city, profile.location?.country].filter(Boolean).join(", ") || address}</p>}
+            {profile.bio ? <div className={styles.bio}><p className={cn(!bioExpanded && "line-clamp-2")}>{profile.bio}</p>{profile.bio.length > 160 && <button type="button" onClick={() => setBioExpanded(!bioExpanded)} aria-expanded={bioExpanded}>{bioExpanded ? "Show less" : "Meet the maker"}</button>}</div> : <p className={styles.bio}>Explore the work, discover your next favorite, and connect with the creative behind it.</p>}
+            <div className={styles.heroActions}>{isModel ? <button type="button" className={primary} onClick={() => chooseTab("gallery",true)}>Explore portfolio<ArrowUpRight size={16}/></button> : <Link className={primary} href={"/tz/" + slug + "/shop"}>Shop the collection<ArrowUpRight size={16}/></Link>}<button type="button" className={secondary} onClick={() => chooseTab("services",true)}><Scissors size={15}/>Book a service</button></div>
+            <div className={styles.heroFooter}>{reviewCount > 0 && typeof profile.rating === "number" ? <button type="button" onClick={() => chooseTab("reviews",true)}><Star size={15} className="fill-current"/><strong>{profile.rating.toFixed(1)}</strong><span>{reviewCount} client {reviewCount === 1 ? "review" : "reviews"}</span></button> : <span>Independent style. A personal touch.</span>}{isOwner ? <Link href="/settings"><Settings size={14}/>Edit studio</Link> : <button type="button" onClick={openChat}><MessageSquare size={14}/>Let’s talk</button>}</div>
+          </div>
+          <div className={styles.cover}>
+            {coverImage ? <Image src={coverImage} alt={displayName + " — selected work"} fill priority sizes="(max-width: 767px) 100vw, 55vw" className="object-cover"/> : <div className={styles.coverFallback}><span>{displayName.charAt(0)}</span><p>A signature all your own.</p></div>}
+            <button type="button" className={styles.portfolioLink} onClick={() => chooseTab("gallery",true)}><span><small>THROUGH THE MAKER’S EYES</small><strong>Explore the portfolio</strong></span><ArrowUpRight size={22}/></button>
           </div>
         </header>
 
         <div className="mt-5 grid items-start gap-5 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_260px] xl:gap-7 xl:grid-cols-[minmax(0,1fr)_280px]">
           <section
             ref={contentRef}
-            className="min-w-0 scroll-mt-6"
+            className="min-w-0 scroll-mt-[150px]"
             aria-label="Explore this professional"
           >
             <div
               role="tablist"
               aria-label="Profile sections"
-              className="flex overflow-x-auto border-b border-[#D8E0D1]"
+              className={styles.tabs}
             >
               {tabs.map((tab, index) => {
                 const Icon = tabConfig[tab].icon;
@@ -806,8 +646,8 @@ const ProfileClient = ({
                     className={cn(
                       "flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs font-medium transition sm:px-4",
                       activeTab === tab
-                        ? "border-[#173E35] text-[#173E35]"
-                        : "border-transparent text-[#737D70] hover:text-[#173E35]",
+                        ? "border-[#1C1917] text-[#1C1917]"
+                        : "border-transparent text-[#78716C] hover:text-[#1C1917]",
                     )}
                   >
                     <Icon size={16} />
@@ -816,7 +656,7 @@ const ProfileClient = ({
                       <span
                         className={cn(
                           "hidden rounded-md px-1.5 py-0.5 text-[10px] sm:inline",
-                          activeTab === tab ? "bg-[#DFE9C8]" : "bg-[#ECEEE5]",
+                          activeTab === tab ? "bg-stone-200 text-stone-900" : "bg-stone-100 text-stone-600",
                         )}
                       >
                         {count}
@@ -828,7 +668,7 @@ const ProfileClient = ({
             </div>
             <div className="my-5 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className={cn(eyebrow, "mb-2 text-[#7B886D]")}>
+                <p className={cn(eyebrow, "mb-2 text-[#78716C]")}>
                   {activeTab === "gallery"
                     ? "Selected work"
                     : "Discover the studio"}
@@ -836,21 +676,21 @@ const ProfileClient = ({
                 <h2 className="font-serif text-2xl tracking-tight sm:text-[28px]">
                   {tabInfo.title}
                 </h2>
-                <p className="mt-1.5 text-xs text-[#697461]">
+                <p className="mt-1.5 text-xs text-[#78716C]">
                   {tabInfo.subtitle}
                 </p>
               </div>
-              {(activeTab === "products" || activeTab === "reviews") && (
+              {activeTab === "products" && (
                 <Link
                   href={`/tz/${slug}/${activeTab === "products" ? "shop" : "reviews"}`}
                   className="flex min-h-11 items-center gap-1.5 text-xs font-semibold"
                 >
-                  View all <ArrowUpRight size={16} />
+                  Visit full shop <ArrowUpRight size={16} />
                 </Link>
               )}
             </div>
             {(activeTab === "products" || activeTab === "services") && (
-              <label className="mb-6 flex min-h-11 items-center gap-2 rounded-xl border border-[#DEE4D6] bg-white px-3 text-[#7A8573]">
+              <label className="mb-6 flex min-h-11 items-center gap-2 rounded-xl border border-[#E7E5E4] bg-white px-3 text-[#A8A29E]">
                 <Search size={16} />
                 <span className="sr-only">
                   Search{" "}
@@ -864,7 +704,7 @@ const ProfileClient = ({
                       ? "Search featured pieces…"
                       : "Find a service…"
                   }
-                  className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[#173E35] placeholder:text-[#7A8573]"
+                  className="min-w-0 flex-1 bg-transparent py-3 text-sm text-[#1C1917] placeholder:text-[#A8A29E]"
                 />
                 {query && (
                   <button
@@ -898,7 +738,7 @@ const ProfileClient = ({
                     {visibleProducts.map((product, index) => (
                       <div
                         key={product.id}
-                        className="min-w-0 overflow-hidden rounded-2xl border border-[#E1E6DA] bg-white p-2"
+                        className="min-w-0"
                       >
                         <ProductCard
                           item={{ ...product }}
@@ -928,17 +768,17 @@ const ProfileClient = ({
                   <div aria-busy={serviceStatus === "loading"}>
                     {serviceStatus === "idle" || serviceStatus === "loading" ? (
                       <div role="status" className="space-y-3">
-                        <span className="sr-only">Loading services</span>
+                        {serviceStatus === "loading" && <LoadingMarker />}<span className="sr-only">Loading services</span>
                         {[0, 1, 2].map((i) => (
                           <div
                             key={i}
-                            className="h-28 animate-pulse rounded-2xl bg-[#E5EADD] motion-reduce:animate-none"
+                            className="h-28 animate-pulse rounded-2xl bg-[#E7E5E4] motion-reduce:animate-none"
                           />
                         ))}
                       </div>
                     ) : serviceStatus === "error" ? (
                       <div
-                        className="rounded-2xl border border-[#DEE4D6] bg-white p-8 text-center"
+                        className="rounded-2xl border border-[#E7E5E4] bg-white p-8 text-center"
                         role="alert"
                       >
                         <p className="text-sm">We couldn’t load services.</p>
@@ -966,14 +806,14 @@ const ProfileClient = ({
                         ).map(([category, items]) => (
                           <div key={category}>
                             <h3 className="mb-3 flex items-center gap-3 text-sm font-semibold">
-                              <span className="h-2 w-2 rounded-full bg-[#9BAF64]" />
+                              <span className="h-2 w-2 rounded-full bg-amber-500" />
                               {category}
                             </h3>
                             <div className="space-y-3">
                               {items.map((service, index) => (
                                 <div
                                   key={service.id}
-                                  className="overflow-hidden rounded-2xl border border-[#DFE5D7] bg-white p-3 sm:p-4"
+                                  className="overflow-hidden rounded-2xl border border-[#E7E5E4] bg-white p-3 sm:p-4"
                                 >
                                   <ServiceListItem
                                     service={service}
@@ -1020,7 +860,7 @@ const ProfileClient = ({
                             {selectedCollection.name}
                           </h3>
                           {selectedCollection.description && (
-                            <p className="mt-2 text-sm leading-6 text-[#697461]">
+                            <p className="mt-2 text-sm leading-6 text-[#78716C]">
                               {selectedCollection.description}
                             </p>
                           )}
@@ -1068,7 +908,7 @@ const ProfileClient = ({
                               () => setSelectedCollection(collection),
                               i === 0 && collections.length > 2,
                             )}
-                            <p className="mt-2.5 flex items-center justify-between px-1 text-xs text-[#697461]">
+                            <p className="mt-2.5 flex items-center justify-between px-1 text-xs text-[#78716C]">
                               <span>
                                 {collection.images.length}{" "}
                                 {collection.images.length === 1
@@ -1109,13 +949,13 @@ const ProfileClient = ({
                 {activeTab === "reviews" && (
                   <div className="space-y-4">
                     {reviewCount > 0 && typeof profile.rating === "number" && (
-                      <div className="mb-6 flex items-center gap-5 rounded-2xl bg-[#E7EDDA] p-6">
+                      <div className="mb-6 flex items-center gap-5 rounded-2xl bg-[#F5F5F0] p-6">
                         <span className="font-serif text-5xl">
                           {profile.rating.toFixed(1)}
                         </span>
                         <div>
                           <div
-                            className="flex items-center gap-1 text-[#6E853F]"
+                            className="flex items-center gap-1 text-amber-500"
                             aria-label={`${profile.rating} out of 5 stars`}
                           >
                             {[0, 1, 2, 3, 4].map((i) => (
@@ -1130,7 +970,7 @@ const ProfileClient = ({
                               />
                             ))}
                           </div>
-                          <p className="mt-2 text-xs text-[#697461]">
+                          <p className="mt-2 text-xs text-[#78716C]">
                             From {reviewCount}{" "}
                             {reviewCount === 1 ? "review" : "reviews"}
                           </p>
@@ -1140,10 +980,10 @@ const ProfileClient = ({
                     {profile.reviews?.slice(0, 5).map((review) => (
                       <article
                         key={review.id}
-                        className="rounded-2xl border border-[#DFE5D7] bg-white p-5 sm:p-6"
+                        className="rounded-2xl border border-[#E7E5E4] bg-white p-5 sm:p-6"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EAF0DF] font-serif">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F5F5F4] text-[#44403C] font-serif">
                             {review.userAvatar ? (
                               <Image
                                 src={review.userAvatar}
@@ -1160,20 +1000,20 @@ const ProfileClient = ({
                             <h3 className="text-sm font-semibold">
                               {review.userName}
                             </h3>
-                            <p className="mt-1 flex items-center gap-1 text-xs text-[#718547]">
-                              <Star size={12} className="fill-current" />
+                            <p className="mt-1 flex items-center gap-1 text-xs text-amber-600">
+                              <Star size={12} className="fill-amber-400 text-amber-400" />
                               {review.rating.toFixed(1)}
-                              <span className="ml-2 text-[#7A8573]">
+                              <span className="ml-2 text-[#78716C]">
                                 {review.date}
                               </span>
                             </p>
                           </div>
                         </div>
-                        <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#566650]">
+                        <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#57534E]">
                           {review.comment}
                         </p>
                         {review.productName && (
-                          <div className="mt-4 flex items-center gap-3 border-t border-[#EEF0E9] pt-3">
+                          <div className="mt-4 flex items-center gap-3 border-t border-[#F5F5F4] pt-3">
                             {review.productImage && (
                               <Image
                                 src={review.productImage}
@@ -1183,9 +1023,9 @@ const ProfileClient = ({
                                 className="h-10 rounded object-cover"
                               />
                             )}
-                            <p className="text-xs text-[#697461]">
+                            <p className="text-xs text-[#78716C]">
                               Reviewed:{" "}
-                              <span className="font-medium text-[#31533E]">
+                              <span className="font-medium text-[#1C1917]">
                                 {review.productName}
                               </span>
                             </p>
@@ -1207,28 +1047,28 @@ const ProfileClient = ({
           </section>
 
           <aside
-            className="space-y-4 lg:sticky lg:top-6"
+            className="space-y-4 lg:sticky lg:top-[88px]"
             aria-label="Studio information"
           >
-            <div className="relative overflow-hidden rounded-2xl bg-[#173E35] p-4 text-white">
+            <div className={styles.contactCard}>
               <span
                 aria-hidden="true"
-                className="absolute -right-7 -top-7 h-32 w-32 rounded-full border border-[#DCE99B]/20"
+                className="absolute -right-7 -top-7 h-32 w-32 rounded-full border border-amber-400/20"
               />
-              <p className={cn(eyebrow, "relative text-[#C3D699]")}>
+              <p className={cn(eyebrow, "relative text-[#99667b]")}>
                 Let’s make it personal
               </p>
               <h2 className="relative mt-2 font-serif text-xl leading-tight">
                 Something in mind?
               </h2>
-              <p className="relative mt-2 text-xs leading-5 text-[#D0DDCE]">
+              <p className="relative mt-2 text-xs leading-5 text-[#82717c]">
                 Ask about a piece, discuss an idea, or find the right service.
               </p>
               {!isOwner ? (
                 <button
                   type="button"
                   onClick={openChat}
-                  className="relative mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#DCE99B] px-3 py-2 text-xs font-semibold text-[#173E35] transition hover:bg-[#EBF3C4]"
+                  className="relative mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-stone-100"
                 >
                   <MessageSquare size={16} />
                   Message the studio
@@ -1236,7 +1076,7 @@ const ProfileClient = ({
               ) : (
                 <Link
                   href="/settings"
-                  className="relative mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#DCE99B] px-3 py-2 text-xs font-semibold text-[#173E35]"
+                  className="relative mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-stone-100"
                 >
                   <Settings size={16} />
                   Manage your profile
@@ -1244,16 +1084,16 @@ const ProfileClient = ({
               )}
             </div>
             {profile.location && (
-              <div className="overflow-hidden rounded-2xl border border-[#DFE5D7] bg-white">
+              <div className="overflow-hidden rounded-2xl border border-[#E7E5E4] bg-white">
                 <div className="p-5">
                   <div className="mb-4 flex items-center gap-2">
                     <MapPin size={17} />
                     <h2 className="text-sm font-semibold">Visit the studio</h2>
                   </div>
-                  <p className="text-sm leading-6 text-[#66725F]">
+                  <p className="text-sm leading-6 text-[#57534E]">
                     {address || "Contact the studio for location details."}
                   </p>
-                  <div className="mt-4 border-t border-[#EDF0E7] pt-4">
+                  <div className="mt-4 border-t border-[#F5F5F4] pt-4">
                     <div className="flex items-center gap-2 text-xs font-medium">
                       <Clock size={14} />
                       {openStatus?.nextChange ? (
@@ -1262,8 +1102,8 @@ const ProfileClient = ({
                             className={cn(
                               "h-1.5 w-1.5 rounded-full",
                               openStatus.isOpen
-                                ? "bg-[#6B8F3D]"
-                                : "bg-[#9DA494]",
+                                ? "bg-emerald-600"
+                                : "bg-stone-400",
                             )}
                           />
                           {openStatus.isOpen ? "Open now" : "Currently closed"}
@@ -1273,25 +1113,25 @@ const ProfileClient = ({
                       )}
                     </div>
                     {openStatus?.nextChange && (
-                      <p className="mt-1.5 pl-6 text-xs text-[#7A8573]">
+                      <p className="mt-1.5 pl-6 text-xs text-[#78716C]">
                         {openStatus.nextChange}
                       </p>
                     )}
-                    <p className="mt-2 whitespace-pre-line text-xs leading-6 text-[#697461]">
+                    <p className="mt-2 whitespace-pre-line text-xs leading-6 text-[#78716C]">
                       {profile.location.hours ||
                         (!openStatus?.nextChange
                           ? "Contact the studio to confirm availability."
                           : "")}
                     </p>
                     {openStatus?.nextChange && (
-                      <p className="mt-2 text-[10px] text-[#7A8573]">
+                      <p className="mt-2 text-[10px] text-[#A8A29E]">
                         Status uses your device’s local time.
                       </p>
                     )}
                   </div>
                 </div>
                 {hasCoordinates && (
-                  <div className="h-40 border-y border-[#EDF0E7]">
+                  <div className="h-40 border-y border-[#E7E5E4]">
                     <ProfileMap
                       lat={profile.location.latitude!}
                       lng={profile.location.longitude!}
@@ -1303,7 +1143,7 @@ const ProfileClient = ({
                     href={directions}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex min-h-12 items-center justify-between px-5 text-xs font-semibold transition hover:bg-[#F0F4E9]"
+                    className="flex min-h-12 items-center justify-between px-5 text-xs font-semibold transition hover:bg-[#FAFAF9]"
                   >
                     Get directions <ArrowUpRight size={16} />
                   </a>
@@ -1314,8 +1154,8 @@ const ProfileClient = ({
               Object.entries(profile.socials).some(([, url]) =>
                 safeExternalUrl(url),
               ) && (
-                <div className="rounded-2xl border border-[#DFE5D7] bg-white p-5">
-                  <h2 className={cn(eyebrow, "text-[#7A8573]")}>Elsewhere</h2>
+                <div className="rounded-2xl border border-[#E7E5E4] bg-white p-5">
+                  <h2 className={cn(eyebrow, "text-[#78716C]")}>Elsewhere</h2>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {Object.entries(profile.socials).map(
                       ([platform, value]) => {
@@ -1330,7 +1170,7 @@ const ProfileClient = ({
                             rel="noopener noreferrer"
                             aria-label={`Visit ${platform.toLowerCase()}`}
                             title={platform.toLowerCase()}
-                            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F0F3E9] transition hover:bg-[#DCE99B]"
+                            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F5F4] transition hover:bg-[#1C1917] hover:text-white"
                           >
                             <Icon size={18} />
                           </a>
@@ -1340,7 +1180,7 @@ const ProfileClient = ({
                   </div>
                 </div>
               )}
-            <p className="px-3 text-center text-[11px] leading-5 text-[#8A9381]">
+            <p className="px-3 text-center text-[11px] leading-5 text-[#78716C]">
               Explore the work. Meet the maker.
             </p>
           </aside>
@@ -1375,7 +1215,7 @@ const ProfileClient = ({
             }
           }}
           aria-labelledby={`${tabsId}-viewer-title`}
-          className="fixed inset-0 m-auto h-[92dvh] max-h-none w-[96vw] max-w-6xl overflow-hidden rounded-2xl border border-white/15 bg-[#112A23] p-0 text-white shadow-2xl"
+          className="fixed inset-0 m-auto h-[92dvh] max-h-none w-[96vw] max-w-6xl overflow-hidden rounded-2xl border border-white/15 bg-[#18181B] p-0 text-white shadow-2xl"
         >
           <div className="flex h-full flex-col p-4 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-4">
@@ -1386,7 +1226,7 @@ const ProfileClient = ({
                 >
                   {viewer.title}
                 </h2>
-                <p className="mt-1 text-xs text-[#C5D3BF]" aria-live="polite">
+                <p className="mt-1 text-xs text-stone-300" aria-live="polite">
                   {viewer.index + 1} / {viewer.images.length}
                 </p>
               </div>
@@ -1420,7 +1260,7 @@ const ProfileClient = ({
                 <ChevronLeft size={18} />
                 Previous
               </button>
-              <span className="hidden text-xs text-[#A8BEA1] sm:inline">
+              <span className="hidden text-xs text-stone-400 sm:inline">
                 Use ← → to browse · Esc to close
               </span>
               <button

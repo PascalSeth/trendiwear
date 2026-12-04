@@ -1,8 +1,9 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, MapPin, Check, Plus, Loader2, ShieldCheck, Info, Pencil, X, Truck, Package } from 'lucide-react'
+import { ArrowLeft, MapPin, Check, Plus,  ShieldCheck, Info, Pencil, X, Truck, Package } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -242,6 +243,13 @@ export default function CheckoutPage() {
 
               if (!verifyRes.ok || !verifyData.success) throw new Error(verifyData.error || 'Verification failed')
 
+              if (verifyData.status === 'refund_pending' || verifyData.status === 'refunded') {
+                toast.dismiss('verify-toast')
+                toast.info(verifyData.message)
+                router.push(`/orders/${orderId}/payment-complete?reference=${encodeURIComponent(transaction.reference || reference)}`)
+                return
+              }
+
               toast.dismiss('verify-toast')
               toast.success('Payment successful! Order placed.')
               
@@ -338,7 +346,7 @@ export default function CheckoutPage() {
 
             {loadingAddresses ? (
               <div className="flex items-center gap-3 text-stone-500 py-10">
-                <Loader2 size={20} className="animate-spin" /> Loading addresses...
+                <LoadingMarker /> Loading addresses...
               </div>
             ) : (
               <div className="space-y-4">
@@ -569,7 +577,7 @@ export default function CheckoutPage() {
                 disabled={isProcessing || !selectedAddressId || formMode !== 'none'}
                 className="w-full bg-stone-900 hover:bg-stone-800 text-white rounded-none py-7 font-mono text-sm uppercase tracking-widest shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                {isProcessing ? <><Loader2 className="animate-spin" size={16} /> Processing...</> : 'Pay Now'}
+                {isProcessing ? <><LoadingMarker /> Processing...</> : 'Pay Now'}
               </Button>
 
               {formMode !== 'none' && (

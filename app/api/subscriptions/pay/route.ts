@@ -1,3 +1,4 @@
+import { addMonths } from '@/lib/seller-allowances'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth-config'
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
     const { tierId, billingCycle, callbackUrl } = body
+    const photoPack = body.purchase === 'photos'
 
     if (!tierId || !billingCycle) {
       return NextResponse.json(
@@ -59,32 +61,18 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Calculate amount based on billing cycle
-    let amount: number
-    let cycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY'
-
-    switch (billingCycle) {
-      case 'WEEKLY':
-        amount = tier.weeklyPrice
-        cycle = 'WEEKLY'
-        break
-      case 'MONTHLY':
-        amount = tier.monthlyPrice
-        cycle = 'MONTHLY'
-        break
-      case 'YEARLY':
-        amount = tier.yearlyPrice
-        cycle = 'YEARLY'
-        break
-      default:
-        return NextResponse.json(
-          { error: 'Invalid billing cycle' },
-          { status: 400 }
-        )
+    if (!tier.isActive || !(photoPack ? tier.name === 'Free' : ['Plus', 'Ultra'].includes(tier.name)) || !['MONTHLY', 'YEARLY'].includes(billingCycle)) {
+      return NextResponse.json({ error: 'Choose an available monthly or annual plan.' }, { status: 400 })
     }
+    const active = await prisma.subscription.findUnique({ where: { professionalId: profile.id } })
+    if (!photoPack && active?.status === 'ACTIVE' && active.nextRenewalDate > new Date()) {
+      return NextResponse.json({ error: 'Your paid plan runs until ' + active.nextRenewalDate.toISOString().slice(0, 10) + '. Choose your next plan at renewal.' }, { status: 409 })
+    }
+    const cycle: 'MONTHLY' | 'YEARLY' = billingCycle
+    const amount = photoPack ? 10 : cycle === 'MONTHLY' ? tier.monthlyPrice : tier.yearlyPrice
 
     // Generate reference
-    const reference = `SUB-${profile.id}-${Date.now()}`
+    const reference = `SUB-${photoPack ? 'PHOTO-' : ''}${crypto.randomUUID()}`
 
     // Convert amount to smallest currency unit (pesewas for GHS)
     // Round amount for precision
@@ -93,24 +81,9 @@ export async function POST(request: NextRequest) {
     const amountInPesewas = toPesewas(finalAmount)
 
     try {
-      // Initialize Paystack transaction
-      const paystackResponse = await initializeTransaction({
-        email: profile.user.email,
-        amount: amountInPesewas,
-        reference,
-        callback_url: callbackUrl || `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/subscription/payment-complete`,
-        metadata: {
-          tierId,
-          billingCycle: cycle,
-          professionalId: profile.id,
-          type: 'SUBSCRIPTION_PAYMENT',
-        },
-      })
-
       // Store payment reference in temp record for webhook
       const now = new Date()
-      const renewalDays = cycle === 'WEEKLY' ? 7 : cycle === 'MONTHLY' ? 30 : 365
-      const nextRenewal = new Date(now.getTime() + renewalDays * 24 * 60 * 60 * 1000)
+      const nextRenewal = addMonths(now, cycle === 'MONTHLY' ? 1 : 12)
 
       await prisma.subscriptionPayment.create({
         data: {
@@ -122,6 +95,20 @@ export async function POST(request: NextRequest) {
           status: 'PENDING',
           paystackReference: reference,
           nextRenewal,
+        },
+      })
+
+      // Initialize Paystack transaction
+      const paystackResponse = await initializeTransaction({
+        email: profile.user.email,
+        amount: amountInPesewas,
+        reference,
+        callback_url: callbackUrl || `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/subscription/payment-complete`,
+        metadata: {
+          tierId,
+          billingCycle: cycle,
+          professionalId: profile.id,
+          type: 'SUBSCRIPTION_PAYMENT',
         },
       })
 

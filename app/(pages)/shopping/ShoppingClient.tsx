@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ProductCard } from '@/components/common/ProductCard';
 import { CategoryNavigator } from './components/CategoryNavigator';
+import styles from './Shopping.module.css';
 import { cn } from '@/lib/utils';
 
 // --- Types ---
@@ -124,7 +125,7 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | 'featured' | 'trending' | 'under300' | 'custom'>('all');
   const [sortBy, setSortBy] = useState<'recommended' | 'price-asc' | 'price-desc' | 'newest'>('recommended');
-  const [gridCols, setGridCols] = useState<4 | 5>(5);
+  const [gridCols, setGridCols] = useState<4 | 5>(4);
 
   const catalogRef = useRef<HTMLElement>(null);
   const collectionScrollRef = useRef<HTMLDivElement>(null);
@@ -209,18 +210,18 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
   }, [categories, selectedCategory]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] text-stone-900 selection:bg-stone-900 selection:text-amber-100 overflow-x-hidden">
+    <div className={styles.shop}>
       
       {/* ── 1. HERO SECTION ── */}
-      <section className="relative pt-20 sm:pt-22 lg:pt-24 pb-8 sm:pb-10 lg:pb-12 border-b border-stone-200/70">
+      <section className={styles.hero}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-8 items-center">
+          <div className={styles.spread}>
             
             {/* Left Column: Heading & Search */}
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5 text-left">
+            <div className="relative z-10 min-w-0 space-y-5">
               <div className="space-y-2">
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-normal tracking-tight text-stone-900 leading-[1.15]">
-                  Shop African Fashion &amp; Tailoring
+                <h1 className={styles.title}>
+                  African fashion <em>&amp; tailoring</em>
                 </h1>
                 <p className="text-xs sm:text-sm text-stone-600 max-w-lg font-sans leading-relaxed">
                   Ready-to-wear clothing and custom tailoring from designers across Ghana.
@@ -229,12 +230,12 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
 
               {/* Instant Search Bar */}
               <div className="space-y-2.5 pt-0.5">
-                <div className="relative max-w-lg flex items-center bg-white rounded-2xl shadow-xs border border-stone-200 p-1.5 focus-within:border-stone-900 focus-within:ring-1 focus-within:ring-stone-900 transition-all">
+                <div className={styles.search}>
                   <div className="pl-3.5 text-stone-400">
                     <Search size={16} />
                   </div>
                   <input
-                    type="text"
+                    type="search" aria-label="Search products, categories, or designers"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -280,18 +281,8 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
             </div>
 
             {/* Right Column: Clean Editorial Photo */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-sm lg:max-w-md w-full">
-                <div className="relative h-[250px] sm:h-[280px] lg:h-[320px] w-full rounded-2xl overflow-hidden shadow-sm border border-stone-200 bg-stone-100">
-                  <Image
-                    src="/woman.png"
-                    alt="African Fashion"
-                    fill
-                    className="object-cover object-[center_12%]"
-                    priority
-                  />
-                </div>
-              </div>
+            <div className={styles.portrait}>
+              <Image src="/woman.png" alt="Fashion editorial portrait" fill priority sizes="(max-width: 640px) 90vw, 42vw" className={styles.photo} />
             </div>
 
           </div>
@@ -299,7 +290,7 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
       </section>
 
       {/* ── 2. VALUE PROPOSITIONS BAR ── */}
-      <section className="bg-white border-b border-stone-200/80 py-6">
+      <section className="bg-white border-b border-stone-200/80 py-4">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
             
@@ -355,20 +346,6 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
         </div>
       </section>
 
-      {/* ── 3. STICKY CATEGORY NAVIGATOR STRIP ── */}
-      <section className="bg-stone-50/90 border-b border-stone-200/80 sticky top-16 md:top-20 z-30 backdrop-blur-md shadow-sm">
-        <div className="max-w-7xl mx-auto">
-          <CategoryNavigator
-            categories={categories}
-            activeCategory={selectedCategory}
-            onSelectCategory={(slug) => {
-              setSelectedCategory(slug);
-              scrollToCatalog();
-            }}
-          />
-        </div>
-      </section>
-
       {/* ── 4. CATEGORIES ── */}
       {categories.length > 0 && (
         <section className="py-12 md:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -378,12 +355,12 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          <div className={styles.categories}>
             {categories.slice(0, 6).map((cat) => (
               <Link
                 key={cat.id}
                 href={`/shopping/categories/${cat.slug}`}
-                className="group relative aspect-[3/4] rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 bg-stone-100 block"
+                className="group relative aspect-[4/5] rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 bg-stone-100 block"
               >
                 <Image
                   src={cat.imageUrl || "/placeholder-category.jpg"}
@@ -407,72 +384,22 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
         </section>
       )}
 
-      {/* ── 5. COLLECTIONS ── */}
-      {collections.length > 0 && (
-        <section className="py-12 bg-stone-100/60 border-y border-stone-200/80 overflow-hidden">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl sm:text-3xl font-serif text-stone-900 tracking-tight">
-                Collections
-              </h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleScrollCollections('left')}
-                  className="w-8 h-8 rounded-full bg-white shadow-sm border border-stone-200 flex items-center justify-center text-stone-700 hover:bg-stone-900 hover:text-white transition-colors"
-                  aria-label="Previous collection"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleScrollCollections('right')}
-                  className="w-8 h-8 rounded-full bg-white shadow-sm border border-stone-200 flex items-center justify-center text-stone-700 hover:bg-stone-900 hover:text-white transition-colors"
-                  aria-label="Next collection"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-
-            <div
-              ref={collectionScrollRef}
-              className="flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2 scroll-smooth"
-            >
-              {collections.map((col) => (
-                <div
-                  key={col.id}
-                  className="shrink-0 w-[260px] sm:w-[320px] group cursor-pointer"
-                >
-                  <Link href={`/shopping/collections/${col.slug}`}>
-                    <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-sm border border-stone-200/60 transition-transform duration-300 group-hover:-translate-y-0.5">
-                      <Image
-                        src={col.imageUrl || "/placeholder-collection.jpg"}
-                        alt={col.name}
-                        fill
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent opacity-75 group-hover:opacity-85 transition-opacity" />
-
-                      <div className="absolute inset-x-0 bottom-0 p-5 flex flex-col items-start text-white">
-                        <span className="text-[10px] font-mono text-stone-300 mb-1">
-                          {col._count.products} items
-                        </span>
-                        <h3 className="text-xl font-serif font-medium leading-snug">
-                          {col.name}
-                        </h3>
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      {/* ── 3. CATEGORY NAVIGATOR ── */}
+      <section className="bg-stone-50/90 border-b border-stone-200/80 ">
+        <div className="max-w-7xl mx-auto">
+          <CategoryNavigator
+            categories={categories}
+            activeCategory={selectedCategory}
+            onSelectCategory={(slug) => {
+              setSelectedCategory(slug);
+              scrollToCatalog();
+            }}
+          />
+        </div>
+      </section>
 
       {/* ── 6. PRODUCTS CATALOG ── */}
-      <section ref={catalogRef} id="catalog" className="py-12 md:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section ref={catalogRef} id="catalog" className="scroll-mt-20 py-8 md:py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Catalog Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-stone-200">
@@ -583,8 +510,9 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
                   "p-1.5 rounded-lg transition-colors",
                   gridCols === 5 ? "bg-stone-900 text-white" : "text-stone-400 hover:text-stone-700"
                 )}
-                aria-label="5 columns compact cute grid"
-                title="Cute Compact (5 columns)"
+                aria-label="Compact product grid"
+                aria-pressed={gridCols === 5}
+                title="Compact view"
               >
                 <Grid3X3 size={15} />
               </button>
@@ -595,8 +523,9 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
                   "p-1.5 rounded-lg transition-colors",
                   gridCols === 4 ? "bg-stone-900 text-white" : "text-stone-400 hover:text-stone-700"
                 )}
-                aria-label="4 columns grid"
-                title="Standard (4 columns)"
+                aria-label="Comfortable product grid"
+                aria-pressed={gridCols === 4}
+                title="Comfortable view"
               >
                 <LayoutGrid size={15} />
               </button>
@@ -610,10 +539,10 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
           <motion.div
             layout
             className={cn(
-              "grid grid-cols-2 gap-x-2.5 sm:gap-x-3.5 lg:gap-x-4 gap-y-4 sm:gap-y-6 lg:gap-y-7 pt-3",
+              "grid grid-cols-2 gap-x-3 sm:gap-x-5 gap-y-5 sm:gap-y-7 pt-3",
               gridCols === 5
-                ? "sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
-                : "sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5"
+                ? "sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                : "sm:grid-cols-3 lg:grid-cols-4"
             )}
           >
             <AnimatePresence mode="popLayout">
@@ -655,6 +584,70 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
 
       </section>
 
+      {/* ── 5. COLLECTIONS ── */}
+      {collections.length > 0 && (
+        <section className="py-12 bg-[#f1e9df] border-y border-stone-200/80 overflow-hidden">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl sm:text-3xl font-serif text-stone-900 tracking-tight">
+                Collections
+              </h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleScrollCollections('left')}
+                  className="w-8 h-8 rounded-full bg-white shadow-sm border border-stone-200 flex items-center justify-center text-stone-700 hover:bg-stone-900 hover:text-white transition-colors"
+                  aria-label="Previous collection"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleScrollCollections('right')}
+                  className="w-8 h-8 rounded-full bg-white shadow-sm border border-stone-200 flex items-center justify-center text-stone-700 hover:bg-stone-900 hover:text-white transition-colors"
+                  aria-label="Next collection"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={collectionScrollRef}
+              className="flex gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2 scroll-smooth"
+            >
+              {collections.map((col) => (
+                <div
+                  key={col.id}
+                  className="shrink-0 w-[260px] sm:w-[320px] group cursor-pointer"
+                >
+                  <Link href={`/shopping/collections/${col.slug}`}>
+                    <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-sm border border-stone-200/60 transition-transform duration-300 group-hover:-translate-y-0.5">
+                      <Image
+                        src={col.imageUrl || "/placeholder-collection.jpg"}
+                        alt={col.name}
+                        fill
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent opacity-75 group-hover:opacity-85 transition-opacity" />
+
+                      <div className="absolute inset-x-0 bottom-0 p-5 flex flex-col items-start text-white">
+                        <span className="text-[10px] font-mono text-stone-300 mb-1">
+                          {col._count.products} items
+                        </span>
+                        <h3 className="text-xl font-serif font-medium leading-snug">
+                          {col.name}
+                        </h3>
+                      </div>
+                    </div>
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── 7. BESPOKE TAILORING BANNER ── */}
       <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rounded-2xl bg-stone-900 text-white p-8 sm:p-10 border border-stone-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -667,7 +660,7 @@ export default function ShoppingClient({ initialData }: ShoppingClientProps) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link href="/tailors-designers">
+            <Link href="/discover">
               <button
                 type="button"
                 className="bg-amber-500 text-stone-950 px-5 py-2.5 rounded-full text-xs font-semibold hover:bg-amber-400 transition-all flex items-center gap-1.5"

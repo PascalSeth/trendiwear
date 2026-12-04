@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -205,7 +206,7 @@ export default function MeasurementsPage() {
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-4xl mx-auto px-4">
           <div className="flex justify-center items-center min-h-[400px]">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+            <LoadingMarker />
           </div>
         </div>
       </div>
@@ -249,7 +250,7 @@ export default function MeasurementsPage() {
                  disabled={saving}
                  className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-[9px] shadow-lg shadow-blue-100"
                >
-                  {saving ? <Loader2 className="animate-spin" /> : <><Save size={14} className="mr-2" /> Save Blueprint</>}
+                  {saving ? <LoadingMarker /> : <><Save size={14} className="mr-2" /> Save Blueprint</>}
                </Button>
             </div>
           </div>

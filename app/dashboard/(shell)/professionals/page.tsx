@@ -1,9 +1,10 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 // import Link from 'next/link';
-import { Eye, Edit, Trash2, Star, MapPin, Calendar, DollarSign, ShieldCheck, ShieldX, Loader2 } from 'lucide-react';
+import { Eye, Edit, Trash2, Star, MapPin, Calendar, DollarSign, ShieldCheck, ShieldX } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Professional {
@@ -99,13 +100,11 @@ const ProfessionalsPage = () => {
   });
 
   if (loading) {
-    return (
-      <div className="p-6">
+    return <><LoadingMarker /><div className="p-6">
         <div className="flex items-center justify-center h-64">
           <div className="text-gray-600">Loading professionals...</div>
         </div>
-      </div>
-    );
+      </div></>;
   }
 
   return (
@@ -269,7 +268,7 @@ const ProfessionalsPage = () => {
                           title={professional.isVerified ? 'Remove verification' : 'Verify professional'}
                         >
                           {verifyingId === professional.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <LoadingMarker />
                           ) : professional.isVerified ? (
                             <ShieldX className="h-3.5 w-3.5" />
                           ) : (

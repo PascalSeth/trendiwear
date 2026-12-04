@@ -1,182 +1,64 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
-import { mapErrorToResponse } from "@/lib/api-utils";
-import { OrderStatus } from "@prisma/client";
-import { cancelAndRefundOrder } from "@/lib/orders";
-import { dispatchOrderCommunicationEvent, OrderCommunicationEvent } from "@/lib/notification-dispatcher";
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { requireAuth } from '@/lib/auth'
+import { mapErrorToResponse } from '@/lib/api-utils'
+import { OrderStatus } from '@prisma/client'
+import { cancelAndRefundOrder } from '@/lib/orders'
+import { lockPayment } from '@/lib/payments/locking'
+import { PaymentError } from '@/lib/payments/core'
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await requireAuth();
-    const { id: orderId } = await params;
-    const body = await request.json().catch(() => ({}));
-
-    const { 
-      status, 
-      deliveryMethod, 
-      trackingNumber, 
-      notes, 
-      sellerDeliveryFee,
-      riderName,
-      riderPhone,
-      cancellationReason
-    } = body;
-
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        items: true,
-        customer: { select: { id: true, email: true } },
-      },
-    });
-
-    if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    const user = await requireAuth()
+    const { id } = await params
+    const body = await request.json()
+    for (const field of ['notes', 'trackingNumber', 'riderName', 'riderPhone']) {
+      if (body[field] !== undefined && (typeof body[field] !== 'string' || body[field].length > 2000)) throw new PaymentError(`Invalid ${field}`, 400)
     }
-
-    // Resolve Professional Profile ID for current user
-    const sellerProfile = await prisma.professionalProfile.findUnique({
-      where: { userId: user.id },
-      select: { id: true }
-    });
-    const sellerProfId = sellerProfile?.id;
-
-    // Authorization & Targeting Logic
-    const isCustomer = order.customerId === user.id;
-    const isProfessional = order.items.some(
-      (item) => item.professionalId === user.id || (sellerProfId && item.professionalId === sellerProfId)
-    );
-    const isAdmin = ["ADMIN", "SUPER_ADMIN"].includes(user.role);
-
-    if (!isCustomer && !isProfessional && !isAdmin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    if (body.sellerDeliveryFee !== undefined && (typeof body.sellerDeliveryFee !== 'number' || !Number.isFinite(body.sellerDeliveryFee) || body.sellerDeliveryFee < 0)) throw new PaymentError('Invalid delivery fee', 400)
+    const status = body.status as OrderStatus
+    if (!Object.values(OrderStatus).includes(status)) throw new PaymentError('Invalid order status', 400)
+    const order = await prisma.order.findUniqueOrThrow({ where: { id }, include: { items: true } })
+    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(user.role)
+    const isCustomer = order.customerId === user.id
+    const sellerIds = [...new Set(order.items.map(item => item.professionalId))]
+    const isSeller = sellerIds.includes(user.id)
+    if (!isAdmin && !isCustomer && !isSeller) throw new PaymentError('Unauthorized', 403)
+    if (status === 'CANCELLED') {
+      if (isSeller && !isCustomer && !isAdmin && sellerIds.length > 1) throw new PaymentError('Support must handle cancellation of a multi-seller order')
+      return NextResponse.json(await cancelAndRefundOrder(id, { bypassWindow: isAdmin || isSeller }))
     }
-
-    // ANTI-FRAUD GUARD:
-    // For in-store pickup orders, sellers cannot mark status as DELIVERED by themselves.
-    // Only the customer (or system admin) can confirm collection to release escrow.
-    const isPickup = order.deliveryMethod?.toUpperCase() === "PICKUP";
-    if (isPickup && status === "DELIVERED" && isProfessional && !isAdmin && !isCustomer) {
-      return NextResponse.json(
-        { 
-          error: "To prevent fraud, only the customer can confirm in-store collection on their device to release escrow funds." 
-        }, 
-        { status: 403 }
-      );
-    }
-
-    // Atomic Transactional Update
-    const updatedOrder = await prisma.$transaction(async (tx) => {
-      // 1. Update individual OrderItems for the professional
-      if (isProfessional && sellerProfId) {
-        await tx.orderItem.updateMany({
-          where: { 
-            orderId, 
-            professionalId: { in: [sellerProfId, user.id] }
-          },
-          data: { 
-            status,
-            ...(sellerDeliveryFee !== undefined && { deliveryFee: sellerDeliveryFee })
-          }
-        });
-
-        // 2. Upsert DeliveryConfirmation with tracking/rider info
-        if (trackingNumber !== undefined || riderName !== undefined) {
+    if (isCustomer && !isAdmin && !isSeller) throw new PaymentError('Use Confirm receipt to release funds', 403)
+    if (!['PROCESSING', 'CONFIRMED', 'READY_FOR_PICKUP', 'READY_FOR_DELIVERY', 'SHIPPED', 'DELIVERED'].includes(status)) throw new PaymentError('This status is controlled by payment processing', 400)
+    const updated = await prisma.$transaction(async tx => {
+      await lockPayment(tx, `order:${id}`)
+      const current = await tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } })
+      if (current.paymentStatus !== 'PAID' || ['CANCELLED', 'REFUNDED', 'DELIVERED'].includes(current.status)) throw new PaymentError('Order is not available for fulfillment')
+      const targets = isAdmin ? sellerIds : [user.id]
+      // Seller delivery reports await customer confirmation; they never release funds.
+      const itemStatus = status === 'DELIVERED' ? 'SHIPPED' : status
+      const rank: Partial<Record<OrderStatus, number>> = { PENDING: 0, CONFIRMED: 1, PROCESSING: 1, READY_FOR_PICKUP: 2, READY_FOR_DELIVERY: 2, SHIPPED: 3, DELIVERED: 4 }
+      for (const item of current.items.filter(item => targets.includes(item.professionalId))) {
+        if ((rank[itemStatus] || 0) < (rank[item.status] || 0)) throw new PaymentError('Order items cannot move backwards')
+      }
+      await tx.orderItem.updateMany({ where: { orderId: id, professionalId: { in: targets }, status: { not: 'DELIVERED' } }, data: { status: itemStatus, ...(body.sellerDeliveryFee !== undefined && { deliveryFee: body.sellerDeliveryFee }) } })
+      if (['SHIPPED', 'DELIVERED', 'READY_FOR_PICKUP'].includes(status)) {
+        for (const professionalId of targets) {
           await tx.deliveryConfirmation.upsert({
-            where: {
-              orderId_professionalId: {
-                orderId,
-                professionalId: sellerProfId
-              }
-            },
-            create: {
-              orderId,
-              professionalId: sellerProfId,
-              customerId: order.customerId,
-              trackingNumber: trackingNumber || `TRK-${Date.now().toString().slice(-6)}`,
-              riderName,
-              riderPhone,
-              status: status === 'DELIVERED' ? 'CONFIRMED' : 'PENDING',
-              confirmationDeadline: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-            },
-            update: {
-              trackingNumber: trackingNumber || undefined,
-              riderName: riderName || undefined,
-              riderPhone: riderPhone || undefined,
-              status: status === 'DELIVERED' ? 'CONFIRMED' : undefined,
-            }
-          });
+            where: { orderId_professionalId: { orderId: id, professionalId } },
+            create: { orderId: id, professionalId, customerId: current.customerId, confirmationDeadline: new Date(Date.now() + 3 * 86400000), trackingNumber: body.trackingNumber, riderName: body.riderName, riderPhone: body.riderPhone },
+            update: { trackingNumber: body.trackingNumber, riderName: body.riderName, riderPhone: body.riderPhone },
+          })
         }
       }
-
-      // 3. Determine global Order status
-      let globalStatus = status;
-      if (isProfessional) {
-        const allItems = await tx.orderItem.findMany({ where: { orderId } });
-        const statuses = allItems.map(i => i.status);
-        if (statuses.every(s => (s as string) === 'DELIVERED')) globalStatus = 'DELIVERED';
-        else if (statuses.some(s => (s as string) === 'SHIPPED' || (s as string) === 'DISPATCHED')) globalStatus = 'SHIPPED';
-        else if (statuses.some(s => (s as string) === 'READY_FOR_PICKUP' || (s as string) === 'PACKED')) globalStatus = 'READY_FOR_PICKUP';
-        else if (statuses.some(s => (s as string) === 'PROCESSING')) globalStatus = 'PROCESSING';
-        else globalStatus = order.status;
-      }
-
-      // 4. Handle Refund if cancelling a paid order
-      if (status === 'CANCELLED' && order.paymentStatus === 'PAID') {
-        if (isProfessional || isAdmin) {
-          return await cancelAndRefundOrder(orderId, { bypassWindow: true });
-        }
-      }
-
-      return await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: globalStatus as OrderStatus,
-          ...(deliveryMethod && { deliveryMethod }),
-          ...(notes !== undefined && { notes }),
-          ...(riderName && { riderName }),
-          ...(riderPhone && { riderPhone }),
-          ...(trackingNumber && { trackingNumber }),
-        },
-        include: {
-          customer: { select: { id: true, email: true } }
-        }
-      });
-    });
-
-    // 5. Map status to Communication Event & Trigger Dispatcher
-    let targetEvent: OrderCommunicationEvent | null = null;
-
-    if (status === "READY_FOR_PICKUP" || status === "PACKED") {
-      targetEvent = "ORDER_PACKED";
-    } else if (status === "SHIPPED" || status === "DISPATCHED" || status === "ON_THE_WAY") {
-      targetEvent = "ORDER_DISPATCHED";
-    } else if (status === "DELIVERED" || status === "COMPLETED") {
-      targetEvent = "ORDER_DELIVERED";
-    } else if (status === "CANCELLED") {
-      targetEvent = "ORDER_CANCELLED";
-    }
-
-    if (targetEvent) {
-      await dispatchOrderCommunicationEvent({
-        orderId,
-        event: targetEvent,
-        actorId: user.id,
-        riderName,
-        riderPhone,
-        trackingNumber,
-        cancellationReason,
-      });
-    }
-
-    return NextResponse.json({ success: true, order: updatedOrder });
-
+      const items = await tx.orderItem.findMany({ where: { orderId: id } })
+      const globalStatus = items.some(item => item.status === 'SHIPPED') ? 'SHIPPED' : items.some(item => item.status === 'READY_FOR_PICKUP') ? 'READY_FOR_PICKUP' : items.some(item => item.status === 'READY_FOR_DELIVERY') ? 'READY_FOR_DELIVERY' : 'PROCESSING'
+      await tx.notification.create({ data: { userId: current.customerId, type: 'ORDER_UPDATE', title: 'Order updated', message: status === 'DELIVERED' ? 'The seller reported delivery. Confirm receipt in your order to release the held funds.' : `Your order is now ${globalStatus.toLowerCase().replaceAll('_', ' ')}.`, data: { orderId: id } } })
+      return tx.order.update({ where: { id }, data: { status: globalStatus, ...(typeof body.notes === 'string' && { notes: body.notes }) }, include: { items: true } })
+    })
+    return NextResponse.json({ success: true, order: updated })
   } catch (error) {
-    const { status, message } = mapErrorToResponse(error, { route: 'order-status' });
-    return NextResponse.json({ error: message }, { status });
+    const { status, message } = mapErrorToResponse(error, { route: 'order-status' })
+    return NextResponse.json({ error: message }, { status })
   }
 }

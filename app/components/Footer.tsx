@@ -8,7 +8,7 @@ export default function Footer() {
 
   const exploreLinks = [
     { label: "Fashion Trends", href: "/fashion-trends" },
-    { label: "Tailors & Designers", href: "/tailors-designers" },
+    { label: "Discover", href: "/discover" },
     { label: "Shopping", href: "/shopping" },
     { label: "Blog", href: "/blog" },
   ];

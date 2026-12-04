@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -60,7 +61,7 @@ function ErrorContent() {
 
 export default function AuthError() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div>Loading...</div></div>}>
+    <Suspense fallback={<LoadingMarker />}>
       <ErrorContent />
     </Suspense>
   )

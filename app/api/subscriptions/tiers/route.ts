@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/auth'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 
@@ -31,6 +32,7 @@ export async function GET() {
  */
 export async function POST(request: NextRequest) {
   try {
+    await requireAdmin()
     const body = await request.json()
     const {
       name,
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest) {
     } = body
 
     // Validate required fields
-    if (!name || !weeklyPrice || !monthlyPrice || !yearlyPrice) {
+    if (!name || ![weeklyPrice, monthlyPrice, yearlyPrice].every(price => typeof price === 'number' && Number.isFinite(price) && price >= 0)) {
       return NextResponse.json(
         { error: 'Missing required fields: name, weeklyPrice, monthlyPrice, yearlyPrice' },
         { status: 400 }

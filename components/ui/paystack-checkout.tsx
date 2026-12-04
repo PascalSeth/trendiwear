@@ -1,13 +1,10 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
-import { usePaystackPayment } from 'react-paystack'
 import { Button } from '@/components/ui/button'
-import { Loader2, CreditCard, Smartphone, Building2 } from 'lucide-react'
+import {  CreditCard, Smartphone, Building2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
-import { PAYSTACK_CONFIG } from '@/lib/paystack'
-import { generateReference } from '@/lib/paystack'
 
 interface PaystackCheckoutButtonProps {
   orderId: string
@@ -22,80 +19,27 @@ interface PaystackCheckoutButtonProps {
 
 export function PaystackCheckoutButton({
   orderId,
-  email,
   amount,
   disabled = false,
   className = '',
   children,
 }: PaystackCheckoutButtonProps) {
   const [isLoading, setIsLoading] = useState(false)
-  interface PayConfig {
-    reference: string
-    email: string
-    amount: number
-    publicKey: string
-    currency: string
-  }
-
-  const [payConfig, setPayConfig] = useState<PayConfig>({
-    reference: '',
-    email: '',
-    amount: 0,
-    publicKey: PAYSTACK_CONFIG.publicKey,
-    currency: 'GHS',
-  })
-  const initializePayment = usePaystackPayment(payConfig)
-  const router = useRouter()
 
   const handlePayment = async () => {
+    if (isLoading) return
     setIsLoading(true)
-
     try {
-      // Generate client reference and prepare inline config
-      const reference = generateReference('TZ')
-      const emailForCustomer = email
-      const amountPesewas = Math.round(amount * 100)
-
-      setPayConfig({
-        reference,
-        email: emailForCustomer,
-        amount: amountPesewas,
-        publicKey: PAYSTACK_CONFIG.publicKey,
-        currency: 'GHS',
-      })
-
-      // Initialize payment on server with same reference
       const response = await fetch('/api/payments/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId,
-          reference,
-          callbackUrl: `${window.location.origin}/orders/${orderId}/payment-complete`,
-        }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId }),
       })
-
       const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to initialize payment')
-      }
-
-      // Open Paystack inline popup
-      setTimeout(() => {
-        initializePayment({
-          onSuccess: (ref: { reference: string }) => {
-            toast.success('Payment successful!')
-            router.push(`/orders/${orderId}/payment-complete?reference=${ref.reference}`)
-          },
-          onClose: () => {
-            toast('Payment window closed')
-          },
-        })
-      }, 50)
+      if (!response.ok) throw new Error(data.error || 'Unable to start payment')
+      const url = new URL(data.authorizationUrl)
+      if (url.protocol !== 'https:' || url.hostname !== 'checkout.paystack.com') throw new Error('Invalid checkout URL')
+      window.location.assign(url.href)
     } catch (error) {
-      console.error('Payment initialization error:', error)
-      toast.error(error instanceof Error ? error.message : 'Failed to start payment')
+      toast.error(error instanceof Error ? error.message : 'Unable to start payment')
       setIsLoading(false)
     }
   }
@@ -108,7 +52,7 @@ export function PaystackCheckoutButton({
     >
       {isLoading ? (
         <>
-          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          <LoadingMarker />
           Processing...
         </>
       ) : children ? (
@@ -133,46 +77,8 @@ interface PaystackInlineCheckoutProps {
   onClose?: () => void
 }
 
-export function PaystackInlineCheckout({
-  orderId,
-  email,
-  amount,
-  reference,
-  onSuccess,
-  onClose,
-}: PaystackInlineCheckoutProps) {
-  const router = useRouter()
-
-  const config = {
-    reference,
-    email,
-    amount: Math.round(amount * 100),
-    publicKey: PAYSTACK_CONFIG.publicKey,
-    currency: 'GHS',
-  }
-
-  const handleSuccess = (ref: { reference: string }) => {
-    toast.success('Payment successful!')
-    onSuccess?.(ref.reference)
-    router.push(`/orders/${orderId}/payment-complete?reference=${ref.reference}`)
-  }
-
-  const handleClose = () => {
-    toast.info('Payment window closed')
-    onClose?.()
-  }
-
-  const initializePayment = usePaystackPayment(config)
-
-  return (
-    <Button
-      onClick={() => initializePayment({ onSuccess: handleSuccess, onClose: handleClose })}
-      className="w-full"
-    >
-      <CreditCard className="w-4 h-4 mr-2" />
-      Pay GHS {amount.toFixed(2)}
-    </Button>
-  )
+export function PaystackInlineCheckout(props: PaystackInlineCheckoutProps) {
+  return <PaystackCheckoutButton orderId={props.orderId} email={props.email} amount={props.amount} />
 }
 
 // Payment method selector component

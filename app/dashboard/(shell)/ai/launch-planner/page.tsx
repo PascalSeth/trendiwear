@@ -1,10 +1,11 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Calendar, Video, Loader2,
+  Calendar, Video, 
   BarChart3, Users, PackageCheck, CheckSquare,
   Target, Copy, MessageCircle, Sparkles,
   ShoppingBag, AlertTriangle, ShieldCheck,
@@ -256,6 +257,7 @@ export default function LaunchPlannerPage() {
   });
 
   // Active Plan & Configuration state (null initially until generated with real products)
+  const [planLocked, setPlanLocked] = useState(false);
   const [activePlan, setActivePlan] = useState<CollectionLaunchPlan | null>(null);
   const [collectionName, setCollectionName] = useState<string>("");
   const [selectedCollectionId, setSelectedCollectionId] = useState<string>("");
@@ -330,6 +332,7 @@ export default function LaunchPlannerPage() {
       setDataLoading(true);
       try {
         const res = await fetch("/api/ai/launch-planner");
+        if (res.status === 403) { setPlanLocked(true); return }
         if (res.ok) {
           const data = await res.json();
           const prods: ProductCatalogItem[] = data.products || [];
@@ -367,7 +370,7 @@ export default function LaunchPlannerPage() {
             setDataLoading(false);
 
             // Deep AI analysis runs asynchronously in background to enrich strategy
-            runGenerate(initColName, initColId, initialIds, initialTarget);
+
             return;
           }
         }
@@ -481,6 +484,7 @@ export default function LaunchPlannerPage() {
     return activePlan.heroProducts[activeHeroIdx] || activePlan.heroProducts[0];
   }, [activePlan, activeHeroIdx]);
 
+  if (planLocked) return <section className="p-8"><h1 className="text-xl font-semibold">Collection launch planner</h1><p className="my-3">Build launch plans with Ultra.</p><a className="underline" href="/dashboard/subscription">View plans</a></section>
   if (dataLoading) {
     return (
       <div className="w-full min-h-[500px] flex flex-col items-center justify-center p-8 text-center space-y-4">
@@ -499,7 +503,7 @@ export default function LaunchPlannerPage() {
             TrendiBot is fetching your live inventory, stock levels, and store telemetry...
           </p>
         </div>
-        <Loader2 size={20} className="animate-spin text-amber-500" />
+        <LoadingMarker />
       </div>
     );
   }
@@ -658,7 +662,7 @@ export default function LaunchPlannerPage() {
             >
               {generating ? (
                 <>
-                  <Loader2 size={15} className="animate-spin text-slate-950" />
+                  <LoadingMarker />
                   Calibrating...
                 </>
               ) : (

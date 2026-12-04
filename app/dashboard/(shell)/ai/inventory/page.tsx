@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { 
@@ -73,14 +74,14 @@ export default function InventoryAdvisorPage() {
           onClick={fetchInventory}
           className="h-8 sm:h-9 flex items-center gap-1.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-all shrink-0 self-start md:self-auto"
         >
-          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+          {loading ? <LoadingMarker /> : <RefreshCw size={13} className={loading ? "" : ""} />}
           Refresh Stock Status
         </button>
       </div>
 
       {loading ? (
         <div className="h-64 flex flex-col items-center justify-center gap-3 text-slate-400">
-          <div className="w-6 h-6 border-2 border-slate-300 border-t-red-600 rounded-full animate-spin" />
+          <LoadingMarker />
           <p className="text-xs font-mono uppercase tracking-widest">Calculating inventory velocity...</p>
         </div>
       ) : (

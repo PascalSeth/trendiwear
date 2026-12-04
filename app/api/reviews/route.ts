@@ -36,6 +36,10 @@ export async function GET(request: NextRequest) {
               profileImage: true,
             },
           },
+          replies: {
+            include: { user: { select: { id: true, firstName: true, lastName: true, profileImage: true } } },
+            orderBy: { createdAt: 'asc' },
+          },
         },
         skip: (page - 1) * limit,
         take: limit,

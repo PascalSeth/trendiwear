@@ -13,17 +13,20 @@ export const metadata: Metadata = {
 export default async function Page() {
   // Fetch all events on the server
   const events = await prisma.event.findMany({
+    where: { isActive: true },
     include: {
       outfitInspirations: {
         where: { isActive: true },
         take: 3,
         select: {
+          id: true,
+          title: true,
           outfitImageUrl: true,
         },
       },
       _count: {
         select: {
-          outfitInspirations: true,
+          outfitInspirations: { where: { isActive: true } },
         },
       },
     },

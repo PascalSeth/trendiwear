@@ -154,7 +154,7 @@ model ProfessionalProfile {
   paymentSetupComplete   Boolean                @default(false)
   subscriptionId         String?                @unique
   lastSubscriptionRenew  DateTime?
-  aiCreditsBalance       Int                    @default(10)
+  aiCreditsBalance       Int                    @default(0)
   aiCreditsUsedThisMonth Int                    @default(0)
   lastCreditResetDate    DateTime?
   serviceAvailability    String?
@@ -171,6 +171,7 @@ model ProfessionalProfile {
   riders                 Rider[]
   socialMedia            SocialMedia[]
   store                  Store?
+  sellerAllowances       SellerAllowance[]
   subscriptionHistory    SubscriptionPayment[]
   documents              VerificationDocument[]
   payoutRequests         PayoutRequest[]
@@ -595,6 +596,7 @@ model Order {
   paystackPaidAt            DateTime?
   paystackChannel           String?
   paystackFees              Float?
+  fulfilledAt               DateTime?
   estimatedDelivery         DateTime?
   actualDelivery            DateTime?
   deliveryZone              String?
@@ -605,6 +607,7 @@ model Order {
   yangoQuoteId              String?
   yangoQuotePrice           Float?
   deliveryPaystackReference String?                @unique
+  deliveryPaystackAccessCode String?
   createdAt                 DateTime               @default(now())
   updatedAt                 DateTime               @updatedAt
   deliveryConfirmations     DeliveryConfirmation[]
@@ -727,6 +730,7 @@ model BookingInvoice {
   status         InvoiceStatus @default(PENDING)
   expiresAt      DateTime
   paystackReference String?    @unique
+  paystackAccessCode String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   booking        Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
@@ -1622,6 +1626,7 @@ model ShippingInvoice {
   amount            Float
   status            InvoiceStatus @default(PENDING)
   paystackReference String?       @unique
+  paystackAccessCode String?
   expiresAt         DateTime
   createdAt         DateTime      @default(now())
   paidAt            DateTime?
@@ -1653,6 +1658,11 @@ model PayoutRequest {
   accountName          String
   provider             String
   paystackTransferCode String?
+  transferReference    String?             @unique
+  idempotencyKey       String?             @unique
+  recipientCode        String?
+  fee                  Float               @default(0)
+  submittedAt          DateTime?
   failureReason        String?
   status               PayoutStatus        @default(PENDING)
   processedAt          DateTime?
@@ -1689,3 +1699,29 @@ model WalletTransaction {
   @@index([createdAt])
 }
 
+// One full refund per captured transaction. Retries reuse rf_<id> at Paystack.
+model PaymentRefund {
+  id                String   @id @default(uuid())
+  paymentReference  String   @unique
+  orderId           String?
+  bookingId         String?
+  amount            Float
+  status            String   @default("PENDING")
+  gatewayId         String?  @unique
+  failureReason     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([bookingId])
+}
+
+
+model SellerAllowance {
+  professionalId String
+  period         String
+  kind           String
+  used           Int      @default(0)
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  @@id([professionalId, period, kind])
+}

@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -242,7 +243,7 @@ function AddressForm({
         <div className="form-footer">
           <button type="button" className="btn-cancel" onClick={onCancel}>Cancel</button>
           <button type="submit" className="btn-save" disabled={saving}>
-            {saving ? 'Saving…' : isEditing ? 'Update address' : 'Save address'}
+            {saving ? <><LoadingMarker />Saving…</> : isEditing ? 'Update address' : 'Save address'}
             {!saving && <ChevronRight size={15} />}
           </button>
         </div>
@@ -776,9 +777,7 @@ export default function AddressesPage() {
           )}
         </div>
 
-        {loading ? (
-          <div className="spinner-wrap"><div className="spinner" /></div>
-        ) : (
+        {loading ? <><LoadingMarker /><div className="spinner-wrap"><div className="spinner" /></div></> : (
           <div className="grid">
             {/* Inline form — appears at top when adding new */}
             {showForm && !editingAddress && (

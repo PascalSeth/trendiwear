@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -8,7 +9,7 @@ import {
   FileText, 
   UserCheck, 
   AlertCircle, 
-  Loader2, 
+   
   CheckCircle2, 
   XCircle,
   Clock,
@@ -194,7 +195,7 @@ export default function VerificationCenter() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center p-20 space-y-4">
-        <Loader2 className="h-10 w-10 animate-spin text-violet-500 opacity-20" />
+        <LoadingMarker />
         <p className="text-xs font-black uppercase tracking-widest text-slate-400">Checking your status...</p>
       </div>
     )
@@ -329,7 +330,7 @@ export default function VerificationCenter() {
             className="h-16 px-12 rounded-[2rem] bg-slate-900 hover:bg-violet-600 text-white shadow-2xl shadow-slate-200 hover:shadow-violet-200/50 transition-all duration-500 group"
           >
             {isSubmitting ? (
-              <Loader2 className="w-5 h-5 animate-spin mr-3" />
+              <LoadingMarker />
             ) : (
               <FileUp className="w-5 h-5 mr-3 group-hover:-translate-y-1 transition-transform" />
             )}
@@ -422,7 +423,7 @@ function UploadCard({ title, description, type, state, onFileChange, disabled, i
             />
             {state.uploading && (
               <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-violet-500" />
+                <LoadingMarker />
               </div>
             )}
             {!disabled && !state.uploading && (

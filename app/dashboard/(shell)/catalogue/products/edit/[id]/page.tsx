@@ -1,4 +1,5 @@
 'use client';
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { MultiCategoryPicker } from "@/app/components/MultiCategoryPicker";
 import { 
   Upload, X, Video, ChevronRight, ChevronLeft, 
   Check, Tag, Package, Palette, Image as ImageIcon, 
-  Loader2, DollarSign, Award, Clock,
+   DollarSign, Award, Clock,
   Save, Plus, Wand2, Compass, Star
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -316,7 +317,7 @@ export default function EditProductPage() {
   if (fetchLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+        <LoadingMarker />
       </div>
     );
   }
@@ -422,8 +423,8 @@ export default function EditProductPage() {
                                 disabled={aiGenerating || !name.trim()}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 border border-amber-500/30 text-[10px] font-bold transition-all disabled:opacity-50"
                               >
-                                {aiGenerating ? <Loader2 size={11} className="animate-spin text-amber-600" /> : <Wand2 size={11} className="text-amber-600" />}
-                                <span>{aiGenerating ? "Generating..." : "Generate with AI"}</span>
+                                {aiGenerating ? <LoadingMarker /> : <Wand2 size={11} className="text-amber-600" />}
+                                <span>{aiGenerating ? <><LoadingMarker />Generating...</> : "Generate with AI"}</span>
                               </button>
                             </div>
                             <span className="text-[10px] font-bold text-slate-300 italic">{description.length}/1000</span>
@@ -999,7 +1000,7 @@ export default function EditProductPage() {
             </div>
             {currentStep === STEPS.length - 1 ? (
               <Button onClick={handleSubmit} disabled={loading || !canGoNext} className="bg-blue-600 hover:bg-blue-700 text-white rounded-full h-12 px-6 font-black uppercase tracking-widest text-[10px] group/btn">
-                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Save <Save className="w-4 h-4 ml-2 group-hover/btn:translate-y-[-2px] transition-transform" /></>}
+                 {loading ? <LoadingMarker /> : <>Save <Save className="w-4 h-4 ml-2 group-hover/btn:translate-y-[-2px] transition-transform" /></>}
               </Button>
             ) : (
               <Button onClick={nextStep} disabled={!canGoNext} className="bg-white hover:bg-slate-100 text-slate-900 rounded-full h-12 w-24 p-0 font-black uppercase tracking-widest text-[10px] flex items-center justify-center gap-1 group/btn">Next <ChevronRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" /></Button>

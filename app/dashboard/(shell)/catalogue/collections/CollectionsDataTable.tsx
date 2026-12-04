@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import * as React from "react";
 import {
   ColumnDef,
@@ -463,7 +464,7 @@ export function CollectionsTable() {
                   className="h-24 text-center"
                 >
                   <div className="flex items-center justify-center">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-slate-900"></div>
+                    <LoadingMarker />
                     <span className="ml-2 text-xs font-medium">Loading collections...</span>
                   </div>
                 </TableCell>
@@ -508,7 +509,7 @@ export function CollectionsTable() {
         <div className="md:hidden divide-y divide-slate-100">
           {loading ? (
             <div className="p-8 text-center">
-              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-slate-900 mx-auto mb-2"></div>
+              <LoadingMarker />
               <span className="text-xs font-medium text-slate-500">Loading collections...</span>
             </div>
           ) : table.getRowModel().rows?.length ? (

@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Bell, Package, Heart, ShoppingBag, DollarSign, Truck, Star, X, Check, CheckCheck, Lightbulb, Gem } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -287,7 +288,7 @@ export function NotificationBell({ context }: { context?: 'business' | 'personal
               <div className="max-h-[400px] overflow-y-auto">
                 {isLoading && notifications.length === 0 ? (
                   <div className="py-12 text-center">
-                    <div className="w-6 h-6 border-2 border-stone-300 border-t-stone-900 rounded-full animate-spin mx-auto" />
+                    <LoadingMarker />
                     <p className="text-sm text-stone-500 mt-3">Loading...</p>
                   </div>
                 ) : notifications.length === 0 ? (

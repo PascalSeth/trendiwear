@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useRef, useState } from 'react'
 import { setOptions, importLibrary } from "@googlemaps/js-api-loader"
 
@@ -119,7 +120,7 @@ export default function OrderMap({ customerLocation, sellers }: OrderMapProps) {
     <div className="relative w-full h-full bg-stone-100 group rounded-[2rem] overflow-hidden border border-stone-200 shadow-sm">
       {!isLoaded && (
         <div className="absolute inset-0 z-10 bg-stone-50 flex flex-col items-center justify-center gap-3">
-          <div className="w-5 h-5 border border-stone-200 border-t-stone-900 rounded-full animate-spin" />
+          <LoadingMarker />
         </div>
       )}
       <div 

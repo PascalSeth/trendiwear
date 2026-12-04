@@ -1,354 +1,128 @@
 'use client';
-import React, { useState, useEffect } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { signOut } from "next-auth/react";
 
-import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Role } from "@prisma/client";
-import dynamic from "next/dynamic";
-import { NotificationBell } from "@/components/ui/notification-bell";
-import { Search, User, LogOut, Package, Settings, Menu, Calendar, MessageSquare, X, Plus, ArrowRight } from "lucide-react";
-import { cn } from "@/lib/utils";
-import useSWR, { useSWRConfig } from "swr";
-import { motion, AnimatePresence } from "framer-motion";
-import { SearchOverlay } from "@/components/ui/search-overlay";
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
+import { useSignOut } from '@/app/SignOutProvider';
+import type { Role } from '@prisma/client';
+import useSWR, { useSWRConfig } from 'swr';
+import { Search, User, LogOut, Package, Settings, Menu, Calendar, MessageSquare, ChevronDown, ChevronRight, Heart, ArrowUpRight, ArrowRight } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { NotificationBell } from '@/components/ui/notification-bell';
+import { SearchOverlay } from '@/components/ui/search-overlay';
+import { cn } from '@/lib/utils';
+import styles from './Navbar.module.css';
 
-const fetcher = (url: string) => fetch(url).then(res => res.json());
-
-const CartSheetTrigger = dynamic(() => import("@/components/ui/cart-sheet-trigger").then(mod => ({ default: mod.CartSheetTrigger })), {
-  ssr: false,
-  loading: () => <div className="h-6 w-6" />
-});
-
-type UserType = {
-  id?: string;
-  name?: string | null;
-  email?: string | null;
-  image?: string | null;
-  profileImage?: string | null;
+const CartSheetTrigger = dynamic(() => import('@/components/ui/cart-sheet-trigger').then(mod => ({ default: mod.CartSheetTrigger })), { ssr: false, loading: () => <div className="h-9 w-9" /> });
+const fetcher = (url: string) => fetch(url).then(response => response.json());
+type UserType = { id?: string; name?: string | null; email?: string | null; image?: string | null; profileImage?: string | null };
+type NavbarProps = { role: Role; user: UserType | null; profileSlug?: string };
+const navLinks = [
+  { href: '/shopping', label: 'Shop' },
+  { href: '/fashion-trends', label: 'Style inspiration' },
+  { href: '/discover', label: 'Discover designers' },
+  { href: '/blog', label: 'The journal' },
+];
+const notificationTypes: Record<string, string[]> = {
+  Messages: ['MESSAGE_RECEIVED'], Orders: ['ORDER_UPDATE', 'SHIPPING_UPDATE', 'DELIVERY_ARRIVAL'],
+  Bookings: ['BOOKING_CONFIRMATION', 'BOOKING_UPDATE'],
+  Dashboard: ['PAYMENT_RECEIVED', 'PAYMENT_RELEASED', 'REVIEW_RECEIVED', 'DELIVERY_CONFIRMATION_REQUEST', 'STOCK_ALERT'],
 };
 
-type NavbarProps = {
-  role: Role;
-  user: UserType | null;
-  profileSlug?: string;
-};
-
-function Navbar({ role, user, profileSlug }: NavbarProps) {
+export default function Navbar({ role, user, profileSlug }: NavbarProps) {
+  const { start, pending } = useSignOut();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (((e.metaKey || e.ctrlKey) && e.key === "k") || (e.key === "/" && (e.target as HTMLElement).tagName !== 'INPUT' && (e.target as HTMLElement).tagName !== 'TEXTAREA')) {
-        e.preventDefault();
-        setIsSearchOpen(true);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  useEffect(() => {
-    let ticking = false;
-    const handleScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          setScrolled(window.scrollY > 15);
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const { mutate } = useSWRConfig();
-  useSWR(user ? `/api/batch` : null, fetcher, { refreshInterval: 10000 });
+  useSWR(user ? '/api/batch' : null, fetcher, { refreshInterval: 10000 });
+  const avatarUrl = user?.profileImage || user?.image;
+  const displayName = user?.name?.trim() || 'Your account';
+  const initials = user?.name?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'TZ';
+  const hasDashboard = ['PROFESSIONAL', 'SUPER_ADMIN', 'ADMIN'].includes(role);
+  const profileHref = hasDashboard && profileSlug ? `/tz/${profileSlug}` : '/settings';
+  const isActive = (path: string) => pathname === path || pathname?.startsWith(`${path}/`);
 
-  const CATEGORY_TYPES: Record<string, string[]> = {
-    'Messages': ['MESSAGE_RECEIVED'],
-    'Orders': ['ORDER_UPDATE', 'SHIPPING_UPDATE', 'DELIVERY_ARRIVAL'],
-    'Bookings': ['BOOKING_CONFIRMATION', 'BOOKING_UPDATE'],
-    'Dashboard': ['PAYMENT_RECEIVED', 'PAYMENT_RELEASED', 'REVIEW_RECEIVED', 'DELIVERY_CONFIRMATION_REQUEST', 'STOCK_ALERT']
-  };
+  useEffect(() => { setMobileMenuOpen(false); setIsSearchOpen(false); }, [pathname]);
+  useEffect(() => { setAvatarFailed(false); }, [avatarUrl]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 15);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (((event.metaKey || event.ctrlKey) && event.key === 'k') || event.key === '/') {
+        event.preventDefault(); setMobileMenuOpen(false); setIsSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const handleCategoryClick = async (label: string) => {
     try {
       if (label === 'Messages') await fetch('/api/conversations', { method: 'PATCH' });
-      const types = CATEGORY_TYPES[label];
-      if (types && types.length > 0) {
-        await fetch('/api/notifications', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ types })
-        });
-      }
-      mutate('/api/batch');
-    } catch (err) { console.error(err); }
+      const types = notificationTypes[label];
+      if (types?.length) await fetch('/api/notifications', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ types }) });
+      if (types) void mutate('/api/batch');
+    } catch (error) { console.error(error); }
   };
-
-  const isActive = (path: string) => path === '/' ? pathname === '/' : pathname?.startsWith(path);
-  const getProfileUrl = () => profileSlug ? `/tz/${profileSlug}` : '/profile';
-
-  const navLinks = [
-    { href: "/fashion-trends", label: "Fashion Trends" },
-    { href: "/tailors-designers", label: "Tailors & Designers" },
-    { href: "/shopping", label: "Shopping" },
-    { href: "/blog", label: "Blog" },
+  const avatar = (large = false) => <span className={cn(styles.avatar, large && styles.avatarLarge)}>{avatarUrl && !avatarFailed ? <Image src={avatarUrl} alt="" width={48} height={48} onError={() => setAvatarFailed(true)} /> : initials}</span>;
+  const accountLinks = [
+    { icon: MessageSquare, label: 'Messages', description: 'Conversations with your sellers', href: '/messages' },
+    { icon: Calendar, label: 'Bookings', description: 'Your fittings and appointments', href: '/bookings' },
+    { icon: User, label: hasDashboard ? 'My profile' : 'My account', description: hasDashboard ? 'See your public profile' : 'Personal details and preferences', href: profileHref },
+    ...(hasDashboard ? [{ icon: Settings, label: 'Settings', description: 'Manage your account', href: '/settings' }] : []),
   ];
 
-  return (
-    <>
-      <header className={cn(
-        "fixed w-full top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 py-1.5 md:py-2",
-        scrolled
-          ? "bg-white/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs"
-          : "bg-white/85 backdrop-blur-md border-b border-stone-200/40"
-      )}>
-        {/* Animated flowing stitch curves */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 1200 60" fill="none" preserveAspectRatio="none">
-            {/* Curve 1 — flows left to right, draws in and fades out */}
-            <motion.path
-              d="M-50 35 Q 150 8, 350 30 T 650 20 T 950 35 T 1250 25"
-              stroke="currentColor"
-              className="text-stone-950"
-              strokeWidth="1.5"
-              strokeDasharray="8 14"
-              fill="none"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{
-                pathLength: [0, 1, 1, 0],
-                opacity: [0, 0.12, 0.12, 0],
-                pathOffset: [0, 0, 0.05, 0.1]
-              }}
-              transition={{
-                duration: 10,
-                repeat: Infinity,
-                ease: "easeInOut",
-                times: [0, 0.4, 0.7, 1]
-              }}
-            />
-            {/* Curve 2 — offset timing, opposite wave */}
-            <motion.path
-              d="M-50 20 Q 200 45, 400 22 T 700 38 T 1000 18 T 1250 32"
-              stroke="currentColor"
-              className="text-stone-950"
-              strokeWidth="1.2"
-              strokeDasharray="6 18"
-              fill="none"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{
-                pathLength: [0, 1, 1, 0],
-                opacity: [0, 0.08, 0.08, 0],
-                pathOffset: [0.1, 0.05, 0, 0]
-              }}
-              transition={{
-                duration: 12,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: 5,
-                times: [0, 0.35, 0.65, 1]
-              }}
-            />
-          </svg>
+  return <>
+    <header className={cn(styles.header, scrolled && styles.scrolled)}>
+      <div className={styles.backgroundMotion} aria-hidden="true">
+        <svg viewBox="0 0 1440 80" preserveAspectRatio="none"><path d="M-160 60 C160 -30 320 110 650 40 S1120 -15 1600 55" /><path d="M-160 76 C220 0 400 105 780 26 S1240 30 1600 12" /></svg>
+      </div>
+      <div className={styles.inner}>
+        <div className={styles.brandArea}>
+          <button type="button" className={styles.mobileToggle} onClick={() => setMobileMenuOpen(true)} aria-label="Open navigation" aria-expanded={mobileMenuOpen}><Menu size={21} strokeWidth={1.5} /></button>
+          <Link href="/" className={styles.brand} aria-label="TrendiZip home"><Image src="/navlogo.png" alt="" width={48} height={48} priority /></Link>
         </div>
-
-        <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 flex items-center justify-between h-10 md:h-11 relative z-10">
-
-          {/* --- LEFT: MENU + LOGO --- */}
-          <div className="flex items-center gap-1.5 lg:flex-1">
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 -ml-1.5 text-stone-900 transition-all active:scale-95"
-              aria-label="Open Menu"
-            >
-              <Menu size={20} strokeWidth={1.5} />
-            </button>
-            <Link href="/" className="group block shrink-0">
-              <Image
-                src="/navlogo.png"
-                alt="TrendiZip"
-                width={36}
-                height={36}
-                priority
-                className="transition-all duration-200 group-hover:opacity-80 object-contain w-auto h-7 md:h-8"
-              />
-            </Link>
-          </div>
-
-          {/* --- CENTER: NAVIGATION (Desktop Only) --- */}
-          <nav className="hidden lg:flex items-center gap-6 absolute left-1/2 -translate-x-1/2">
-            {navLinks.map((link, idx) => (
-              <Link key={idx} href={link.href} className={cn(
-                "group relative text-[12.5px] font-medium tracking-tight transition-colors whitespace-nowrap",
-                isActive(link.href) ? "text-stone-950" : "text-stone-500 hover:text-stone-900"
-              )}>
-                <span>{link.label}</span>
-                {isActive(link.href) && (
-                  <motion.span layoutId="nav-underline" className="absolute -bottom-0.5 left-0 w-full h-[1.5px] bg-stone-950" />
-                )}
-              </Link>
-            ))}
-          </nav>
-
-          {/* --- RIGHT: ACTIONS (Consolidated) --- */}
-          <div className="flex items-center justify-end lg:flex-1 gap-0.5 md:gap-1.5">
-            <div className="flex items-center gap-0.5 md:gap-1">
-              <button onClick={() => setIsSearchOpen(true)} className="p-1.5 text-stone-600 hover:text-stone-950 transition-colors">
-                <Search size={18} strokeWidth={1.5} />
-              </button>
-              {user && <NotificationBell context="personal" />}
-              <CartSheetTrigger />
-
-              {user ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button className="relative ml-0.5 outline-none group flex items-center">
-                      <div className="w-7 h-7 md:w-8 md:h-8 rounded-full overflow-hidden border border-stone-200 group-hover:border-stone-900 transition-all">
-                        <Image
-                          src={user.profileImage || user.image || "https://img.freepik.com/free-psd/3d-illustration-person-with-sunglasses_23-2149436188.jpg"}
-                          alt="User" width={36} height={36} className="w-full h-full object-cover"
-                        />
-                      </div>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-60 p-1.5 bg-white border-stone-200 shadow-xl rounded-xl">
-                    <div className="px-3 py-2.5 mb-1 border-b border-stone-50">
-                      <p className="text-xs font-semibold text-stone-900 truncate">{user.name}</p>
-                      <p className="text-[10px] text-stone-500 truncate">{user.email}</p>
-                    </div>
-                    <div className="space-y-0.5">
-                      {[
-                        { icon: User, label: 'Profile', href: getProfileUrl() },
-                        { icon: MessageSquare, label: 'Messages', href: '/messages' },
-                        { icon: Package, label: 'Orders', href: '/orders' },
-                        { icon: Calendar, label: 'Bookings', href: '/bookings' },
-                      ].map((item, idx) => (
-                        <DropdownMenuItem key={idx} asChild className="cursor-pointer focus:bg-stone-50 rounded-md">
-                          <Link href={item.href} onClick={() => handleCategoryClick(item.label)} className="flex items-center gap-2.5 px-2.5 py-2 text-stone-600">
-                            <item.icon size={16} strokeWidth={1.5} />
-                            <span className="text-sm">{item.label}</span>
-                          </Link>
-                        </DropdownMenuItem>
-                      ))}
-
-                      {role === "CUSTOMER" && (
-                        <DropdownMenuItem asChild className="cursor-pointer focus:bg-stone-50 rounded-md">
-                          <Link href="/register-as-professional" className="flex items-center gap-2.5 px-2.5 py-2 text-stone-600 border-t border-stone-50 mt-1">
-                            <Plus size={16} strokeWidth={1.5} />
-                            <span className="text-sm">Be a Professional</span>
-                          </Link>
-                        </DropdownMenuItem>
-                      )}
-
-                      {(role === "PROFESSIONAL" || role === "SUPER_ADMIN" || role === "ADMIN") && (
-                        <DropdownMenuItem asChild className="cursor-pointer focus:bg-stone-50 rounded-md">
-                          <Link href="/dashboard" className="flex items-center gap-2.5 px-2.5 py-2 text-stone-900 font-medium border-t border-stone-50 mt-1">
-                            <Settings size={16} strokeWidth={1.5} />
-                            <span className="text-sm">Dashboard</span>
-                          </Link>
-                        </DropdownMenuItem>
-                      )}
-
-                      <button onClick={() => signOut()} className="w-full flex items-center gap-2.5 px-2.5 py-2 text-red-600 text-sm font-medium rounded-md hover:bg-red-50 transition-colors mt-1">
-                        <LogOut size={16} strokeWidth={1.5} />
-                        <span>Sign Out</span>
-                      </button>
-                    </div>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <button
-                  onClick={() => window.location.href = '/auth/signin'}
-                  className="px-3.5 py-1.5 bg-stone-950 text-white text-[12px] font-medium rounded-full hover:bg-stone-800 transition-all"
-                >
-                  Login
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* --- MOBILE/TABLET MENU OVERLAY --- */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            className="fixed inset-0 z-[100] bg-white lg:hidden flex flex-col"
-          >
-            <div className="flex items-center justify-between px-6 py-6 border-b border-stone-100">
-              <Image src="/navlogo.png" alt="Logo" width={32} height={32} />
-              <button onClick={() => setMobileMenuOpen(false)} className="p-2 rounded-full bg-stone-100 text-stone-900">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-8 py-10">
-              <nav className="space-y-8">
-                {navLinks.map((link, idx) => (
-                  <Link
-                    key={idx}
-                    href={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block group"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className={cn("text-2xl font-light", isActive(link.href) ? "text-stone-950 font-normal" : "text-stone-600")}>
-                        {link.label}
-                      </span>
-                      <ArrowRight size={18} className="text-stone-300" />
-                    </div>
-                  </Link>
-                ))}
-              </nav>
-
-              <div className="mt-12 pt-8 border-t border-stone-100">
-                {user && (role === "PROFESSIONAL" || role === "SUPER_ADMIN" || role === "ADMIN") && (
-                  <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)} className="flex items-center justify-between p-4 bg-stone-950 text-white rounded-xl">
-                    <span className="font-medium">Go to Dashboard</span>
-                    <ArrowRight size={18} />
-                  </Link>
-                )}
+        <nav className={styles.navigation} aria-label="Main navigation">{navLinks.map(link => <Link key={link.href} href={link.href} className={cn(styles.navLink, isActive(link.href) && styles.active)} aria-current={isActive(link.href) ? 'page' : undefined}>{link.label}</Link>)}</nav>
+        <div className={styles.actions}>
+          <button type="button" onClick={() => setIsSearchOpen(true)} className={styles.searchButton} aria-label="Search fashion" title="Search (Ctrl or ⌘ K)"><Search size={18} strokeWidth={1.6} /><span>Search</span></button>
+          <div className={styles.utilityActions}>{user && <NotificationBell context="personal" />}<CartSheetTrigger /></div>
+          {user ? <DropdownMenu>
+            <DropdownMenuTrigger asChild><button type="button" className={styles.profileTrigger} aria-label="Open account menu">{avatar()}<ChevronDown size={13} className={styles.triggerChevron} /></button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={13} collisionPadding={12} className={styles.accountMenu}>
+              <div className={styles.identity}>{avatar(true)}<div><span className={styles.eyebrow}>Your TrendiZip</span><p className={styles.accountName}>{displayName}</p>{user.email && <p className={styles.email}>{user.email}</p>}</div></div>
+              <div className={styles.quickLinks}>
+                <DropdownMenuItem asChild className={styles.quickLink}><Link href="/orders" onClick={() => handleCategoryClick('Orders')}><Package size={19} strokeWidth={1.5} /><span>My orders</span><small>Track your pieces</small></Link></DropdownMenuItem>
+                <DropdownMenuItem asChild className={styles.quickLink}><Link href="/wishlist"><Heart size={19} strokeWidth={1.5} /><span>Saved pieces</span><small>Your style shortlist</small></Link></DropdownMenuItem>
               </div>
-            </div>
-
-            <div className="p-8 border-t border-stone-100 bg-stone-50">
-              {user ? (
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Image src={user.profileImage || user.image || ""} alt="" width={40} height={40} className="rounded-full" />
-                    <p className="text-sm font-bold text-stone-900">{user.name}</p>
-                  </div>
-                  <button onClick={() => { signOut(); setMobileMenuOpen(false); }} className="text-sm font-semibold text-red-600">
-                    Sign Out
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-4">
-                  <button onClick={() => window.location.href = '/auth/signin'} className="py-3 text-sm font-bold border border-stone-200 rounded-lg">Login</button>
-                  <button onClick={() => window.location.href = '/auth/signin?mode=signup'} className="py-3 text-sm font-bold bg-stone-950 text-white rounded-lg">Sign Up</button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
-    </>
-  );
+              <div className={styles.menuLinks}>{accountLinks.map(item => <DropdownMenuItem key={item.label} asChild className={styles.menuLink}><Link href={item.href} onClick={() => handleCategoryClick(item.label)}><span className={styles.menuIcon}><item.icon size={17} strokeWidth={1.5} /></span><span><strong>{item.label}</strong><small>{item.description}</small></span><ChevronRight size={14} /></Link></DropdownMenuItem>)}</div>
+              <DropdownMenuItem asChild className={styles.studioLink}><Link href={hasDashboard ? '/dashboard' : '/register-as-professional'} onClick={() => { if (hasDashboard) void handleCategoryClick('Dashboard') }}><div><span className={styles.eyebrow}>{hasDashboard ? 'Your workspace' : 'Made for creators'}</span><strong>{hasDashboard ? 'Open dashboard' : 'Bring your designs to TrendiZip'}</strong></div><ArrowUpRight size={19} /></Link></DropdownMenuItem>
+              <div className={styles.menuFooter}><span>Good style starts here.</span><DropdownMenuItem className={styles.signOut} disabled={pending} onSelect={() => start(window.location.href)}><LogOut size={14} />Sign out</DropdownMenuItem></div>
+            </DropdownMenuContent>
+          </DropdownMenu> : <Link href="/auth/signin" className={styles.signIn}>Sign in<ArrowUpRight size={13} /></Link>}
+        </div>
+      </div>
+    </header>
+    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+      <SheetContent side="left" className={styles.mobilePanel} aria-describedby={undefined}>
+        <SheetTitle className="sr-only">TrendiZip navigation</SheetTitle><Link href="/" className={styles.brand} aria-label="TrendiZip home" onClick={() => setMobileMenuOpen(false)}><Image src="/navlogo.png" alt="" width={48} height={48} /></Link><p className={styles.mobileIntro}>Find your next favorite.</p>
+        <nav className={styles.mobileLinks} aria-label="Mobile navigation">{navLinks.map((link, index) => <Link key={link.href} href={link.href} onClick={() => setMobileMenuOpen(false)} aria-current={isActive(link.href) ? 'page' : undefined}><small>0{index + 1}</small><span>{link.label}</span><ArrowUpRight size={19} /></Link>)}</nav>
+        <div className={styles.mobileShortcuts}><Link href={user ? '/wishlist' : '/auth/signin'} onClick={() => setMobileMenuOpen(false)}><Heart size={17} />Saved pieces</Link><Link href={user ? '/orders' : '/auth/signin'} onClick={() => { setMobileMenuOpen(false); if (user) void handleCategoryClick('Orders') }}><Package size={17} />My orders</Link></div>
+        <Link href={hasDashboard && user ? '/dashboard' : '/register-as-professional'} className={styles.mobileStudio} onClick={() => setMobileMenuOpen(false)}><span>{hasDashboard && user ? 'Go to your dashboard' : 'Create. Curate. Sell with us.'}</span><ArrowRight size={17} /></Link>
+        <div className={styles.mobileAccount}>{user ? <>{avatar()}<div><strong>{displayName}</strong><Link href="/settings" onClick={() => setMobileMenuOpen(false)}>Manage account</Link></div></> : <><p>A little inspiration. A lot of you.</p><Link href="/auth/signin" onClick={() => setMobileMenuOpen(false)}>Sign in / Join TrendiZip<ArrowUpRight size={16} /></Link></>}</div>
+      </SheetContent>
+    </Sheet>
+    <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+  </>;
 }
-
-export default Navbar;

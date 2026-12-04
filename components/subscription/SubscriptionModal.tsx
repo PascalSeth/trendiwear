@@ -21,7 +21,7 @@ export function SubscriptionModal({ open, onOpenChange, features }: Subscription
             <DialogTitle>Subscription Required</DialogTitle>
           </div>
           <DialogDescription>
-            Your subscription has expired or is inactive.
+            Choose a membership that includes this feature.
           </DialogDescription>
         </DialogHeader>
 
@@ -40,7 +40,7 @@ export function SubscriptionModal({ open, onOpenChange, features }: Subscription
           </div>
 
           <p className="text-sm text-gray-600">
-            To continue using these features, please renew your subscription.
+            You can manage your membership from the plans page.
           </p>
 
           <div className="flex gap-2 pt-4">

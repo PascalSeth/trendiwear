@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import {
@@ -8,15 +9,14 @@ import {
   Pencil,
   Trash2,
   Tag,
-  Loader2,
+  
   Search,
   LayoutGrid,
   List,
   Sparkles,
   Layers,
   Image as ImageIcon,
-  Check,
-} from "lucide-react";
+  Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -456,13 +456,11 @@ export default function EventsTrendsPage() {
       </div>
 
       {/* Content Rendering: Loading / Empty / Grid / Table */}
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      {loading ? <><LoadingMarker /><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {Array.from({ length: 6 }).map((_, idx) => (
             <EventCardSkeleton key={idx} />
           ))}
-        </div>
-      ) : filteredEvents.length === 0 ? (
+        </div></> : filteredEvents.length === 0 ? (
         <div className="border border-dashed border-slate-200 rounded-xl p-10 text-center bg-white">
           <Calendar className="h-8 w-8 text-slate-300 mx-auto mb-2" />
           <p className="text-xs font-semibold text-slate-700">No matching events found</p>
@@ -540,7 +538,7 @@ export default function EventsTrendsPage() {
                         title="Delete Event"
                       >
                         {deletingId === event.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <LoadingMarker />
                         ) : (
                           <Trash2 className="h-3 w-3" />
                         )}
@@ -663,7 +661,7 @@ export default function EventsTrendsPage() {
                           disabled={deletingId === event.id}
                         >
                           {deletingId === event.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <LoadingMarker />
                           ) : (
                             <Trash2 className="h-3.5 w-3.5" />
                           )}
@@ -793,7 +791,7 @@ export default function EventsTrendsPage() {
               disabled={saving}
               className="h-8 px-3.5 text-xs rounded-lg bg-slate-900 hover:bg-slate-800 text-white gap-1.5"
             >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {saving && <LoadingMarker />}
               {selectedEvent ? "Save Changes" : "Create Occasion"}
             </Button>
           </DialogFooter>

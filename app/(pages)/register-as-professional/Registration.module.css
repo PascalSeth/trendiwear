@@ -1,0 +1,40 @@
+.registration { background: radial-gradient(ellipse at top left,#f0e2ea75,transparent 50%),#fcfaf8 !important; color: #42313c; }
+.registration > header { background: #fffcf9ed; border-color: #eadde5; }
+.registration > header h1 { font-family: Georgia,serif; font-size: 22px; font-weight: 400; color: #5c3c50; }
+.registration main > div { border-color: #e9dce4; border-radius: 22px; box-shadow: 0 16px 55px -30px #a77b9440; }
+.registration main h2 { font-family: Georgia,serif; font-size: 30px; line-height: 1.15; font-weight: 400; color: #59404f; letter-spacing: -.035em; }
+.registration main :is(input,textarea) { border-color: #e1d2db; border-radius: 10px; box-shadow: none; }
+.registration main :is(input,textarea):focus-visible { outline-color: #ab7793; --tw-ring-color: #ab7793; }
+.registration main button[class*="bg-stone-900"] { background: #624257; border-color: #624257; border-radius: 99px; }
+.registration :is(button,a,summary):focus-visible { outline: 2px solid #aa728d; outline-offset: 4px; }
+.photoIntro h3 { font-size: 13px; color: #79546b; font-weight: 500; }
+.photoIntro p { font-size: 11px; line-height: 1.8; color: #a18796; margin-top: 6px; }
+.uploadGrid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 16px; }
+.uploadField > span { display: flex; flex-wrap: wrap; gap: 5px; justify-content: space-between; font-size: 11px; color: #735368; margin-bottom: 10px; }
+.uploadField small { font-size: 9px; color: #b08a9e; font-weight: 400; }
+.upload { position: relative; width: 100%; height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; overflow: hidden; border: 1px dashed #cba4b9; border-radius: 13px; background: linear-gradient(145deg,#fbf6f9,#f1e6ee); color: #ac8199; transition: border-color 180ms; }
+.upload:hover { border-color: #925672; }
+.upload:disabled { opacity: .6; cursor: wait; }
+.upload strong { font-size: 11px; font-weight: 500; }
+.profileUpload img { object-fit: contain; }
+.uploadField > p { font-size: 10px; color: #aa8d9d; line-height: 1.7; margin-top: 8px; }
+.changeImage { position: absolute; bottom: 9px; padding: 6px 12px; border-radius: 99px; background: #fffaf6ed; color: #865f75; font-size: 10px; }
+.uploadField > .error { color: #b42342; }
+.optional { border: 1px solid #e9dce4; border-radius: 12px; padding: 0 15px; }
+.optional summary { padding: 16px 0; cursor: pointer; font-size: 12px; color: #866177; }
+.optional summary > span { font-size: 10px; color: #b197a5; margin-left: 8px; }
+.optional[open] { padding-bottom: 16px; }
+.optional[open] > div { margin-top: 16px; }
+.previewAvatar { display: flex; align-items: center; gap: 12px; color: #a07a8e; font-size: 11px; }
+.previewAvatar img { width: 48px; height: 48px; object-fit: contain; border-radius: 50%; border: 1px solid #e8d7e1; background: #faf4f7; }
+@media(max-width:639px) { .registration > header h1 { font-size: 19px; } .registration main h2 { font-size: 26px; } .uploadGrid { gap: 12px; grid-template-columns: 1fr 1fr; } .upload { height: 130px; } }
+@media(prefers-reduced-motion:reduce) { .upload { transition: none; } }
+.typeField { display: grid; gap: 8px; }
+.typeField > label { font-size: 12px; font-weight: 500; color: #624858; }
+.typeField p { margin-top: 3px; color: #75636e; font-size: 12px; }
+.typeField select, .assignedType { width: 100%; border: 1px solid #dfcfd8; border-radius: 10px; padding: 12px 15px; background: #fcf8fa; color: #543748; }
+.assignedType { display: flex; align-items: center; gap: 12px; }
+.assignedType strong { font-size: 14px; }
+.assignedType svg { flex-shrink: 0; }
+.assignedType svg:last-child { margin-left: auto; }
+.typeField button { font-size: 12px; text-decoration: underline; color: #794861; padding-block: 8px; }

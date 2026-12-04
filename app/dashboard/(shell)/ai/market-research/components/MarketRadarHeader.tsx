@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React from "react";
 import { RefreshCw, Bookmark, Sparkles, Clock } from "lucide-react";
 import { MarketRadarContext } from "@/lib/ai/market-radar/types";
@@ -59,10 +60,10 @@ export function MarketRadarHeader({
           onClick={onRefresh}
           disabled={isLoading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted/60 text-foreground transition-colors shadow-xs disabled:opacity-50"
-          title="Refresh live research telemetry"
+          title="Generate a fresh market report · 1 report"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${isLoading ? "animate-spin text-primary" : ""}`} />
-          <span className="hidden sm:inline">Refresh</span>
+          {isLoading ? <LoadingMarker /> : <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${isLoading ? " text-primary" : ""}`} />}
+          <span className="hidden sm:inline">Refresh · 1 report</span>
         </button>
 
         {context?.analysisDate && (

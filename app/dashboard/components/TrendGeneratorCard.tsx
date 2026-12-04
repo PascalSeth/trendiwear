@@ -1,9 +1,10 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useEffect, useState } from "react";
 
 import { 
-  Trash2, Loader2, CheckCircle2, AlertCircle, ImageIcon, RefreshCw, 
+  Trash2,  CheckCircle2, AlertCircle, ImageIcon, RefreshCw, 
   Wand2, Zap, X, Tag
 } from "lucide-react";
 import { toast } from "sonner";
@@ -194,7 +195,7 @@ export function TrendGeneratorCard() {
             className="bg-amber-50 border border-amber-200/80 text-amber-900 hover:bg-amber-100 text-xs font-bold px-3.5 py-2 flex items-center gap-1.5 transition-all rounded-xl shadow-2xs"
             title="Update all database event categories with popular African fashion keywords"
           >
-            {reseeding ? <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" /> : <Tag className="h-3.5 w-3.5 text-amber-600" />}
+            {reseeding ? <LoadingMarker /> : <Tag className="h-3.5 w-3.5 text-amber-600" />}
             Re-Seed Event Keywords
           </button>
 
@@ -265,7 +266,7 @@ export function TrendGeneratorCard() {
           >
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin text-white" />
+                <LoadingMarker />
                 Generating AI...
               </>
             ) : (
@@ -282,7 +283,7 @@ export function TrendGeneratorCard() {
             className="bg-rose-50 text-rose-700 border border-rose-200 font-mono text-xs font-bold uppercase tracking-widest py-3.5 px-4 rounded-lg hover:bg-rose-100 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
             title="Clear stored items"
           >
-            {resetting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            {resetting ? <LoadingMarker /> : <Trash2 className="h-4 w-4" />}
             Reset
           </button>
         </div>

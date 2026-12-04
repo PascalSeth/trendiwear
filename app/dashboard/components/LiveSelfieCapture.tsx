@@ -1,8 +1,9 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useRef, useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { Camera, RefreshCw, Check, AlertCircle, Loader2, X } from 'lucide-react'
+import { Camera, RefreshCw, Check, AlertCircle,  X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 
@@ -54,6 +55,8 @@ export default function LiveSelfieCapture({ onCapture, onCancel }: LiveSelfieCap
           setLoading(false)
         } catch (e) {
           console.error("Video play failed", e)
+          setError("Unable to start the camera preview. Please try again.")
+          setLoading(false)
         }
       }
     } catch (err: unknown) {
@@ -147,7 +150,7 @@ export default function LiveSelfieCapture({ onCapture, onCancel }: LiveSelfieCap
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 text-center p-6 z-20">
             {loading && !error ? (
               <>
-                <Loader2 className="w-10 h-10 text-white animate-spin mb-4" />
+                <LoadingMarker />
                 <p className="text-white text-sm">Starting Camera...</p>
               </>
             ) : (

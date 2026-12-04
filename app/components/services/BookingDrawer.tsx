@@ -1,8 +1,9 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Clock, X, AlertCircle, Loader2, Check, Gem, HelpCircle, BadgeCheck, ArrowRight, ArrowLeft, Calendar } from 'lucide-react';
+import { Clock, X, AlertCircle,  Check, Gem, HelpCircle, BadgeCheck, ArrowRight, ArrowLeft, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -489,7 +490,7 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                       )}
                     >
                       {loading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <LoadingMarker />
                       ) : (
                         <span className="flex items-center gap-2">
                            {step === 'confirm' ? 'FINALIZE BOOKING' : 'NEXT STEP'} <ArrowRight size={14} />

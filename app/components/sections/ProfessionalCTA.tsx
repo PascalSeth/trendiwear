@@ -98,7 +98,7 @@ const ProfessionalCTA = ({
                                     <ShoppingCart size={90} />
                                 </motion.div>
                                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-semibold tracking-wide uppercase mb-2">
-                                    3-Month Free Trial
+                                    Free shop
                                 </span>
                                 <h3 className="text-lg sm:text-xl font-bold mb-1.5 font-serif italic">Grow your brand.</h3>
                                 <p className="text-red-100/90 mb-4 text-xs font-sans leading-relaxed">

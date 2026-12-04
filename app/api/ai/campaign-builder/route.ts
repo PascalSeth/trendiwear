@@ -1,3 +1,4 @@
+import { withAllowance } from '@/lib/seller-allowances'
 // app/api/ai/campaign-builder/route.ts
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
@@ -5,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { generateJSON } from "@/lib/ai/provider";
 import type { CampaignStrategy } from "@/lib/ai/types";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const user = await requireAuth();
     if (!user) {
@@ -144,4 +145,8 @@ Return a valid JSON object matching this exact TypeScript structure:
     console.error("Campaign Builder Error:", error);
     return NextResponse.json({ error: "Failed to generate campaign" }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withAllowance('messages', () => handlePost(request), 1, 'paid')
 }

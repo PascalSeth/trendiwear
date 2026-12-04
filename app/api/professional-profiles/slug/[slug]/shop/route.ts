@@ -1,44 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 
-// Helper function to calculate effective price with discount
-function calculateEffectivePrice(product: {
-  price: number
-  discountPercentage?: number | null
-  discountPrice?: number | null
-  discountStartDate?: Date | null
-  discountEndDate?: Date | null
-  isOnSale?: boolean
-}): { effectivePrice: number; isDiscountActive: boolean; discountAmount: number } {
-  const now = new Date()
-  
-  const isWithinDateRange = 
-    (!product.discountStartDate || new Date(product.discountStartDate) <= now) &&
-    (!product.discountEndDate || new Date(product.discountEndDate) >= now)
-  
-  const hasDiscount = product.discountPercentage || product.discountPrice
-  const isDiscountActive = Boolean(product.isOnSale && hasDiscount && isWithinDateRange)
-  
-  if (!isDiscountActive) {
-    return { effectivePrice: product.price, isDiscountActive: false, discountAmount: 0 }
-  }
-  
-  let effectivePrice = product.price
-  
-  if (product.discountPrice && product.discountPrice > 0) {
-    effectivePrice = product.discountPrice
-  } else if (product.discountPercentage && product.discountPercentage > 0) {
-    effectivePrice = product.price * (1 - product.discountPercentage / 100)
-  }
-  
-  const discountAmount = product.price - effectivePrice
-  
-  return { 
-    effectivePrice: Math.round(effectivePrice * 100) / 100,
-    isDiscountActive, 
-    discountAmount: Math.round(discountAmount * 100) / 100 
-  }
-}
+import { getProductPricing } from "@/lib/product-presentation"
 
 export async function GET(
   request: NextRequest,
@@ -59,7 +22,7 @@ export async function GET(
       where: {
         professionalId: profile.userId,
         isActive: true,
-        isInStock: true,
+
       },
       include: {
         categories: {
@@ -104,7 +67,7 @@ export async function GET(
 
     // Calculate discount fields for each product
     const productsWithDiscount = products.map((product) => {
-      const { effectivePrice, isDiscountActive, discountAmount } = calculateEffectivePrice(product)
+      const { effectivePrice, isDiscountActive, discountAmount } = getProductPricing(product)
       return {
         ...product,
         effectivePrice,

@@ -339,7 +339,7 @@ export default function CategoryDetailClient({
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null);
-  const [gridCols, setGridCols] = useState<4 | 5>(5);
+  const [gridCols, setGridCols] = useState<4 | 5>(4);
 
   const subcategoryScrollRef = useRef<HTMLDivElement>(null);
   const catalogGridRef = useRef<HTMLElement>(null);
@@ -613,7 +613,7 @@ export default function CategoryDetailClient({
         <div className="pt-6">
           {filteredProducts.length > 0 ? (
             <LayoutGroup>
-              <motion.div layout className={cn("grid grid-cols-2 gap-x-2.5 sm:gap-x-3.5 lg:gap-x-4 gap-y-4 sm:gap-y-6 lg:gap-y-7", gridCols === 5 ? "sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6" : "sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5")}>
+              <motion.div layout className={cn("grid grid-cols-2 gap-x-3 sm:gap-x-5 gap-y-5 sm:gap-y-7", gridCols === 5 ? "sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "sm:grid-cols-3 lg:grid-cols-4")}>
                 <AnimatePresence mode="popLayout">
                   {filteredProducts.map((product, index) => (
                     <motion.div layout key={product.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.4, delay: index * 0.03 }}>

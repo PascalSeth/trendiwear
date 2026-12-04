@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
 import { mapErrorToResponse } from '@/lib/api-utils'
 import { PAYSTACK_CONFIG } from "@/lib/paystack"
-import type { Prisma, OrderStatus, PaymentStatus } from "@prisma/client"
+import type { Prisma, OrderStatus } from "@prisma/client"
 
 // Helper function to calculate effective price with discount
 function calculateEffectivePrice(product: {
@@ -175,8 +175,6 @@ export async function POST(request: NextRequest) {
       deliveryZone,
       deliveryMethod,
       couponCode,
-      paystackReference,
-      paymentStatus,
     }: {
       addressId: string
       items: OrderItemInput[]
@@ -186,6 +184,10 @@ export async function POST(request: NextRequest) {
       paystackReference?: string
       paymentStatus?: string
     } = body
+
+    if (!Array.isArray(items) || !items.length || items.length > 100 || items.some(item => typeof item.productId !== 'string' || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > 10000)) {
+      return NextResponse.json({ error: 'Valid products and positive integer quantities are required' }, { status: 400 })
+    }
 
     const address = await prisma.address.findFirst({
       where: { id: addressId, userId: user.id },
@@ -317,9 +319,7 @@ export async function POST(request: NextRequest) {
               estimatedDelivery: item.estimatedDelivery,
             }))
           },
-          // Set payment info if provided (after successful payment)
-          ...(paystackReference && { paystackReference }),
-          ...(paymentStatus && { paymentStatus: paymentStatus as PaymentStatus }),
+          paymentStatus: 'PENDING',
         },
       })
 

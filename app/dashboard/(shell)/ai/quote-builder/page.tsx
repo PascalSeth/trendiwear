@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from "react";
 import Link from "next/link";
 import { 
@@ -227,7 +228,7 @@ export default function QuoteBuilderPage() {
             className="w-full h-9 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-xs"
           >
             {loading ? (
-              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <LoadingMarker />
             ) : (
               <>
                 <Calculator size={14} /> Calculate &amp; Generate Proposal

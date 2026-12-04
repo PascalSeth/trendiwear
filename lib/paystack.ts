@@ -1,3 +1,5 @@
+import { minorUnits, PaymentError } from './payments/core'
+
 // Paystack Configuration
 
 export const PAYSTACK_CONFIG = {
@@ -242,6 +244,7 @@ export interface RefundTransactionResponse {
   message: string
   data: {
     id: number
+    status?: string
     transaction: number
     integration: number
     deducted_amount: number
@@ -302,13 +305,14 @@ export interface TransferResponse {
   status: boolean
   message: string
   data: {
+    reference: string
     integration: number
     domain: string
     amount: number
     currency: string
     source: string
     reason: string
-    recipient: number
+    recipient: number | { recipient_code: string }
     status: string
     transfer_code: string
     id: number
@@ -320,6 +324,24 @@ export interface TransferResponse {
 // ================================
 // PAYSTACK API FUNCTIONS
 // ================================
+
+export class PaystackError extends Error {
+  constructor(message: string, public httpStatus: number) { super(message) }
+}
+
+export async function paystackRequest<T>(path: string, body?: unknown): Promise<T> {
+  if (!/^sk_(test|live)_/.test(process.env.PAYSTACK_SECRET_KEY || '')) throw new PaymentError('Payment gateway is not configured', 503)
+  const response = await fetch(`${PAYSTACK_CONFIG.baseUrl}${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+  })
+  const data = await response.json()
+  if (!response.ok || data.status !== true || !data.data) throw new PaystackError(data.message || 'Payment gateway request failed', response.status)
+  return data as T
+}
 
 /**
  * Create a subaccount for a professional/seller
@@ -427,22 +449,9 @@ export async function listBanks(country: string = 'ghana', type: string = 'mobil
 export async function initializeTransaction(
   payload: InitializeTransactionPayload
 ): Promise<TransactionInitResponse> {
-  const response = await fetch(`${PAYSTACK_CONFIG.baseUrl}/transaction/initialize`, {
-    method: 'POST',
-    headers: getPaystackHeaders(),
-    body: JSON.stringify({
-      ...payload,
-      currency: payload.currency || PAYSTACK_CONFIG.currency,
-    }),
-  })
-  
-  const data = await response.json()
-  
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to initialize transaction')
-  }
-  
-  return data
+  if (!Number.isSafeInteger(payload.amount) || payload.amount <= 0) throw new PaymentError('Invalid payment amount', 400)
+  if (payload.subaccount || payload.split || payload.split_code) throw new PaymentError('Split settlement is disabled for held payments', 400)
+  return paystackRequest<TransactionInitResponse>('/transaction/initialize', { ...payload, currency: 'GHS' })
 }
 
 /**
@@ -452,105 +461,37 @@ export async function initializeTransaction(
  * Verify a transaction by reference
  */
 export async function verifyTransaction(reference: string): Promise<TransactionVerifyResponse> {
-  const response = await fetch(
-    `${PAYSTACK_CONFIG.baseUrl}/transaction/verify/${encodeURIComponent(reference)}`,
-    {
-      method: 'GET',
-      headers: getPaystackHeaders(),
-    }
-  )
-  
-  const data = await response.json()
-  
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to verify transaction')
-  }
-  
-  return data
+  return paystackRequest<TransactionVerifyResponse>(`/transaction/verify/${encodeURIComponent(reference)}`)
 }
 
 /**
  * Refund a transaction
  */
-export async function refundTransaction(reference: string, amountPesewas?: number): Promise<RefundTransactionResponse> {
-  const response = await fetch(`${PAYSTACK_CONFIG.baseUrl}/refund`, {
-    method: 'POST',
-    headers: getPaystackHeaders(),
-    body: JSON.stringify({
-      transaction: reference,
-      ...(amountPesewas && { amount: amountPesewas }),
-    }),
-  })
-  
-  const data = await response.json()
-  
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to initiate refund')
-  }
-  
-  return data
+export async function refundTransaction(reference: string, amountPesewas?: number, refundReference?: string): Promise<RefundTransactionResponse> {
+  return paystackRequest<RefundTransactionResponse>('/refund', { transaction: reference, ...(amountPesewas !== undefined && { amount: amountPesewas }), ...(refundReference && { reference: refundReference }) })
 }
 
 /**
  * Create a Transfer Recipient
  */
 export async function createTransferRecipient(payload: CreateTransferRecipientPayload): Promise<TransferRecipientResponse> {
-  console.log('[paystack] Creating transfer recipient:', { name: payload.name, account: payload.account_number, bank: payload.bank_code });
-  const response = await fetch(`${PAYSTACK_CONFIG.baseUrl}/transferrecipient`, {
-    method: 'POST',
-    headers: getPaystackHeaders(),
-    body: JSON.stringify(payload),
-  })
-  
-  const data = await response.json()
-  
-  if (!response.ok) {
-    console.error('[paystack] Create transfer recipient failed:', data);
-    throw new Error(data.message || 'Failed to create transfer recipient')
-  }
-  
-  console.log('[paystack] Transfer recipient created:', data.data.recipient_code);
-  return data
+  return paystackRequest<TransferRecipientResponse>('/transferrecipient', payload)
 }
 
 /**
  * Initiate a Transfer (Payout)
  */
 export async function initiateTransfer(payload: InitiateTransferPayload): Promise<TransferResponse> {
-  const response = await fetch(`${PAYSTACK_CONFIG.baseUrl}/transfer`, {
-    method: 'POST',
-    headers: getPaystackHeaders(),
-    body: JSON.stringify({
-      ...payload,
-      currency: payload.currency || PAYSTACK_CONFIG.currency,
-    }),
-  })
-  
-  const data = await response.json()
-  
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to initiate transfer')
-  }
-  
-  return data
+  if (!payload.reference || !/^[a-z0-9_-]{16,50}$/.test(payload.reference)) throw new PaymentError('Invalid transfer reference', 400)
+  if (!Number.isSafeInteger(payload.amount) || payload.amount < 1000 || payload.amount > 5000000) throw new PaymentError('Ghana transfers must be between GHS 10 and GHS 50,000', 400)
+  return paystackRequest<TransferResponse>('/transfer', { ...payload, currency: 'GHS' })
 }
 
 /**
  * Verify a Transfer
  */
-export async function verifyTransfer(reference: string): Promise<Record<string, unknown>> {
-  const response = await fetch(`${PAYSTACK_CONFIG.baseUrl}/transfer/verify/${reference}`, {
-    method: 'GET',
-    headers: getPaystackHeaders(),
-  })
-  
-  const data = await response.json()
-  
-  if (!response.ok) {
-    throw new Error(data.message || 'Failed to verify transfer')
-  }
-  
-  return data
+export async function verifyTransfer(reference: string): Promise<TransferResponse> {
+  return paystackRequest<TransferResponse>(`/transfer/verify/${encodeURIComponent(reference)}`)
 }
 
 /**
@@ -584,7 +525,7 @@ export function generateReference(prefix: string = 'TZ'): string {
  * Convert amount to pesewas (Paystack uses smallest currency unit)
  */
 export function toPesewas(amount: number): number {
-  return Math.round((amount + Number.EPSILON) * 100)
+  return minorUnits(amount)
 }
 
 /**

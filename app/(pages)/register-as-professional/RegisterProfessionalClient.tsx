@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession, signIn } from "next-auth/react";
@@ -11,7 +12,7 @@ import {
   Check,
   Store,
   Scissors,
-  Loader2,
+  
   MapPin,
   Briefcase,
   Globe,
@@ -26,8 +27,7 @@ import {
   Copy,
   ChevronDown,
   Plus,
-  BadgeCheck,
-} from "lucide-react";
+  BadgeCheck } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,31 +36,22 @@ import { Textarea } from "@/components/ui/textarea";
 import LocationPicker from "@/app/components/LocationPicker";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import styles from "./Registration.module.css";
 import imageCompression from "browser-image-compression";
 
 const BIO_CHAR_LIMIT = 300;
 
-// Popular pre-made style tags in clear, everyday English
-const HARDCODED_STYLE_TAGS = [
-  "Kente Styles",
-  "Custom Agbada",
-  "Wedding & Bridal",
-  "Men's Suits",
-  "Women's Dresses",
-  "Corsets & Tops",
-  "Casual & Streetwear",
-  "Church Wear",
-  "Embroidery & Beads",
-  "Kids African Wear",
-];
+// Popular pre-made specialtys in clear, everyday English
+const HARDCODED_STYLE_TAGS = ["Ready-to-wear", "Accessories", "Personal styling", "Fashion modelling", "Custom design", "Vintage & resale", "Beauty", "Photography", "Bridal", "Textiles"];
 
 const STEPS = [
-  { id: 1, label: "Business Info", sub: "Name & What you do" },
-  { id: 2, label: "Photos & Styles", sub: "Your work & specialties" },
-  { id: 3, label: "Location & Payment", sub: "Shop address & MoMo" },
+  { id: 1, label: "Your identity", sub: "Name & profession" },
+  { id: 2, label: "Your presence", sub: "Photos & introduction" },
+  { id: 3, label: "Ready to launch", sub: "Location & payouts" },
 ];
 
 interface ProfessionalType {
+  description?: string | null;
   id: string;
   name: string;
 }
@@ -89,12 +80,12 @@ export default function RegisterProfessionalForm() {
   });
 
   const [selectedSpecialization, setSelectedSpecialization] = useState<string>("");
-  const [selectedTags, setSelectedTags] = useState<string[]>([
-    "Kente Styles",
-    "Wedding & Bridal",
-  ]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState<string>("");
   const [businessImage, setBusinessImage] = useState<File | null>(null);
+  const [coverImage, setCoverImage] = useState<File | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState("");
+  const uploadedImages = useRef(new Map<File, string>());
   const [isCompressing, setIsCompressing] = useState(false);
   const [businessImagePreview, setBusinessImagePreview] = useState<string>("");
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -107,34 +98,37 @@ export default function RegisterProfessionalForm() {
   const [isMobilePassExpanded, setIsMobilePassExpanded] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!coverImage) { setCoverImagePreview(""); return; } const url = URL.createObjectURL(coverImage); setCoverImagePreview(url); return () => URL.revokeObjectURL(url); }, [coverImage]);
+
+  const [typeRequest, setTypeRequest] = useState(0);
+  const [typeError, setTypeError] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoadingTypes(true);
-        const [t, p] = await Promise.all([
-          fetch("/api/professional-types"),
-          fetch("/api/payments/momo-providers"),
-        ]);
-        if (t.ok) {
-          const typesData = await t.json();
-          setProfessionalTypes(typesData);
-        }
-        if (p.ok) {
-          const d = await p.json();
-          const providers = d.providers || d.fallbackProviders || [];
-          setMomoProviders(providers);
-          if (providers.length > 0 && !formData.momoProvider) {
-            setFormData((prev) => ({ ...prev, momoProvider: providers[0].code }));
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load setup data:", err);
-      } finally {
-        setIsLoadingTypes(false);
-      }
-    };
-    fetchData();
+    const controller = new AbortController();
+    setIsLoadingTypes(true);
+    setTypeError(false);
+    fetch("/api/professional-types", { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Unavailable");
+        const types: ProfessionalType[] = await response.json();
+        if (controller.signal.aborted) return;
+        setProfessionalTypes(types);
+        setSelectedSpecialization(previous => types.length === 1 ? types[0].id : types.some(type => type.id === previous) ? previous : "");
+      })
+      .catch(() => { if (!controller.signal.aborted) setTypeError(true); })
+      .finally(() => { if (!controller.signal.aborted) setIsLoadingTypes(false); });
+    return () => controller.abort();
+  }, [typeRequest]);
+
+  useEffect(() => {
+    fetch("/api/payments/momo-providers").then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      const providers = data.providers || data.fallbackProviders || [];
+      setMomoProviders(providers);
+      if (providers.length) setFormData(previous => ({ ...previous, momoProvider: previous.momoProvider || providers[0].code }));
+    }).catch(() => toast.error("Could not load Mobile Money providers."));
   }, []);
 
   useEffect(() => {
@@ -164,7 +158,7 @@ export default function RegisterProfessionalForm() {
       setSelectedTags((prev) => prev.filter((t) => t !== tag));
     } else {
       if (selectedTags.length >= 6) {
-        toast.info("You can choose up to 6 styles.");
+        toast.info("You can choose up to 6 specialties.");
         return;
       }
       setSelectedTags((prev) => [...prev, tag]);
@@ -180,18 +174,18 @@ export default function RegisterProfessionalForm() {
         (t) => t.toLowerCase() === cleanTag.toLowerCase()
       )
     ) {
-      toast.info("You already added this style tag.");
+      toast.info("You already added this specialty.");
       return;
     }
 
     if (selectedTags.length >= 6) {
-      toast.info("You can choose up to 6 styles in total.");
+      toast.info("You can choose up to 6 specialties in total.");
       return;
     }
 
     setSelectedTags((prev) => [...prev, cleanTag]);
     setCustomTagInput("");
-    toast.success(`Added "${cleanTag}" to your styles!`);
+    toast.success(`Added "${cleanTag}" to your specialties!`);
   };
 
   const handleNext = () => {
@@ -221,19 +215,21 @@ export default function RegisterProfessionalForm() {
     }
 
     if (currentStep === 2) {
+      if (!coverImage) errors.coverImage = "Add a cover image to introduce your brand or work.";
       if (!businessImage && !businessImagePreview) {
-        errors.businessImage = "Please add a photo of your shop or work.";
+        errors.businessImage = "Please add a profile image or logo.";
       }
       if (!formData.bio.trim()) {
-        errors.bio = "Please write a short description of what you make.";
+        errors.bio = "Add a short introduction to your brand, products, or services.";
       } else if (formData.bio.length > BIO_CHAR_LIMIT) {
         errors.bio = `Description must be under ${BIO_CHAR_LIMIT} characters.`;
       }
 
       if (Object.keys(errors).length > 0) {
         setValidationErrors(errors);
+        if (errors.coverImage) toast.error(errors.coverImage);
         if (errors.businessImage && errors.bio) {
-          toast.error("Please upload a photo and write a short description of your work.");
+          toast.error("Add your images and a short introduction.");
         } else if (errors.businessImage) {
           toast.error(errors.businessImage);
         } else if (errors.bio) {
@@ -246,8 +242,8 @@ export default function RegisterProfessionalForm() {
     }
 
     if (currentStep === 3) {
-      if (!latitude || !longitude || !locationAddress.trim()) {
-        errors.location = "Please enter or pin your workshop address.";
+      if (latitude === null || longitude === null || !locationAddress.trim()) {
+        errors.location = "Please choose your business location.";
       }
       if (!formData.momoProvider) {
         errors.momoProvider = "Please pick your Mobile Money network.";
@@ -293,30 +289,24 @@ export default function RegisterProfessionalForm() {
     setSubmissionStatus("Creating your store profile...");
 
     try {
-      let businessImageUrl = businessImagePreview || "";
-
-      // 1. Upload Business Image if user selected a custom file
-      if (businessImage) {
-        const formDataUpload = new FormData();
-        formDataUpload.append("file", businessImage);
-        const uploadRes = await fetch("/api/upload", {
-          method: "POST",
-          body: formDataUpload,
-        });
-
-        if (!uploadRes.ok) {
-          throw new Error("Failed to upload your photo. Please try again.");
-        }
-        const uploadData = await uploadRes.json();
-        businessImageUrl = uploadData.url;
-      }
+      const uploadImage = async (file: File | null) => {
+        if (!file) throw new Error("Please add both your profile and cover images.");
+        const cached = uploadedImages.current.get(file); if (cached) return cached;
+        const payload = new FormData(); payload.append("file", file);
+        const response = await fetch("/api/upload", { method: "POST", body: payload });
+        if (!response.ok) throw new Error("An image could not upload. Your details are still here; please try again.");
+        const data = await response.json(); if (!data.url) throw new Error("Image upload returned no URL. Please try again.");
+        uploadedImages.current.set(file, data.url); return data.url as string;
+      };
+      setSubmissionStatus("Uploading your images…");
+      const [businessImageUrl, coverImageUrl] = await Promise.all([uploadImage(businessImage), uploadImage(coverImage)]);
 
       setSubmissionStatus("Saving your business profile...");
 
       // Append selected styles to bio
       const enrichedBio =
         selectedTags.length > 0
-          ? `${formData.bio.trim()}\n\nStyles: ${selectedTags.join(", ")}`
+          ? `${formData.bio.trim()}\n\nSpecialties: ${selectedTags.join(", ")}`
           : formData.bio;
 
       // 2. Submit Professional Profile
@@ -329,6 +319,7 @@ export default function RegisterProfessionalForm() {
           ...formData,
           bio: enrichedBio,
           businessImage: businessImageUrl,
+          coverImage: coverImageUrl,
           specializationId: selectedSpecialization,
           latitude,
           longitude,
@@ -353,8 +344,9 @@ export default function RegisterProfessionalForm() {
     }
   };
 
-  const handleImageFileChange = async (file?: File) => {
-    if (!file) return;
+  const handleImageFileChange = async (file?: File, kind: "businessImage" | "coverImage" = "businessImage") => {
+    if (!file || isCompressing) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { toast.error("Choose a JPG, PNG, or WebP image."); return; }
 
     if (file.size > 15 * 1024 * 1024) {
       toast.error("Photo is too large. Please pick a picture under 15MB.");
@@ -362,7 +354,7 @@ export default function RegisterProfessionalForm() {
     }
 
     setIsCompressing(true);
-    clearError("businessImage");
+    clearError(kind);
     const toastId = toast.loading("Preparing your photo...");
 
     try {
@@ -372,24 +364,24 @@ export default function RegisterProfessionalForm() {
         useWebWorker: true,
       };
       const compressed = await imageCompression(file, options);
-      setBusinessImage(compressed);
+      if (kind === "coverImage") setCoverImage(compressed); else setBusinessImage(compressed);
       toast.success("Photo ready!", { id: toastId });
     } catch (error) {
       console.error("Image compression error:", error);
       toast.error("Could not optimize photo. Using original image.", { id: toastId });
-      setBusinessImage(file);
+      if (kind === "coverImage") setCoverImage(file); else setBusinessImage(file);
     } finally {
       setIsCompressing(false);
     }
   };
 
   const currentSpecializationName =
-    professionalTypes.find((t) => t.id === selectedSpecialization)?.name || "Fashion Designer & Tailor";
+    professionalTypes.find((t) => t.id === selectedSpecialization)?.name || "Your profession";
 
   if (status === "unauthenticated") return <LoginPrompt />;
 
   return (
-    <div className="relative min-h-screen bg-[#fafaf9] text-stone-900 flex flex-col pt-[58px] sm:pt-[64px] lg:pt-[72px]">
+    <div className={cn(styles.registration, "relative min-h-screen bg-[#fafaf9] text-stone-900 flex flex-col pt-[58px] sm:pt-[64px] lg:pt-[72px]")}>
       {/* ========================================================================= */}
       {/* 1. TOP HEADER & CLEAR STEP INDICATOR                                      */}
       {/* ========================================================================= */}
@@ -406,11 +398,11 @@ export default function RegisterProfessionalForm() {
                   TrendiZip Partner
                 </span>
                 <span className="text-[11px] text-stone-400 hidden sm:inline">
-                  • Sell Fashion Online in Ghana
+                  • A home for every fashion professional
                 </span>
               </div>
               <h1 className="text-base font-semibold text-stone-900 tracking-tight">
-                Register as a Tailor or Fashion Designer
+                Your next chapter starts here
               </h1>
             </div>
           </div>
@@ -496,7 +488,8 @@ export default function RegisterProfessionalForm() {
                 <AtelierPassCard
                   brandName={formData.businessName}
                   specialty={currentSpecializationName}
-                  imagePreview={businessImagePreview}
+                  imagePreview={coverImagePreview || businessImagePreview}
+              avatarPreview={businessImagePreview}
                   experience={formData.experience}
                   location={locationAddress}
                   selectedTags={selectedTags}
@@ -528,7 +521,8 @@ export default function RegisterProfessionalForm() {
             <AtelierPassCard
               brandName={formData.businessName}
               specialty={currentSpecializationName}
-              imagePreview={businessImagePreview}
+              imagePreview={coverImagePreview || businessImagePreview}
+              avatarPreview={businessImagePreview}
               experience={formData.experience}
               location={locationAddress}
               selectedTags={selectedTags}
@@ -547,7 +541,7 @@ export default function RegisterProfessionalForm() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check size={13} className="text-stone-700 shrink-0" />
-                  <span>Receive customer orders and measurement bookings</span>
+                  <span>Connect with customers for products and services</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <Check size={13} className="text-stone-700 shrink-0" />
@@ -575,17 +569,17 @@ export default function RegisterProfessionalForm() {
                   Step {currentStep} of 3
                 </span>
                 <h2 className="text-xl sm:text-2xl font-semibold text-stone-900 tracking-tight">
-                  {currentStep === 1 && "Tell us about your business"}
-                  {currentStep === 2 && "Add your photo and specialty styles"}
-                  {currentStep === 3 && "Your shop location and payment details"}
+                  {currentStep === 1 && "Let’s introduce you"}
+                  {currentStep === 2 && "Make your page feel like you"}
+                  {currentStep === 3 && "A few details, then you’re ready"}
                 </h2>
                 <p className="text-xs sm:text-sm text-stone-500 leading-relaxed pt-0.5">
                   {currentStep === 1 &&
-                    "Choose what describes your work best and enter your business name."}
+                    "Enter the name customers will see on your profile."}
                   {currentStep === 2 &&
-                    "Show customers your best work, pick your styles, and write a short welcome note."}
+                    "Add your profile and cover images, then a short introduction. Everything else is optional."}
                   {currentStep === 3 &&
-                    "Enter your shop address and Mobile Money number so you can get paid for orders."}
+                    "Add your business location and Mobile Money details for payouts."}
                 </p>
               </div>
 
@@ -594,95 +588,19 @@ export default function RegisterProfessionalForm() {
               {/* ======================================================= */}
               {currentStep === 1 && (
                 <div className="space-y-6">
-                  {/* Specialization Options */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-1">
-                      <Label className="text-xs font-medium text-stone-700 flex items-center gap-1.5">
-                        <Scissors size={14} className="text-stone-500" />
-                        <span>What describes your business best?</span>
-                        <span className="text-amber-600">*</span>
-                      </Label>
-                      {validationErrors.specialization && (
-                        <span className="text-[11px] text-red-600 font-medium flex items-center gap-1">
-                          <AlertCircle size={12} /> {validationErrors.specialization}
-                        </span>
-                      )}
-                    </div>
-
-                    {isLoadingTypes ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="h-28 rounded-xl bg-stone-50 animate-pulse border border-stone-200" />
-                        <div className="h-28 rounded-xl bg-stone-50 animate-pulse border border-stone-200" />
-                      </div>
+                  <div className={styles.typeField}>
+                    <label htmlFor="professional-type">Professional account type</label>
+                    {isLoadingTypes ? <><LoadingMarker /><p role="status">Loading account types…</p></> : typeError || !professionalTypes.length ? (
+                      <div role="status"><p>{typeError ? "Account types could not be loaded." : "No account types are available for registration yet."}</p><button type="button" onClick={() => setTypeRequest(n => n + 1)}>Refresh account types</button></div>
+                    ) : professionalTypes.length === 1 ? (
+                      <div className={styles.assignedType}><Store size={20}/><div><strong>{professionalTypes[0].name}</strong>{professionalTypes[0].description && <p>{professionalTypes[0].description}</p>}</div><Check size={17} aria-label="Selected"/></div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {professionalTypes.map((type) => {
-                          const isSelected = selectedSpecialization === type.id;
-                          const isTailor =
-                            type.name.toLowerCase().includes("tailor") ||
-                            type.name.toLowerCase().includes("designer") ||
-                            type.name.toLowerCase().includes("couture");
-
-                          return (
-                            <button
-                              key={type.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedSpecialization(type.id);
-                                clearError("specialization");
-                              }}
-                              className={cn(
-                                "p-4 text-left rounded-xl border transition-colors relative flex flex-col justify-between group cursor-pointer",
-                                isSelected
-                                  ? "bg-stone-900 text-white border-stone-900 shadow-2xs"
-                                  : "bg-white hover:bg-stone-50/70 border-stone-200 hover:border-stone-300 text-stone-800 shadow-2xs"
-                              )}
-                            >
-                              <div className="flex items-start justify-between w-full mb-3">
-                                <div
-                                  className={cn(
-                                    "w-9 h-9 rounded-lg flex items-center justify-center transition-colors",
-                                    isSelected
-                                      ? "bg-white/10 text-white"
-                                      : "bg-stone-100 border border-stone-200 text-stone-700 group-hover:border-stone-300"
-                                  )}
-                                >
-                                  {isTailor ? <Scissors size={17} /> : <Store size={17} />}
-                                </div>
-                                {isSelected ? (
-                                  <div className="w-4 h-4 rounded-full bg-white text-stone-900 flex items-center justify-center shadow-2xs">
-                                    <Check size={11} strokeWidth={3} />
-                                  </div>
-                                ) : (
-                                  <div className="w-4 h-4 rounded-full border border-stone-300 group-hover:border-stone-400" />
-                                )}
-                              </div>
-
-                              <div>
-                                <p
-                                  className={cn(
-                                    "text-sm font-semibold tracking-tight",
-                                    isSelected ? "text-white" : "text-stone-900"
-                                  )}
-                                >
-                                  {type.name}
-                                </p>
-                                <p
-                                  className={cn(
-                                    "text-xs mt-0.5 leading-snug",
-                                    isSelected ? "text-stone-300" : "text-stone-500"
-                                  )}
-                                >
-                                  {isTailor
-                                    ? "You sew custom clothing, take measurements, and handle custom orders"
-                                    : "You sell ready-made clothes, fabrics, shoes, or fashion accessories"}
-                                </p>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <><select id="professional-type" value={selectedSpecialization} onChange={event => { setSelectedSpecialization(event.target.value); clearError("specialization"); }}>
+                        <option value="">Choose your account type</option>
+                        {professionalTypes.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
+                      </select><p>{professionalTypes.find(type => type.id === selectedSpecialization)?.description}</p></>
                     )}
+                    {validationErrors.specialization && <p role="alert">{validationErrors.specialization}</p>}
                   </div>
 
                   {/* Brand / Business Name Input */}
@@ -710,7 +628,7 @@ export default function RegisterProfessionalForm() {
                         setFormData({ ...formData, businessName: e.target.value });
                         clearError("businessName");
                       }}
-                      placeholder="e.g. Akosua Designs, Kwame Tailoring, Osu Fashion"
+                      placeholder="Your name, brand, or business name"
                       className={cn(
                         "h-11 bg-white border text-sm font-normal rounded-lg px-3.5 transition-colors placeholder:text-stone-400 text-stone-900 shadow-2xs",
                         validationErrors.businessName
@@ -730,125 +648,26 @@ export default function RegisterProfessionalForm() {
               {/* ======================================================= */}
               {currentStep === 2 && (
                 <div className="space-y-6">
-                  {/* Photo Upload */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between flex-wrap gap-1">
-                      <Label className="text-xs font-medium text-stone-700 flex items-center gap-1.5">
-                        <Upload size={14} className="text-stone-500" />
-                        <span>Photo of your work or shop</span>
-                        <span className="text-amber-600">*</span>
-                      </Label>
-                      {validationErrors.businessImage && (
-                        <span className="text-[11px] text-red-600 font-medium flex items-center gap-1">
-                          <AlertCircle size={12} /> {validationErrors.businessImage}
-                        </span>
-                      )}
-                    </div>
-
-                    {businessImagePreview ? (
-                      /* Preview Card with Controls */
-                      <div className="relative rounded-lg overflow-hidden border border-stone-200 bg-stone-950 aspect-[16/9] sm:aspect-[2/1] max-h-56 group shadow-xs">
-                        <Image
-                          src={businessImagePreview}
-                          alt="Shop Preview"
-                          fill
-                          className="object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-stone-950/70 via-transparent to-black/10" />
-
-                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 bg-stone-900/80 backdrop-blur-xs px-2.5 py-1 rounded-md text-white text-xs font-medium border border-white/10">
-                            <CheckCircle2 size={13} className="text-emerald-400" />
-                            <span className="truncate max-w-[140px] sm:max-w-[240px]">
-                              {businessImage?.name || "Photo Selected"}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => fileInputRef.current?.click()}
-                              className="bg-white hover:bg-stone-50 text-stone-900 text-xs font-medium px-2.5 py-1 rounded-md shadow-2xs border border-stone-200 flex items-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <RefreshCw size={12} />
-                              <span>Change</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setBusinessImage(null);
-                                setBusinessImagePreview("");
-                              }}
-                              className="bg-red-600 hover:bg-red-700 text-white p-1 rounded-md shadow-2xs transition-colors cursor-pointer"
-                              title="Remove photo"
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      /* Upload Dropzone */
-                      <div
-                        onClick={() => fileInputRef.current?.click()}
-                        className={cn(
-                          "relative rounded-xl border border-dashed p-6 sm:p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-colors bg-stone-50/40 hover:bg-stone-50/80 group shadow-2xs",
-                          validationErrors.businessImage
-                            ? "border-red-400 bg-red-50/20"
-                            : "border-stone-300 hover:border-stone-400"
-                        )}
-                      >
-                        <div className="w-10 h-10 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-stone-700 mb-2 group-hover:border-stone-300 transition-colors shadow-2xs">
-                          {isCompressing ? (
-                            <Loader2 size={18} className="animate-spin text-stone-800" />
-                          ) : (
-                            <Upload size={18} />
-                          )}
-                        </div>
-
-                        <p className="text-sm font-semibold text-stone-900 mb-0.5">
-                          {isCompressing
-                            ? "Preparing photo..."
-                            : "Click to upload a photo"}
-                        </p>
-                        <p className="text-xs text-stone-500 max-w-xs leading-relaxed mb-3">
-                          Pick a clear picture of an outfit you made or your shop. PNG, JPG, or WebP up to 15MB.
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setBusinessImagePreview("/reg.jpg");
-                            clearError("businessImage");
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 hover:text-stone-900 bg-white hover:bg-stone-50 px-3 py-1.5 rounded-md border border-stone-200 transition-colors shadow-2xs cursor-pointer"
-                        >
-                          <ImageIcon size={13} className="text-stone-500" />
-                          <span>Use sample fashion picture</span>
-                        </button>
-                      </div>
-                    )}
-
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleImageFileChange(file);
-                        e.target.value = "";
-                      }}
-                    />
-                  </div>
-
+                  <div className={styles.photoIntro}><h3>Two images. Your first impression.</h3><p>A recognizable profile image and a wide cover bring your page to life. JPG, PNG or WebP, up to 15 MB each.</p></div>
+                  <div className={styles.uploadGrid}>{([
+                    { kind: 'businessImage' as const, title: 'Profile image or logo', hint: 'You or your brand · square works best', preview: businessImagePreview, ref: fileInputRef },
+                    { kind: 'coverImage' as const, title: 'Cover image', hint: 'Products, a campaign, or your work · wide works best', preview: coverImagePreview, ref: coverInputRef },
+                  ]).map(item => <div key={item.kind} className={styles.uploadField}>
+                    <span>{item.title} <small>Required</small></span>
+                    <button type="button" className={cn(styles.upload, item.kind === 'businessImage' && styles.profileUpload)} disabled={isCompressing} onClick={() => item.ref.current?.click()} aria-label={(item.preview ? 'Change ' : 'Upload ') + item.title} aria-describedby={validationErrors[item.kind] ? item.kind + '-error' : undefined}>
+                      {item.preview ? <Image src={item.preview} alt={item.title + ' preview'} fill sizes="300px" className="object-cover"/> : <><Upload size={22}/><strong>{isCompressing ? 'Preparing image…' : 'Choose image'}</strong></>}
+                      {item.preview && <span className={styles.changeImage}>Change image</span>}
+                    </button><p>{item.hint}</p>
+                    <input ref={item.ref} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e => { void handleImageFileChange(e.target.files?.[0], item.kind); e.target.value = ''; }}/>
+                    {validationErrors[item.kind] && <p id={item.kind + '-error'} role="alert" className={styles.error}>{validationErrors[item.kind]}</p>}
+                  </div>)}</div>
+                  <details className={styles.optional}><summary>Add specialties & links <span>Optional</span></summary>
                   {/* Style Tags Section with Hardcoded & Custom Input */}
                   <div className="space-y-2.5 pt-2 border-t border-stone-100">
                     <div className="flex items-center justify-between flex-wrap gap-1">
                       <Label className="text-xs font-medium text-stone-700 flex items-center gap-1.5">
                         <Scissors size={14} className="text-stone-500" />
-                        <span>What styles do you make?</span>
+                        <span>What do you offer or specialize in?</span>
                       </Label>
                       <span className="text-xs text-stone-500">
                         {selectedTags.length}/6 styles chosen
@@ -856,10 +675,10 @@ export default function RegisterProfessionalForm() {
                     </div>
 
                     <p className="text-xs text-stone-500">
-                      Tap any style below to select it, or type your own custom style:
+                      Choose up to six areas that describe your work, or add your own.
                     </p>
 
-                    {/* Pre-made style tags */}
+                    {/* Pre-made specialtys */}
                     <div className="flex flex-wrap gap-1.5">
                       {HARDCODED_STYLE_TAGS.map((tag) => {
                         const isSelected = selectedTags.includes(tag);
@@ -944,7 +763,7 @@ export default function RegisterProfessionalForm() {
                         className="text-xs font-medium text-stone-700 flex items-center gap-1.5"
                       >
                         <Briefcase size={14} className="text-stone-500" />
-                        <span>Years in Business</span>
+                        <span>Years of experience (optional)</span>
                       </Label>
                       <div className="relative">
                         <Input
@@ -973,7 +792,7 @@ export default function RegisterProfessionalForm() {
                         className="text-xs font-medium text-stone-700 flex items-center gap-1.5"
                       >
                         <Globe size={14} className="text-stone-500" />
-                        <span>Instagram or Website Link</span>
+                        <span>Instagram or website (optional)</span>
                       </Label>
                       <Input
                         id="portfolioUrl"
@@ -987,6 +806,7 @@ export default function RegisterProfessionalForm() {
                     </div>
                   </div>
 
+                  </details>
                   {/* About your business */}
                   <div className="space-y-1.5 pt-2">
                     <div className="flex items-center justify-between flex-wrap gap-1">
@@ -1019,7 +839,7 @@ export default function RegisterProfessionalForm() {
                         clearError("bio");
                       }}
                       maxLength={BIO_CHAR_LIMIT}
-                      placeholder="Write a short message for customers. Example: We make custom African wear and modern bridal outfits. We take careful measurements and ensure every order is delivered on time..."
+                      placeholder="Introduce yourself or your brand. What can people shop, book, or discover with you?"
                       className={cn(
                         "min-h-[110px] bg-white border text-sm leading-relaxed rounded-lg p-3 shadow-2xs resize-none transition-colors",
                         validationErrors.bio
@@ -1042,7 +862,7 @@ export default function RegisterProfessionalForm() {
               {/* ======================================================= */}
               {currentStep === 3 && (
                 <div className="space-y-6">
-                  {/* Workshop Address */}
+                  {/* Business Location */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between flex-wrap gap-1">
                       <Label className="text-xs font-medium text-stone-700 flex items-center gap-1.5">
@@ -1236,12 +1056,12 @@ export default function RegisterProfessionalForm() {
                 >
                   {isSubmitting || isCompressing ? (
                     <span className="flex items-center gap-2">
-                      <Loader2 size={14} className="animate-spin text-stone-400" />
+                      <LoadingMarker />
                       <span>{isCompressing ? "Preparing photo..." : submissionStatus || "Saving..."}</span>
                     </span>
                   ) : (
                     <span className="flex items-center gap-2">
-                      <span>{currentStep === 3 ? "Complete Registration & Open Shop" : "Continue to Next Step"}</span>
+                      <span>{currentStep === 3 ? "Launch my profile" : "Continue"}</span>
                       <ArrowRight size={14} />
                     </span>
                   )}
@@ -1290,7 +1110,7 @@ export default function RegisterProfessionalForm() {
           >
             {isSubmitting || isCompressing ? (
               <span className="flex items-center gap-1.5">
-                <Loader2 size={13} className="animate-spin text-stone-400" />
+                <LoadingMarker />
                 <span>{isCompressing ? "Saving..." : "Creating..."}</span>
               </span>
             ) : (
@@ -1408,6 +1228,7 @@ interface AtelierPassCardProps {
   brandName: string;
   specialty: string;
   imagePreview?: string;
+  avatarPreview?: string;
   experience: number;
   location: string;
   selectedTags: string[];
@@ -1417,16 +1238,18 @@ function AtelierPassCard({
   brandName,
   specialty,
   imagePreview,
+  avatarPreview,
   experience,
   location,
   selectedTags,
 }: AtelierPassCardProps) {
   const currentYear = new Date().getFullYear();
   const estYear = experience > 0 ? currentYear - experience : currentYear;
-  const shortCity = location ? location.split(",")[0] : "Accra, Ghana";
+  const shortCity = location ? location.split(",")[0] : "Your location";
 
   return (
     <div className="relative rounded-xl overflow-hidden p-5 bg-white border border-stone-200 shadow-xs space-y-4">
+      {avatarPreview && <div className={styles.previewAvatar}><Image src={avatarPreview} alt="Your profile image" width={48} height={48}/><span>Your identity, your space.</span></div>}
       {/* Top Card Header */}
       <div className="flex items-center justify-between border-b border-stone-100 pb-3">
         <div className="flex items-center gap-2">
@@ -1435,16 +1258,16 @@ function AtelierPassCard({
           </div>
           <div>
             <p className="text-xs font-semibold text-stone-900 leading-tight">
-              TrendiZip Designer Profile
+              Your professional profile
             </p>
-            <p className="text-[11px] text-stone-500">Verified Seller in Ghana</p>
+            <p className="text-[11px] text-stone-500">Preview · not published yet</p>
           </div>
         </div>
 
         <div className="text-right">
           <span className="text-[11px] text-stone-400 block font-mono">EST. {estYear}</span>
           <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60">
-            ACTIVE
+            PREVIEW
           </span>
         </div>
       </div>
@@ -1530,7 +1353,7 @@ const LoginPrompt = () => (
           Partner Portal
         </span>
         <h1 className="text-xl font-semibold text-stone-900 leading-tight">
-          Join TrendiZip as a Tailor or Designer
+          Your work deserves its own space
         </h1>
         <p className="text-stone-500 text-xs leading-relaxed max-w-xs mx-auto">
           Please sign in to your TrendiZip account to set up your business profile and start taking orders.

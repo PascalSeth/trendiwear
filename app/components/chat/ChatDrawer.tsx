@@ -1,8 +1,9 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
-  Send, X, MessageSquare, Loader2, 
+  Send, X, MessageSquare,  
   Paperclip,
   CheckCheck,
   ShieldAlert
@@ -262,14 +263,14 @@ export function ChatDrawer({
 
           {convLoading && !conversation && (
             <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-stone-300" />
+              <LoadingMarker />
               <p className="text-xs text-stone-400 font-serif italic">Connecting you with the shop...</p>
             </div>
           )}
 
           {conversation && !messages && !messagesError && (
             <div className="h-full flex items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-stone-300" />
+              <LoadingMarker />
             </div>
           )}
 
@@ -382,7 +383,7 @@ export function ChatDrawer({
                 className="rounded-xl h-9 w-9 p-0 bg-stone-900 hover:bg-stone-800 shrink-0"
             >
               {isSending || (convLoading && !conversation?.id) ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <LoadingMarker />
               ) : (
                  <Send className="h-4 w-4" />
               )}

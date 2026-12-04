@@ -16,35 +16,7 @@ export async function canAccessDashboardFeatures(professionalId: string): Promis
 
     if (!profile) return false
 
-    const now = new Date()
-
-    // Check if on active trial
-    if (profile.trial && !profile.trial.completed) {
-      // Re-calculate to ensure DB is in sync if needed
-      const calculatedDaysRemaining = Math.max(0, Math.ceil((profile.trial.endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
-      
-      if (profile.trial.daysRemaining !== calculatedDaysRemaining) {
-        await prisma.professionalTrial.update({
-          where: { id: profile.trial.id },
-          data: { daysRemaining: calculatedDaysRemaining }
-        })
-        profile.trial.daysRemaining = calculatedDaysRemaining
-      }
-
-      if (profile.trial.daysRemaining > 0) {
-        return true
-      }
-    }
-
-    // Check if has active subscription
-    if (profile.subscription && profile.subscription.status === 'ACTIVE') {
-      // Check if it's not expired
-      if (now < profile.subscription.nextRenewalDate) {
-        return true
-      }
-    }
-
-    return false
+    return true
   } catch (error) {
     console.error('Error checking dashboard access:', error)
     return false
@@ -88,51 +60,16 @@ export async function getProfessionalAccessTier(
 
     const now = new Date()
 
-    // Check trial status
-    if (profile.trial && !profile.trial.completed) {
-      // Sync DB if needed so the stored value stays accurate
-      const calculatedDaysRemaining = Math.max(0, Math.ceil((profile.trial.endDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
-      
-      if (profile.trial.daysRemaining !== calculatedDaysRemaining) {
-        await prisma.professionalTrial.update({
-          where: { id: profile.trial.id },
-          data: { daysRemaining: calculatedDaysRemaining }
-        })
-        profile.trial.daysRemaining = calculatedDaysRemaining
-      }
-
-      if (profile.trial.daysRemaining > 0) {
-        const productCount = await prisma.product.count({
-          where: { professionalId }
-        })
-
-        const trialLimit = 8
-        const isLimitReached = productCount >= trialLimit
-
-        return {
-          canView: true,
-          canAddProducts: !isLimitReached,
-          canAddServices: true,
-          canEditProfile: true,
-          canViewAnalytics: false,
-          accessLevel: isLimitReached ? 'VIEW_ONLY' : 'FULL',
-          reason: isLimitReached 
-            ? `Trial limit reached (8 products). Upgrade to add more.` 
-            : `Trial active: ${profile.trial.daysRemaining} days remaining (${productCount}/8 products)`,
-        }
-      }
-    }
-
     // Trial expired, check subscription
     if (!profile.subscription || profile.subscription.status !== 'ACTIVE' || now > profile.subscription.nextRenewalDate) {
       return {
         canView: true,
-        canAddProducts: false,
-        canAddServices: false,
-        canEditProfile: false,
+        canAddProducts: true,
+        canAddServices: true,
+        canEditProfile: true,
         canViewAnalytics: false,
-        accessLevel: 'VIEW_ONLY',
-        reason: 'Trial or Subscription expired. Renew to continue using full features.',
+        accessLevel: 'FULL',
+        reason: 'Free shop',
       }
     }
 

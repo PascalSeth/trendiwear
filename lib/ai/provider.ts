@@ -63,7 +63,7 @@ export async function generateText(
   // 1. PRIMARY: DeepSeek for all research, analysis, and reasoning
   if (deepseekKey) {
     try {
-      const model = options?.isResearch ? "deepseek-reasoner" : "deepseek-chat";
+      const model = process.env.DEEPSEEK_TEXT_MODEL || "deepseek-flash";
       const res = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
         headers: {
@@ -72,6 +72,7 @@ export async function generateText(
         },
         body: JSON.stringify({
           model,
+          thinking: { type: options?.isResearch ? "enabled" : "disabled" },
           messages: [
             ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
             { role: "user", content: prompt },

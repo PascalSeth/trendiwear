@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
 import { ShoppingCart, Minus, Plus, X, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
@@ -181,7 +182,7 @@ export function CartSheetTrigger() {
 
                               <span className="w-8 text-center text-sm font-semibold">
                                 {updatingItems.has(item.id) ? (
-                                  <span className="inline-block w-3 h-3 border-2 border-stone-300 border-t-black rounded-full animate-spin" />
+                                  <LoadingMarker />
                                 ) : (
                                   item.quantity
                                 )}

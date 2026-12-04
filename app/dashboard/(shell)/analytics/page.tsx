@@ -1,4 +1,5 @@
 'use client';
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -199,8 +200,7 @@ export default function AnalyticsPage() {
   };
 
   if (loading) {
-    return (
-      <div className="w-full max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+    return <><LoadingMarker /><div className="w-full max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
         <div className="animate-pulse space-y-4">
           <div className="h-7 bg-slate-100 rounded-lg w-1/4" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
@@ -210,8 +210,7 @@ export default function AnalyticsPage() {
           </div>
           <div className="h-64 bg-slate-100 rounded-xl" />
         </div>
-      </div>
-    );
+      </div></>;
   }
 
   if (!analytics || !analytics.overview) {

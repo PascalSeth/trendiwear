@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState } from 'react'
 import Image from 'next/image'
 import { MoreHorizontal, Eye, Trash2 } from 'lucide-react'
@@ -89,8 +90,7 @@ export default function ShowcaseDataTable({
   }
 
   if (loading) {
-    return (
-      <div className="rounded-md border">
+    return <><LoadingMarker /><div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -125,8 +125,7 @@ export default function ShowcaseDataTable({
             ))}
           </TableBody>
         </Table>
-      </div>
-    )
+      </div></>
   }
 
   return (

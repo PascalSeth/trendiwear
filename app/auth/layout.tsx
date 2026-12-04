@@ -3,6 +3,10 @@ import { Providers } from '../providers'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
+import { Cormorant_Garamond, DM_Sans } from 'next/font/google'
+
+const authSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-auth-sans' })
+const authSerif = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500'], style: ['normal', 'italic'], display: 'swap', variable: '--font-auth-serif' })
 
 export const metadata = {
   title: 'Login - TrendiZip',
@@ -11,27 +15,26 @@ export const metadata = {
 
 function AuthNavbar() {
   return (
-    <div className="fixed w-full top-0 z-50 py-4 px-6 md:px-8 pointer-events-none">
-      <div className="w-full flex items-center justify-between pointer-events-auto">
-        <Link href="/" className="flex-shrink-0 group">
+    <header className="relative z-10 flex h-[56px] shrink-0 items-center justify-between bg-[#f5f4ee] px-[clamp(14px,2vw,32px)] text-[#263b2e] md:h-[64px]" style={{ fontFamily: 'var(--font-auth-sans), sans-serif' }}>
+        <Link href="/" aria-label="TrendiZip home" className="group flex items-center gap-2.5 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#698251]">
           <Image 
             src="/navlogo.png" 
             alt="TrendiZip" 
-            width={34} 
-            height={34} 
-            className="transition-opacity duration-200 group-hover:opacity-80 h-7 md:h-8 w-auto object-contain drop-shadow-sm" 
+            width={32}
+            height={32}
+            className="h-7 w-auto object-contain transition-opacity group-hover:opacity-70"
           />
+          <span className="text-[26px] font-medium tracking-[-0.045em] md:text-[30px]" style={{ fontFamily: 'var(--font-auth-serif), Georgia, serif' }}>TrendiZip<span className="text-[#85925e]">.</span></span>
         </Link>
-
+        <span className="hidden text-[9px] uppercase tracking-[0.22em] text-[#737969] md:block">Fashion. People. Possibilities.</span>
         <Link
           href="/"
-          className="flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900 transition-all bg-white/90 hover:bg-white backdrop-blur-md px-3.5 py-1.5 rounded-full border border-stone-200/80 shadow-xs hover:shadow-sm"
+          className="flex min-h-10 items-center gap-2 rounded-sm text-[11px] font-medium text-[#59634f] transition-colors hover:text-[#263b2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#698251]"
         >
           <ArrowLeft size={13} strokeWidth={1.75} />
           Back to home
         </Link>
-      </div>
-    </div>
+    </header>
   )
 }
 
@@ -45,10 +48,14 @@ export default function AuthLayout({
       <head>
         <link rel="icon" href="/navlogo.png" />
       </head>
-      <body>
+      <body className={`${authSans.variable} ${authSerif.variable} bg-[#f5f4ee]`}>
         <Providers>
-          <AuthNavbar />
-          {children}
+          <div className="flex min-h-dvh flex-col bg-[#f5f4ee]">
+            <AuthNavbar />
+            <div className="flex min-h-0 flex-1 flex-col">
+              {children}
+            </div>
+          </div>
         </Providers>
       </body>
     </html>

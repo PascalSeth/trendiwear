@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { Check, X, Eye, Clock, Package, Monitor } from 'lucide-react'
@@ -299,13 +300,11 @@ export default function ShowcaseManagementPage() {
               )}
             </div>
 
-            {loading ? (
-              <div className="grid gap-3">
+            {loading ? <><LoadingMarker /><div className="grid gap-3">
                 {[...Array(3)].map((_, i) => (
                   <ShowcaseItemSkeleton key={i} />
                 ))}
-              </div>
-            ) : pendingProducts.length === 0 ? (
+              </div></> : pendingProducts.length === 0 ? (
               <Card className="rounded-xl border-slate-200/80">
                 <CardContent className="flex flex-col items-center justify-center py-10">
                   <Clock className="h-8 w-8 text-slate-300 mb-2" />

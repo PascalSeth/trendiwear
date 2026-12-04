@@ -11,8 +11,9 @@ interface AddToCartButtonProps {
   productId: string
   className?: string
   size?: 'sm' | 'md' | 'lg'
-  variant?: 'default' | 'overlay' | 'inline' | 'primary'
+  variant?: 'default' | 'overlay' | 'inline' | 'primary' | 'card'
   showText?: boolean
+  addLabel?: string
   onCartChange?: (isInCart: boolean) => void
   quantity?: number
   selectedSize?: string
@@ -28,6 +29,7 @@ export function AddToCartButton({
   size = 'md',
   variant = 'default',
   showText,
+  addLabel,
   onCartChange,
   quantity = 1,
   selectedSize,
@@ -47,6 +49,12 @@ export function AddToCartButton({
   const handleCartAction = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
+
+    // Browsing sizes and colors does not require an account.
+    if (!productInCart && !isOutOfStock && hasVariations && !selectedSize && !selectedColor && onShowSelection) {
+      onShowSelection()
+      return
+    }
     
     // AUTH CHECK: If not logged in, prompt user
     if (status === 'unauthenticated') {
@@ -73,13 +81,6 @@ export function AddToCartButton({
       }
       pendingRef.current = false
     } else {
-      // If variations are required but not selected, trigger selection modal
-      if (hasVariations && (!selectedSize && !selectedColor) && onShowSelection) {
-        onShowSelection()
-        pendingRef.current = false
-        return
-      }
-
       // For adding, we'll wait for the result to avoid fake success toasts
       const success = await addToCart(productId, quantity, selectedSize, selectedColor)
       if (success) {
@@ -107,7 +108,8 @@ export function AddToCartButton({
     default: `${buttonSizeClasses[size]} bg-stone-900 text-white rounded-full shadow-md hover:bg-black hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-200`,
     overlay: `${buttonSizeClasses[size]} bg-black/80 backdrop-blur-md text-white rounded-full shadow-2xl hover:bg-black hover:scale-110 active:scale-95 transition-all duration-300 ring-2 ring-white/20`,
     inline: 'text-stone-600 hover:text-black transition-colors duration-200',
-    primary: 'w-full bg-black hover:bg-stone-800 text-white py-4 px-8 rounded-full font-semibold tracking-wide flex items-center justify-center gap-3 shadow-lg hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-300'
+    primary: 'w-full bg-black hover:bg-stone-800 text-white py-4 px-8 rounded-full font-semibold tracking-wide flex items-center justify-center gap-3 shadow-lg hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-300',
+    card: 'pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/40 bg-[#FFFAEF] text-[#29271F] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/60 motion-reduce:transition-none'
   }
 
   // In-cart state styles
@@ -115,17 +117,22 @@ export function AddToCartButton({
     default: 'bg-emerald-500 hover:bg-emerald-600 text-white',
     overlay: 'bg-emerald-500 hover:bg-emerald-600 text-white ring-emerald-300/50',
     inline: 'text-emerald-500',
-    primary: 'bg-emerald-500 hover:bg-emerald-600'
+    primary: 'bg-emerald-500 hover:bg-emerald-600',
+    card: '!bg-[#EAF0E4] !text-[#4D6441] hover:!bg-[#DDE7D4]'
   }
 
-  const shouldShowText = showText ?? (variant === 'primary')
+  const shouldShowText = showText ?? (variant === 'primary' || variant === 'card')
+  const actionLabel = isOutOfStock ? 'Sold out' : (addLabel || 'Add to Bag')
 
   return (
     <motion.button
+      type="button"
       onClick={handleCartAction}
       whileTap={{ scale: 0.9 }}
       className={`relative overflow-hidden ${variantClasses[variant]} ${className} ${productInCart ? inCartClasses[variant] : ''}`}
-      aria-label={productInCart ? 'Remove from bag' : 'Add to bag'}
+      disabled={isOutOfStock && !productInCart}
+      aria-label={productInCart ? 'Remove from bag' : actionLabel}
+      title={productInCart ? 'Remove from bag' : actionLabel}
     >
       <AnimatePresence mode="wait">
         {productInCart ? (
@@ -150,7 +157,7 @@ export function AddToCartButton({
             className={shouldShowText ? 'flex items-center justify-center gap-3' : ''}
           >
             <ShoppingBag className={sizeClasses[size]} strokeWidth={2} />
-            {shouldShowText && <span>{isOutOfStock ? 'Out of Stock' : 'Add to Bag'}</span>}
+            {shouldShowText && <span>{actionLabel}</span>}
           </motion.span>
         )}
       </AnimatePresence>

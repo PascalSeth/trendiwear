@@ -1,7 +1,8 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, Wrench, FolderOpen, Loader2, CheckCircle2, Calendar } from 'lucide-react'
+import { Plus, Edit, Trash2, Wrench, FolderOpen,  CheckCircle2, Calendar } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -228,7 +229,7 @@ export default function ServicesManagement() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        <LoadingMarker />
       </div>
     )
   }

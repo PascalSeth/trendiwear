@@ -1,10 +1,11 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { 
-  Wand2, Palette, Image as ImageIcon, Loader2, 
+  Wand2, Palette, Image as ImageIcon,  
   Zap, Upload, Download, X, Key,
   FolderPlus, Check, Layers,
   TrendingUp, DollarSign, Rocket, BarChart3, Calculator, Package,
@@ -55,59 +56,9 @@ const FASHION_STYLE_PRESETS = [
 ];
 
 const AI_ENGINES = [
-  { 
-    id: "ai", 
-    label: "High-Speed Studio Engine", 
-    tier: "FREE & UNLIMITED",
-    badge: "0 Credits (Free)", 
-    cost: 0,
-    speed: "⚡ Instant (~1-2s)",
-    desc: "Unlimited fast generation for testing, quick concepts & color drafts.", 
-    icon: Zap,
-    cardBorder: "border-emerald-200 hover:border-emerald-400 bg-emerald-50/30",
-    activeCard: "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/20",
-    badgeClass: "bg-emerald-600 text-white"
-  },
-  { 
-    id: "dalle3", 
-    label: "Ultra HD Commercial Studio", 
-    tier: "PRO BEST QUALITY",
-    badge: "1 Credit", 
-    cost: 1,
-    speed: "💎 Ultra HD Detail",
-    desc: "HD studio photorealism, exact fabric textures, pristine stitching & lighting.", 
-    icon: Wand2,
-    cardBorder: "border-indigo-200 hover:border-indigo-400 bg-indigo-50/30",
-    activeCard: "border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20",
-    badgeClass: "bg-indigo-600 text-white"
-  },
-  { 
-    id: "replicate", 
-    label: "Photorealistic Fabric Engine", 
-    tier: "PRO SPEED & DETAIL",
-    badge: "1 Credit", 
-    cost: 1,
-    speed: "⚡ Sub-2s Speed",
-    desc: "State-of-the-art fashion photorealism, hyper-realistic embroidery & metallic textures.", 
-    icon: Zap,
-    cardBorder: "border-purple-200 hover:border-purple-400 bg-purple-50/30",
-    activeCard: "border-purple-600 bg-purple-50/70 ring-2 ring-purple-500/20",
-    badgeClass: "bg-purple-600 text-white"
-  },
-  { 
-    id: "sdxl", 
-    label: "Editorial Lookbook Engine", 
-    tier: "PRO EDITORIAL",
-    badge: "1 Credit", 
-    cost: 1,
-    speed: "🎨 High-Contrast Fashion",
-    desc: "Luxury magazine lookbook aesthetics, rich color grading & artistic lighting.", 
-    icon: Layers,
-    cardBorder: "border-amber-200 hover:border-amber-400 bg-amber-50/30",
-    activeCard: "border-amber-600 bg-amber-50/70 ring-2 ring-amber-500/20",
-    badgeClass: "bg-amber-600 text-white"
-  },
-];
+  { id: "pro", label: "Catalog edit", badge: "1 Credit", cost: 1, speed: "Medium detail", desc: "Everyday product listings and color variations.", icon: Wand2 },
+  { id: "exclusive", label: "Editorial edit", badge: "4 Credits", cost: 4, speed: "High detail", desc: "Final campaign images and intricate fabric details.", icon: Layers },
+].map(engine => ({ ...engine, cardBorder: "border-slate-200", activeCard: "border-indigo-500 bg-indigo-50", badgeClass: "bg-indigo-600 text-white" }));
 
 const PROMPT_SUGGESTIONS = [
   "Add metallic gold embroidery around cuffs and collar",
@@ -159,6 +110,7 @@ export default function AIStudioPage() {
   } | null>(null);
 
   const [copilotQuery, setCopilotQuery] = useState<string>("");
+  const [messagesLeft, setMessagesLeft] = useState<number | null>(null);
   const [copilotLoading, setCopilotLoading] = useState<boolean>(false);
   const [copilotResponse, setCopilotResponse] = useState<{
     question: string;
@@ -198,13 +150,14 @@ export default function AIStudioPage() {
       if (res.ok) {
         const json = await res.json();
         setCopilotResponse(json);
+        await fetchCreditsStatus();
         if (overrideQuestion) setCopilotQuery(overrideQuestion);
       } else {
-        toast.error("Copilot request failed");
+        toast.error((await res.json()).error || "Trendibot AI could not complete your request");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Network error asking copilot");
+      toast.error("Unable to reach Trendibot AI");
     } finally {
       setCopilotLoading(false);
     }
@@ -221,7 +174,8 @@ export default function AIStudioPage() {
   const [stylePreset, setStylePreset] = useState<string>("none");
   const [targetBackground, setTargetBackground] = useState<string>("Lagos Boutique Studio");
   const [customInstruction, setCustomInstruction] = useState<string>("");
-  const [transformProvider, setTransformProvider] = useState<string>("ai");
+  const [outputFormat, setOutputFormat] = useState("square");
+  const [transformProvider, setTransformProvider] = useState<string>("pro");
   const [customApiKey, setCustomApiKey] = useState<string>("");
   const [showKeyDrawer, setShowKeyDrawer] = useState<boolean>(false);
   const [transforming, setTransforming] = useState<boolean>(false);
@@ -252,8 +206,8 @@ export default function AIStudioPage() {
   const [launchResult, setLaunchResult] = useState<string | null>(null);
 
   // AI Credit states
-  const [aiCreditsBalance, setAiCreditsBalance] = useState<number>(10);
-  const [aiCreditsLimit, setAiCreditsLimit] = useState<number>(10);
+  const [legacyPricing, setLegacyPricing] = useState(false);
+  const [aiCreditsBalance, setAiCreditsBalance] = useState<number>(0);
 
   useEffect(() => {
     fetchInsights();
@@ -267,8 +221,9 @@ export default function AIStudioPage() {
       if (res.ok) {
         const json = await res.json();
         if (json.data) {
+          setLegacyPricing(json.data.legacy === true);
+          if (!json.data.legacy && typeof json.data.messagesRemaining === 'number') setMessagesLeft(json.data.messagesRemaining);
           if (json.data.aiCreditsBalance !== undefined) setAiCreditsBalance(json.data.aiCreditsBalance);
-          if (json.data.aiCreditsLimit !== undefined) setAiCreditsLimit(json.data.aiCreditsLimit);
         }
       }
     } catch (err) {
@@ -328,7 +283,8 @@ export default function AIStudioPage() {
     }
   };
 
-  const selectedEngineConfig = AI_ENGINES.find((e) => e.id === transformProvider) || AI_ENGINES[0];
+  const engines = AI_ENGINES.map(engine => legacyPricing && engine.id === 'exclusive' ? { ...engine, badge: '2 Credits', cost: 2 } : engine);
+  const selectedEngineConfig = engines.find((e) => e.id === transformProvider) || engines[0];
 
   const handleTransformProduct = async () => {
     if (!inputImageUrl) {
@@ -337,8 +293,8 @@ export default function AIStudioPage() {
     }
 
     const isProEngine = selectedEngineConfig.cost > 0;
-    if (isProEngine && aiCreditsBalance <= 0) {
-      toast.error("You have 0 Pro Credits remaining. Please switch to the High-Speed Studio Engine or top up your credits.");
+    if (isProEngine && aiCreditsBalance < selectedEngineConfig.cost) {
+      toast.error("Top up your credits or choose a lower-cost edit.");
       return;
     }
 
@@ -358,6 +314,7 @@ export default function AIStudioPage() {
           targetBackground,
           customInstruction,
           provider: transformProvider,
+          outputFormat,
           customApiKey,
         }),
       });
@@ -447,7 +404,7 @@ export default function AIStudioPage() {
             <span className="text-[10px] font-bold uppercase tracking-widest text-amber-700 font-mono">TrendiZip Business Intelligence</span>
           </div>
           <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-            Your AI Business Copilot
+            Trendibot AI
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Understand your business, spot opportunities and take grounded action.
@@ -457,7 +414,7 @@ export default function AIStudioPage() {
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold rounded-lg shadow-2xs">
             <Zap className="h-3.5 w-3.5 text-amber-600" />
-            <span>⚡ {aiCreditsBalance} / {aiCreditsLimit} Credits</span>
+            <span>{aiCreditsBalance} Studio credits</span>
             <Link 
               href="/dashboard/subscription" 
               className="ml-1 text-[10px] bg-amber-700 hover:bg-amber-800 text-white font-bold px-1.5 py-0.5 rounded transition-all"
@@ -485,7 +442,7 @@ export default function AIStudioPage() {
           }`}
         >
           <Bot className="w-3.5 h-3.5 text-amber-600" />
-          <span>AI Copilot</span>
+          <span>Trendibot AI</span>
         </button>
 
         <button
@@ -596,7 +553,7 @@ export default function AIStudioPage() {
                 className="hover:text-slate-900 ml-1"
                 title="Refresh Insights"
               >
-                <RefreshCw size={12} className={insightsLoading ? "animate-spin" : ""} />
+                {insightsLoading ? <LoadingMarker /> : <RefreshCw size={12} className={insightsLoading ? "" : ""} />}
               </button>
             </div>
           </div>
@@ -734,9 +691,9 @@ export default function AIStudioPage() {
           <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900">Ask Your Business Copilot</h3>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">Ask Trendibot AI</h3>
                 <p className="text-xs text-slate-500">
-                  Ask any question about your revenue, inventory velocity, order deadlines, or clients.
+                  Draft descriptions, prepare customer replies, or ask about your shop. {messagesLeft !== null && <strong>{messagesLeft} messages remaining.</strong>}
                 </p>
               </div>
               <Bot className="text-amber-600 w-4 h-4 hidden sm:block" />
@@ -779,7 +736,7 @@ export default function AIStudioPage() {
                 className="h-9 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 disabled:opacity-50 shrink-0"
               >
                 {copilotLoading ? (
-                  <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <LoadingMarker />
                 ) : (
                   <>
                     <Send size={12} />
@@ -991,12 +948,19 @@ export default function AIStudioPage() {
                   <span>Step 1: Choose Visual Engine</span>
                 </h2>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                  1 Free • 3 Pro
+                  OpenAI
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {AI_ENGINES.map((engine) => {
+                <label className="col-span-full text-xs font-medium">Image format
+                  <select className="ml-3 rounded border p-2" value={outputFormat} onChange={event => setOutputFormat(event.target.value)}>
+                    <option value="square">Product listing · square</option>
+                    <option value="portrait">Lookbook · portrait</option>
+                    <option value="landscape">Campaign banner · landscape</option>
+                  </select>
+                </label>
+                {engines.map((engine) => {
                   const isSelected = transformProvider === engine.id;
                   const IconComp = engine.icon;
                   return (
@@ -1061,7 +1025,7 @@ export default function AIStudioPage() {
                 <label className="text-[11px] font-semibold text-slate-500">Or Upload New Garment Photo</label>
                 <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-slate-200 rounded-xl cursor-pointer hover:border-indigo-400 bg-slate-50/50 transition-all">
                   {uploadingFile ? (
-                    <Loader2 className="w-5 h-5 text-indigo-600 animate-spin" />
+                    <LoadingMarker />
                   ) : (
                     <>
                       <Upload className="w-4 h-4 text-indigo-600 mb-1" />
@@ -1186,19 +1150,17 @@ export default function AIStudioPage() {
 
             <button
               onClick={handleTransformProduct}
-              disabled={transforming || !inputImageUrl || (selectedEngineConfig.cost > 0 && aiCreditsBalance <= 0)}
+              disabled={transforming || !inputImageUrl || (selectedEngineConfig.cost > 0 && aiCreditsBalance < selectedEngineConfig.cost)}
               className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs uppercase tracking-wider rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
             >
               {transforming ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Generating with {selectedEngineConfig.label}...
+                  <LoadingMarker /> Generating with {selectedEngineConfig.label}...
                 </>
               ) : (
                 <>
                   <Wand2 className="w-4 h-4" /> 
-                  {selectedEngineConfig.cost === 0 
-                    ? "Generate Free Variant (0 Credits)" 
-                    : `Transform Garment (${selectedEngineConfig.badge})`}
+                  {`Transform Garment (${selectedEngineConfig.badge})`}
                 </>
               )}
             </button>
@@ -1221,7 +1183,7 @@ export default function AIStudioPage() {
 
                 {transforming ? (
                   <div className="h-[380px] sm:h-[420px] w-full rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center space-y-2.5 p-4 text-center">
-                    <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+                    <LoadingMarker />
                     <p className="text-xs font-semibold text-slate-700">Generating with {selectedEngineConfig.label}...</p>
                     <p className="text-[11px] text-slate-500 max-w-xs">
                       Synthesizing realistic fabric textures &amp; lighting according to your selections.
@@ -1260,7 +1222,7 @@ export default function AIStudioPage() {
                             disabled={savingProduct}
                             className="flex-1 h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-all"
                           >
-                            {savingProduct ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderPlus className="w-3.5 h-3.5" />}
+                            {savingProduct ? <LoadingMarker /> : <FolderPlus className="w-3.5 h-3.5" />}
                             Attach to Product
                           </button>
                         )}
@@ -1327,7 +1289,7 @@ export default function AIStudioPage() {
                   disabled={trendLoading}
                   className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5"
                 >
-                  {trendLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BarChart3 className="w-3.5 h-3.5" />}
+                  {trendLoading ? <LoadingMarker /> : <BarChart3 className="w-3.5 h-3.5" />}
                   Run Market Forecast
                 </button>
               </div>
@@ -1342,7 +1304,7 @@ export default function AIStudioPage() {
 
               {trendLoading ? (
                 <div className="h-64 flex flex-col items-center justify-center text-slate-500 space-y-2">
-                  <Loader2 className="w-7 h-7 text-indigo-600 animate-spin" />
+                  <LoadingMarker />
                   <p className="text-xs font-semibold">Analyzing regional market demand &amp; fabric trends...</p>
                 </div>
               ) : trendResult ? (
@@ -1435,7 +1397,7 @@ export default function AIStudioPage() {
                   disabled={pricingLoading}
                   className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5"
                 >
-                  {pricingLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DollarSign className="w-3.5 h-3.5" />}
+                  {pricingLoading ? <LoadingMarker /> : <DollarSign className="w-3.5 h-3.5" />}
                   Calculate &amp; Analyze Pricing
                 </button>
               </div>
@@ -1467,7 +1429,7 @@ export default function AIStudioPage() {
 
               {pricingLoading ? (
                 <div className="h-64 flex flex-col items-center justify-center text-slate-500 space-y-2">
-                  <Loader2 className="w-7 h-7 text-indigo-600 animate-spin" />
+                  <LoadingMarker />
                   <p className="text-xs font-semibold">Computing financial strategy &amp; international multipliers...</p>
                 </div>
               ) : pricingResult ? (
@@ -1538,7 +1500,7 @@ export default function AIStudioPage() {
                   disabled={launchLoading}
                   className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5"
                 >
-                  {launchLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
+                  {launchLoading ? <LoadingMarker /> : <Rocket className="w-3.5 h-3.5" />}
                   Generate 30-Day Campaign Plan
                 </button>
               </div>
@@ -1553,7 +1515,7 @@ export default function AIStudioPage() {
 
               {launchLoading ? (
                 <div className="h-64 flex flex-col items-center justify-center text-slate-500 space-y-2">
-                  <Loader2 className="w-7 h-7 text-indigo-600 animate-spin" />
+                  <LoadingMarker />
                   <p className="text-xs font-semibold">Building 30-day roadmap, video hooks &amp; email copy...</p>
                 </div>
               ) : launchResult ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSignOut } from '@/app/SignOutProvider';
 import { 
   Search, User, Menu, PanelLeftClose, PanelLeftOpen, 
   Command, ChevronRight, Settings, LogOut 
@@ -33,6 +34,7 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
   isSidebarCollapsed = false,
   userInfo,
 }) => {
+  const { start, pending } = useSignOut();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
   const pathname = usePathname();
@@ -221,10 +223,9 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
                   </DropdownMenuItem>
                 </div>
                 <DropdownMenuSeparator className="bg-slate-100" />
-                <DropdownMenuItem asChild className="rounded-lg text-xs font-medium text-rose-600 focus:text-rose-700 focus:bg-rose-50 cursor-pointer">
-                  <Link href="/auth/signout" className="flex items-center gap-2">
+                <DropdownMenuItem disabled={pending} onSelect={() => start()} className="rounded-lg text-xs font-medium text-rose-600 focus:text-rose-700 focus:bg-rose-50 cursor-pointer">
                     <LogOut className="h-3.5 w-3.5 text-rose-500" /> Sign Out
-                  </Link>
+                  
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

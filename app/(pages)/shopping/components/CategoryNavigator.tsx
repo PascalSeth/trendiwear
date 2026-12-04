@@ -48,37 +48,19 @@ export const CategoryNavigator: React.FC<CategoryNavigatorProps> = ({
     if (!scrollRef.current) return;
     const scrollAmount = direction === 'left' ? -320 : 320;
     scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    setTimeout(checkScroll, 350);
   };
 
   return (
-    <div className="relative w-full py-2">
-      {/* Scroll controls (desktop only) */}
-      {canScrollLeft && (
-        <button
-          onClick={() => handleScroll('left')}
-          className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 shadow-md border border-stone-200/80 flex items-center justify-center text-stone-700 hover:bg-stone-900 hover:text-white transition-all hidden md:flex"
-          aria-label="Scroll left"
-        >
-          <ChevronLeft size={18} />
-        </button>
-      )}
-
-      {canScrollRight && (
-        <button
-          onClick={() => handleScroll('right')}
-          className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/95 shadow-md border border-stone-200/80 flex items-center justify-center text-stone-700 hover:bg-stone-900 hover:text-white transition-all hidden md:flex"
-          aria-label="Scroll right"
-        >
-          <ChevronRight size={18} />
-        </button>
-      )}
-
+    <div className="flex w-full items-center gap-2 py-2 md:px-5">
+      <button type="button" disabled={!canScrollLeft} onClick={() => handleScroll('left')}
+        className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-700 transition-colors enabled:hover:bg-stone-900 enabled:hover:text-white disabled:opacity-30 md:flex" aria-label="Scroll categories left">
+        <ChevronLeft size={18} />
+      </button>
       {/* Categories track */}
       <div
         ref={scrollRef}
         onScroll={checkScroll}
-        className="flex items-center gap-3 overflow-x-auto no-scrollbar px-4 sm:px-8 py-1 scroll-smooth"
+        className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto no-scrollbar px-4 md:px-1 py-1 scroll-smooth"
       >
         {/* All Categories Pill */}
         <button
@@ -152,6 +134,10 @@ export const CategoryNavigator: React.FC<CategoryNavigatorProps> = ({
           );
         })}
       </div>
+      <button type="button" disabled={!canScrollRight} onClick={() => handleScroll('right')}
+        className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-700 transition-colors enabled:hover:bg-stone-900 enabled:hover:text-white disabled:opacity-30 md:flex" aria-label="Scroll categories right">
+        <ChevronRight size={18} />
+      </button>
     </div>
   );
 };

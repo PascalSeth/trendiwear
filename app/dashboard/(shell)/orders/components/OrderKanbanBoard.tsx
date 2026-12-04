@@ -1,10 +1,11 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React from 'react';
 import Image from 'next/image';
 import { 
   Package, Truck, CheckCircle2, Clock, Phone, MessageSquare, MapPin, 
-  Loader2, Store
+   Store
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -125,7 +126,7 @@ export const OrderKanbanBoard: React.FC<OrderKanbanBoardProps> = ({
   if (loading) {
     return (
       <div className="w-full bg-white rounded-2xl border border-slate-200/80 p-12 flex flex-col items-center justify-center min-h-[350px]">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+        <LoadingMarker />
         <p className="text-xs font-bold text-slate-500">Loading Order Pipeline...</p>
       </div>
     );
@@ -325,7 +326,7 @@ export const OrderKanbanBoard: React.FC<OrderKanbanBoardProps> = ({
                             }`}
                           >
                             {isActionLoading ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <LoadingMarker />
                             ) : isPickup ? (
                               <>
                                 <Store className="w-3.5 h-3.5" /> Ready for Store Pickup
@@ -362,7 +363,7 @@ export const OrderKanbanBoard: React.FC<OrderKanbanBoardProps> = ({
                             className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-[11px] rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5"
                           >
                             {isActionLoading ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <LoadingMarker />
                             ) : (
                               <>
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Mark Delivered

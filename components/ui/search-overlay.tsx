@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useCallback } from "react";
 import { Search, X, TrendingUp, ArrowRight, History, ShoppingBag, Command } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -229,7 +230,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           <p className="text-xs text-stone-400">{product.category} • {product.price}</p>
                         </Link>
                       ))}
-                      {isLoading && (
+                      {isLoading && <><LoadingMarker />{(
                         Array.from({ length: 3 }).map((_, i) => (
                           <div key={i} className="animate-pulse">
                             <div className="aspect-[3/4] bg-stone-100 rounded-xl mb-3" />
@@ -237,7 +238,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                             <div className="h-3 bg-stone-100 rounded w-1/2" />
                           </div>
                         ))
-                      )}
+                      )}</>}
                       {!isLoading && searchResults.products.length === 0 && (
                         <div className="col-span-full py-12 text-center">
                           <p className="text-stone-400 text-sm">No products found for &quot;{query}&quot;</p>

@@ -1,3 +1,4 @@
+import { planAccess } from '@/lib/seller-allowances'
 // app/api/ai/inventory-advisor/route.ts
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
@@ -9,6 +10,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const restricted = await planAccess(user, 'Ultra')
+    if (restricted) return restricted
+
 
     const inventory = await getInventoryMetrics(user.id);
 

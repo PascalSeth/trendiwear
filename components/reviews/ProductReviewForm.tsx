@@ -1,7 +1,8 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
-import { Star, Send, Loader2 } from 'lucide-react'
+import { Star, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { motion } from 'framer-motion'
@@ -174,7 +175,7 @@ export default function ProductReviewForm({
           )}
         >
           {isSubmitting ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <LoadingMarker />
           ) : hasReviewed && isLoggedIn ? (
             'Review Submitted'
           ) : (

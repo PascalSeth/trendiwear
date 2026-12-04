@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { SystemSetting } from '@prisma/client'
@@ -10,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
-import { Save, Settings, User, Lock, ShieldCheck, Wallet, Store, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react'
+import { Save, Settings, User, Lock, ShieldCheck, Wallet, Store, CheckCircle2, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'next/navigation'
 import { PaymentSetupForm } from '@/components/ui/payment-setup-form'
@@ -327,7 +328,7 @@ export default function DashboardSettingsPage() {
                           disabled={savingKey === s.key}
                           className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs h-9 px-3 rounded-lg shadow-xs"
                         >
-                          {savingKey === s.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                          {savingKey === s.key ? <LoadingMarker /> : <Save className="h-4 w-4" />}
                         </Button>
                       </div>
                       {s.description && <p className="text-[11px] font-medium text-slate-500">{s.description}</p>}

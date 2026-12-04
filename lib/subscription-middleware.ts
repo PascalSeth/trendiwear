@@ -68,19 +68,8 @@ export async function checkDashboardAccess(request: NextRequest) {
       return response
     }
 
-    // Trial expired and no subscription - redirect to subscription page
-    const pathname = request.nextUrl.pathname
-    const isSubscriptionPage = pathname.includes('/subscription')
-    const isViewOnlyPage = pathname.includes('/analytics') || pathname.includes('/dashboard/page')
-
-    if (!isSubscriptionPage && !isViewOnlyPage) {
-      return NextResponse.redirect(new URL('/dashboard/subscription', request.url))
-    }
-
     const response = NextResponse.next()
-    response.headers.set('X-Subscription-Status', 'EXPIRED')
-    response.headers.set('X-Access-Level', 'VIEW_ONLY')
-
+    response.headers.set('X-Subscription-Status', 'FREE')
     return response
   } catch (error) {
     console.error('Error checking dashboard access:', error)
@@ -145,13 +134,7 @@ export async function checkSubscriptionForAction(
     // Trial expired
     const isActive = profile.subscription?.status === 'ACTIVE' && now < profile.subscription.nextRenewalDate
 
-    if (!isActive) {
-      return {
-        allowed: false,
-        status: 403,
-        message: 'Trial or Subscription expired. Please subscribe to continue.',
-      }
-    }
+    if (!isActive) return { allowed: action !== 'VIEW_ANALYTICS', message: 'Sales insights are included in Plus and Ultra.' }
 
     // Check specific permissions based on action
     const tier = profile.subscription?.tier

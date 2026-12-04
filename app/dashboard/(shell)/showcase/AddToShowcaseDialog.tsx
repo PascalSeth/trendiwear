@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
 import { Search, Plus } from 'lucide-react'
@@ -137,7 +138,7 @@ export default function AddToShowcaseDialog({ onAdd, userRole }: AddToShowcaseDi
           <div className="max-h-96 overflow-y-auto">
             {loading ? (
               <div className="flex items-center justify-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+                <LoadingMarker />
               </div>
             ) : products.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">

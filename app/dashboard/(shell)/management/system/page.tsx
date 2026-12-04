@@ -1,7 +1,8 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect } from 'react'
-import { Settings, Activity, Save, RefreshCw, Layers, ShieldAlert, Loader2 } from 'lucide-react'
+import { Settings, Activity, Save, RefreshCw, Layers, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -112,7 +113,7 @@ export default function SystemAdministration() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        <LoadingMarker />
       </div>
     )
   }
@@ -247,7 +248,7 @@ export default function SystemAdministration() {
                         className="h-8 px-2.5 text-xs rounded-lg shrink-0"
                       >
                         {saving === setting.key ? (
-                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                          <LoadingMarker />
                         ) : (
                           <Save className="h-3.5 w-3.5" />
                         )}

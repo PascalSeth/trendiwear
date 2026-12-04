@@ -1,9 +1,10 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { CheckCircle2, AlertCircle, Loader2, ArrowRight, LayoutDashboard, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, AlertCircle,  ArrowRight, LayoutDashboard, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 
 export default function PaymentCompletePage() {
@@ -30,7 +31,7 @@ export default function PaymentCompletePage() {
           const data = await response.json()
           if (data.success) {
             setStatus('success')
-            setMessage('Your membership payment has been verified and activated! Welcome to your updated plan.')
+            setMessage(reference.startsWith('SUB-PHOTO-') ? 'Four Fashion Studio credits have been added to your account.' : 'Your membership is active.')
           } else {
             setStatus('failed')
             setMessage(data.error || 'Payment verification encountered an issue. Please contact support.')
@@ -69,7 +70,7 @@ export default function PaymentCompletePage() {
                 exit={{ scale: 0.8, opacity: 0 }}
                 className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center text-indigo-600"
               >
-                <Loader2 className="w-8 h-8 animate-spin" />
+                <LoadingMarker />
               </motion.div>
             )}
 
@@ -100,7 +101,7 @@ export default function PaymentCompletePage() {
         <div className="space-y-2">
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             {status === 'loading' && 'Verifying Payment...'}
-            {status === 'success' && 'Membership Activated!'}
+            {status === 'success' && 'Payment confirmed'}
             {status === 'failed' && 'Verification Unsuccessful'}
           </h1>
           <p className="text-xs font-medium text-slate-500 leading-relaxed max-w-md mx-auto">

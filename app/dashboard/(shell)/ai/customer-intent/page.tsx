@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -132,7 +133,7 @@ export default function CustomerIntentPage() {
             className="p-2 text-slate-500 hover:text-slate-800 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors disabled:opacity-50"
             title="Refresh Diagnostics"
           >
-            <RefreshCw size={15} className={loading ? "animate-spin text-indigo-600" : ""} />
+            {loading ? <LoadingMarker /> : <RefreshCw size={15} className={loading ? " text-indigo-600" : ""} />}
           </button>
         </div>
       </div>
@@ -197,13 +198,11 @@ export default function CustomerIntentPage() {
             </div>
 
             <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 text-xs sm:text-sm text-slate-700 leading-relaxed font-sans mt-2">
-              {loading ? (
-                <div className="space-y-2 py-2 animate-pulse">
+              {loading ? <><LoadingMarker /><div className="space-y-2 py-2 animate-pulse">
                   <div className="h-3.5 bg-slate-200 rounded w-full" />
                   <div className="h-3.5 bg-slate-200 rounded w-5/6" />
                   <div className="h-3.5 bg-slate-200 rounded w-4/6" />
-                </div>
-              ) : (
+                </div></> : (
                 aiBriefing || "Sufficient telemetry is compiling. Browse and inspect products to generate custom diagnostic briefs."
               )}
             </div>

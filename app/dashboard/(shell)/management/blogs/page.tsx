@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect, useRef } from 'react'
 import { 
   Plus, 
@@ -14,7 +15,7 @@ import {
   Image as ImageIcon,
   X,
   Save,
-  Loader2,
+  
   Upload
 } from 'lucide-react'
 import Image from 'next/image'
@@ -366,7 +367,7 @@ export default function BlogsManagement() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        <LoadingMarker />
       </div>
     )
   }
@@ -658,7 +659,7 @@ export default function BlogsManagement() {
               </div>
               {uploading && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <LoadingMarker />
                   Uploading image...
                 </div>
               )}
@@ -772,7 +773,7 @@ export default function BlogsManagement() {
             <Button onClick={handleSave} disabled={saving}>
               {saving ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <LoadingMarker />
                   Saving...
                 </>
               ) : (
@@ -803,7 +804,7 @@ export default function BlogsManagement() {
             <Button variant="destructive" onClick={handleDelete} disabled={saving}>
               {saving ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <LoadingMarker />
                   Deleting...
                 </>
               ) : (

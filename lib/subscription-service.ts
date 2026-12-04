@@ -1,4 +1,7 @@
+import { addMonths } from './seller-allowances'
 import prisma from './prisma'
+import { lockPayment } from './payments/locking'
+import { PaymentError } from './payments/core'
 import { SubscriptionBillingCycle } from '@prisma/client'
 
 /**
@@ -21,12 +24,24 @@ export async function activateSubscription(params: {
   const renewalDays = billingCycle === 'WEEKLY' ? 7 : billingCycle === 'YEARLY' ? 365 : 30
 
   return await prisma.$transaction(async (tx) => {
+    await lockPayment(tx, `subscription:${professionalId}`)
+    const payment = await tx.subscriptionPayment.findUnique({ where: { paystackReference: reference } })
+    if (!payment || payment.professionalId !== professionalId || payment.tierId !== tierId || payment.amount !== amount || payment.billingCycle !== billingCycle) throw new PaymentError('Subscription payment does not match')
+    if (payment.status === 'PAID') return { success: true, subscriptionId: payment.subscriptionId, nextRenewalDate: payment.nextRenewal, aiCreditsAllocated: 0 }
+    if (reference.startsWith('SUB-PHOTO-')) {
+      if (amount !== 10) throw new PaymentError('Photo pack amount does not match')
+      const wallet = { professionalId, period: 'wallet', kind: 'photos' }
+      await tx.sellerAllowance.upsert({ where: { professionalId_period_kind: wallet },
+        create: { ...wallet, used: 4 }, update: { used: { increment: 4 } } })
+      await tx.subscriptionPayment.update({ where: { id: payment.id }, data: { status: 'PAID', paidAt: now, paystackChannel: channel } })
+      return { success: true, subscriptionId: null, nextRenewalDate: null, aiCreditsAllocated: 4 }
+    }
     // Fetch tier details to obtain credit limit
     const tier = await tx.subscriptionTier.findUnique({
       where: { id: tierId },
       select: { aiCreditsLimit: true }
     })
-    const creditsToAllocate = tier?.aiCreditsLimit || 10
+    const creditsToAllocate = tier?.aiCreditsLimit ?? 0
 
     // 1. Find or create the subscription
     const existingSubscription = await tx.subscription.findUnique({
@@ -40,7 +55,7 @@ export async function activateSubscription(params: {
     if (existingSubscription && existingSubscription.status === 'ACTIVE' && existingSubscription.nextRenewalDate > now) {
       nextRenewalDate = new Date(existingSubscription.nextRenewalDate.getTime() + renewalDays * 24 * 60 * 60 * 1000)
     } else {
-      nextRenewalDate = new Date(now.getTime() + renewalDays * 24 * 60 * 60 * 1000)
+      nextRenewalDate = billingCycle === 'WEEKLY' ? new Date(now.getTime() + 7 * 86400000) : addMonths(now, billingCycle === 'YEARLY' ? 12 : 1)
     }
 
     // 2. Update the payment record if exists
@@ -65,6 +80,10 @@ export async function activateSubscription(params: {
           tierId,
           billingCycle,
           status: 'ACTIVE',
+          cancelledAt: null,
+          reason: null,
+          autoRenew: false,
+          startDate: now,
           currentAmount: amount,
           nextRenewalDate,
         },
@@ -79,6 +98,7 @@ export async function activateSubscription(params: {
           status: 'ACTIVE',
           currentAmount: amount,
           startDate: now,
+          autoRenew: false,
           nextRenewalDate,
         },
       })
@@ -120,37 +140,5 @@ export async function activateSubscription(params: {
       nextRenewalDate,
       aiCreditsAllocated: creditsToAllocate,
     }
-  })
-}
-
-/**
- * Initialize a 90-day trial for a professional with starter AI credits.
- */
-export async function initializeTrial(professionalId: string) {
-  const now = new Date()
-  const trialEndDate = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000)
-
-  // Ensure professional has 10 initial AI credits
-  await prisma.professionalProfile.update({
-    where: { id: professionalId },
-    data: {
-      aiCreditsBalance: 10,
-      lastCreditResetDate: now,
-    }
-  }).catch(() => {})
-
-  return await prisma.professionalTrial.upsert({
-    where: { professionalId },
-    create: {
-      professionalId,
-      startDate: now,
-      endDate: trialEndDate,
-      daysRemaining: 90,
-    },
-    update: {
-      startDate: now,
-      endDate: trialEndDate,
-      daysRemaining: 90,
-    },
-  })
+  }, { maxWait: 15000, timeout: 20000 })
 }

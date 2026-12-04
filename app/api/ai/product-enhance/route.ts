@@ -1,3 +1,4 @@
+import { withAllowance } from '@/lib/seller-allowances'
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { analyzeGarmentVision } from "@/lib/ai/provider";
@@ -80,7 +81,7 @@ function generateSmartGarmentFallback(productName: string, material: string, cat
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const user = await requireAuth();
     if (!user) {
@@ -198,7 +199,7 @@ Write an authentic, realistic, high-converting e-commerce product description fo
             Authorization: `Bearer ${deepseekKey.trim()}`,
           },
           body: JSON.stringify({
-            model: "deepseek-chat",
+            model: process.env.DEEPSEEK_TEXT_MODEL || "deepseek-flash", thinking: { type: "disabled" },
             messages: [
               { role: "system", content: systemPrompt },
               { role: "user", content: userPrompt },
@@ -276,4 +277,8 @@ Write an authentic, realistic, high-converting e-commerce product description fo
       { status: 500 }
     );
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withAllowance('messages', () => handlePost(request))
 }

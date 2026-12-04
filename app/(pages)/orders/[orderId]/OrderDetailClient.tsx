@@ -1,10 +1,11 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowLeft, MapPin, Package, Truck, CheckCircle, Clock,
-  CreditCard, PackageCheck, Loader2, AlertCircle, Copy, Check, Info, RotateCcw
+  CreditCard, PackageCheck,  AlertCircle, Copy, Check, Info, RotateCcw
 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -376,7 +377,7 @@ export default function OrderDetailClient({ order, isCustomer }: Props) {
                               disabled={loadingAction === profId}
                               className="w-full h-14 bg-stone-900 hover:bg-stone-800 text-white rounded-2xl font-mono text-xs uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-3 shadow-lg shadow-stone-900/10"
                             >
-                              {loadingAction === profId ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : <><PackageCheck size={18} /> Confirm Receipt & Release Funds</>}
+                              {loadingAction === profId ? <><LoadingMarker /> Processing...</> : <><PackageCheck size={18} /> Confirm Receipt & Release Funds</>}
                             </button>
                           </div>
                         ) : (
@@ -456,7 +457,7 @@ export default function OrderDetailClient({ order, isCustomer }: Props) {
                       className="w-full h-12 bg-stone-900 hover:bg-black text-white rounded-xl font-mono text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-stone-900/10"
                     >
                       {paying ? (
-                        <><Loader2 size={14} className="animate-spin" /> Initializing...</>
+                        <><LoadingMarker /> Initializing...</>
                       ) : (
                         <><CreditCard size={14} /> Complete Payment</>
                       )}
@@ -490,7 +491,7 @@ export default function OrderDetailClient({ order, isCustomer }: Props) {
                           disabled={refunding}
                           className="w-full h-12 flex items-center justify-center gap-3 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-2xl text-[10px] font-mono uppercase tracking-widest transition-all shadow-sm"
                         >
-                          {refunding ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
+                          {refunding ? <LoadingMarker /> : <RotateCcw size={14} />}
                           Cancel & Refund Order
                         </button>
                       </div>

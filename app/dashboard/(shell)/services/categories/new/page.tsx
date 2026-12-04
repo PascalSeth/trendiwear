@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -164,7 +165,7 @@ export default function NewServiceCategoryPage() {
             disabled={isLoading || !formData.name.trim()}
             className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 gap-2"
           >
-            {isLoading ? "Saving..." : "Save Category"}
+            {isLoading ? <><LoadingMarker />Saving...</> : "Save Category"}
             {!isLoading && <Save size={16} />}
           </Button>
         </div>

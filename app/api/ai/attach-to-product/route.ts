@@ -25,8 +25,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Check ownership if professional
-    if (user.role === "PROFESSIONAL" && product.professionalId && product.professionalId !== user.id) {
-      // Allowed for professionals and admins
+    if (!["ADMIN", "SUPER_ADMIN"].includes(user.role) && product.professionalId !== user.id) {
+      return NextResponse.json({ error: "Choose a product from your own shop." }, { status: 403 });
     }
 
     const currentImages = product.images || [];

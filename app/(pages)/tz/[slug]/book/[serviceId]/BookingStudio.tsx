@@ -1,11 +1,12 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-  Clock, AlertCircle, Loader2, Check, Gem, Sun,
+  Clock, AlertCircle,  Check, Gem, Sun,
   ArrowRight, Calendar as CalendarIcon,
   ChevronLeft, Camera, CreditCard, Wallet, Hourglass, X,
   Info, ChevronRight
@@ -520,7 +521,7 @@ export const BookingStudio: React.FC<BookingStudioProps> = ({
                                
                                {loadingSlots ? (
                                  <div className="flex items-center gap-4 py-8 pl-6">
-                                    <Loader2 className="animate-spin text-stone-300" size={24} />
+                                    <LoadingMarker />
                                     <p className="text-[10px] font-black uppercase tracking-widest text-stone-400">Verifying availability...</p>
                                  </div>
                                ) : availableSlots.length > 0 ? (
@@ -691,7 +692,7 @@ export const BookingStudio: React.FC<BookingStudioProps> = ({
                            )}
                         >
                            {loading ? (
-                               <Loader2 className="w-6 h-6 animate-spin" />
+                               <LoadingMarker />
                            ) : (
                                <span className="flex items-center gap-4">
                                   {step === 'confirm' ? (isQuoteBased ? 'REQUEST CUSTOM QUOTE' : 'REQUEST RESERVATION') : 'CONTINUE CURATION'} <ArrowRight size={18} />
@@ -881,7 +882,7 @@ export const BookingStudio: React.FC<BookingStudioProps> = ({
                             disabled={savingMeasurements} 
                             className="flex-1 h-16 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black uppercase tracking-[0.2em] shadow-2xl shadow-blue-100 transition-all active:scale-95"
                           >
-                             {savingMeasurements ? <Loader2 className="animate-spin" /> : "Finalize & Secure Slot"}
+                             {savingMeasurements ? <LoadingMarker /> : "Finalize & Secure Slot"}
                           </Button>
                        )}
                     </div>

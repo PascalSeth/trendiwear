@@ -1,3 +1,4 @@
+import { checkListingCapacity } from '@/lib/listing-capacity'
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
@@ -300,88 +301,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Only professionals and admins can create products" }, { status: 403 })
     }
 
-    // Check subscription permission for professionals
-    if (user.role === "PROFESSIONAL") {
-      try {
-        const { checkSubscriptionForAction } = await import("@/lib/subscription-middleware");
-        const { allowed, message } = await checkSubscriptionForAction(request, 'ADD_PRODUCT');
-
-        if (!allowed) {
-          return NextResponse.json(
-            { error: message || "Subscription expired. Please renew your subscription to add products." },
-            { status: 403 }
-          );
-        }
-
-        // Check listing limits (Trial or Tier specific)
-        const productCount = await prisma.product.count({
-          where: { 
-            professionalId: user.id,
-            isDeleted: false
-          }
-        });
-
-        const serviceCount = await prisma.professionalService.count({
-          where: { 
-            professionalId: user.id,
-            isActive: true
-          }
-        });
-
-        const totalListings = productCount + serviceCount;
-
-        const profile = await prisma.professionalProfile.findUnique({
-          where: { userId: user.id },
-          include: { 
-            subscription: { include: { tier: true } },
-            trial: true
-          }
-        });
-
-        // 1. Enforce Trial Limit (8 Listings total)
-        if (profile?.trial && !profile.trial.completed && profile.trial.daysRemaining > 0 && !profile.subscription) {
-          if (totalListings >= 8) {
-            return NextResponse.json(
-              {
-                error: "Trial limit reached (8 listings total). Please upgrade to a paid plan to list more items.",
-                limitReached: true
-              },
-              { status: 403 }
-            );
-          }
-        }
-
-        // 2. Enforce Subscription Tier Limit (monthlyListings applies to products + services)
-        if (profile?.subscription?.status === 'ACTIVE' && profile.subscription.tier?.monthlyListings) {
-          if (totalListings >= profile.subscription.tier.monthlyListings) {
-            return NextResponse.json(
-              {
-                error: `You've reached the listing limit (${profile.subscription.tier.monthlyListings}) for your tier. Please upgrade your subscription.`,
-                limitReached: true
-              },
-              { status: 403 }
-            );
-          }
-        }
-      } catch (error) {
-        console.error("Subscription check error:", error);
-      }
-    } else if (user.role === "SUPER_ADMIN") {
-      // Check if super admin requires subscription
-      try {
-        const requireSubscriptionSetting = await prisma.systemSetting.findUnique({
-          where: { key: 'superAdminRequireSubscription' }
-        });
-
-        if (requireSubscriptionSetting?.value === 'true') {
-          // Super admin doesn't need subscription - skip checks
-          // They have full access
-        }
-      } catch (error) {
-        console.error("Super admin setting check error:", error);
-      }
-    }
-
     const {
       name,
       description,
@@ -417,60 +336,64 @@ export async function POST(request: NextRequest) {
     const autoTags = suggestTags(name, description)
 
     const finalTags = ['NEW' as ProductTag, ...(tags || [])]
-    const product = await prisma.product.create({
-      data: {
-        name,
-        slug: createSlug(name),
-        description,
-        price: Number.parseFloat(price),
-        stockQuantity: Number.parseInt(stockQuantity || '0'),
-        images,
-        videoUrl,
-        categoryId: categoryId || (categoryIds && categoryIds[0]), // Legacy fallback
-        categories: (categoryIds && categoryIds.length > 0) 
-          ? { connect: categoryIds.map((id: string) => ({ id })) } 
-          : (categoryId ? { connect: [{ id: categoryId }] } : undefined),
-        collections: collectionIds && collectionIds.length > 0 ? { connect: collectionIds.map((id: string) => ({ id })) } : undefined,
-        professionalId: user.id,
-        sizes,
-        colors,
-        material,
-        careInstructions,
-        estimatedDelivery: estimatedDelivery ? Number.parseInt(estimatedDelivery) : null,
-        isCustomizable: Boolean(isCustomizable),
-        tags: finalTags,
-        // Auto-discovered styles and keywords
-        styleTags: autoTags.styles,
-        keywords: autoTags.keywords,
-        isUnisex: Boolean(isUnisex),
-        submittedForShowcase: Boolean(submittedForShowcase),
-        submittedAt: submittedForShowcase ? new Date() : null,
-        // Discount fields
-        discountPercentage: discountPercentage ? Number.parseFloat(discountPercentage) : null,
-        discountPrice: discountPrice ? Number.parseFloat(discountPrice) : null,
-        discountStartDate: discountStartDate ? new Date(discountStartDate) : null,
-        discountEndDate: discountEndDate ? new Date(discountEndDate) : null,
-        isOnSale: Boolean(isOnSale),
-        allowPickup: allowPickup !== undefined ? Boolean(allowPickup) : true,
-        allowDelivery: allowDelivery !== undefined ? Boolean(allowDelivery) : true,
-        isPreorder: Boolean(isPreorder),
-        preorderLimit: preorderLimit ? Number.parseInt(preorderLimit) : 0,
-        discountType: body.discountType,
-      },
-      include: {
-        categories: true,
-        collections: true,
-        professional: {
-          select: {
-            firstName: true,
-            lastName: true,
-            role: true,
-            professionalProfile: {
-              select: { businessName: true, businessImage: true },
+    const product = await prisma.$transaction(async tx => {
+      if (user.role === 'PROFESSIONAL') await checkListingCapacity(tx, user.id)
+      return tx.product.create({
+        data: {
+          name,
+          slug: createSlug(name),
+          description,
+          price: Number.parseFloat(price),
+          stockQuantity: Number.parseInt(stockQuantity || '0'),
+          images,
+          videoUrl,
+          categoryId: categoryId || (categoryIds && categoryIds[0]), // Legacy fallback
+          categories: (categoryIds && categoryIds.length > 0)
+            ? { connect: categoryIds.map((id: string) => ({ id })) }
+            : (categoryId ? { connect: [{ id: categoryId }] } : undefined),
+          collections: collectionIds && collectionIds.length > 0 ? { connect: collectionIds.map((id: string) => ({ id })) } : undefined,
+          professionalId: user.id,
+          sizes,
+          colors,
+          material,
+          careInstructions,
+          estimatedDelivery: estimatedDelivery ? Number.parseInt(estimatedDelivery) : null,
+          isCustomizable: Boolean(isCustomizable),
+          tags: finalTags,
+          // Auto-discovered styles and keywords
+          styleTags: autoTags.styles,
+          keywords: autoTags.keywords,
+          isUnisex: Boolean(isUnisex),
+          submittedForShowcase: Boolean(submittedForShowcase),
+          submittedAt: submittedForShowcase ? new Date() : null,
+          // Discount fields
+          discountPercentage: discountPercentage ? Number.parseFloat(discountPercentage) : null,
+          discountPrice: discountPrice ? Number.parseFloat(discountPrice) : null,
+          discountStartDate: discountStartDate ? new Date(discountStartDate) : null,
+          discountEndDate: discountEndDate ? new Date(discountEndDate) : null,
+          isOnSale: Boolean(isOnSale),
+          allowPickup: allowPickup !== undefined ? Boolean(allowPickup) : true,
+          allowDelivery: allowDelivery !== undefined ? Boolean(allowDelivery) : true,
+          isPreorder: Boolean(isPreorder),
+          preorderLimit: preorderLimit ? Number.parseInt(preorderLimit) : 0,
+          discountType: body.discountType,
+        },
+        include: {
+          categories: true,
+          collections: true,
+          professional: {
+            select: {
+              firstName: true,
+              lastName: true,
+              role: true,
+              professionalProfile: {
+                select: { businessName: true, businessImage: true },
+              },
             },
           },
         },
-      },
+      })
+
     })
 
     // For SUPER_ADMIN, override business info to show TrendiZip

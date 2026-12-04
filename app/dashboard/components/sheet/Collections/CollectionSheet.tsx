@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingOverlay } from '@/app/components/LoadingOverlay';
 import React, { useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ const CollectionSheet: React.FC<CollectionSheetProps> = ({
   hideTrigger = false,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
+  useLoadingOverlay(isLoading)
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [formData, setFormData] = useState({

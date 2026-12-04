@@ -46,14 +46,14 @@ const SELLER_FAQS = [
   },
   {
     id: 'trial-period',
-    question: 'Is there a trial period for new users?',
-    answer: 'Yes. Every new user is eligible for a 3-month Trial Business Account. You will have access to every premium feature for free for the first 90 days before you need to consider a subscription.',
+    question: 'Can I start selling for free?',
+    answer: 'Yes. Free includes a shareable shop, orders, bookings and up to 15 active product or service listings.',
     icon: <Gift className="w-5 h-5 text-indigo-500" />
   },
   {
     id: 'subscription-cost',
-    question: 'What is the subscription cost after the trial?',
-    answer: 'Our plans are designed to be affordable for the average fashion entrepreneur. We offer flexible weekly, monthly, and yearly options that are priced to suit your business scale.',
+    question: 'What do Plus and Ultra cost?',
+    answer: 'Plus costs GH₵45 per month or GH₵520 per year. Ultra costs GH₵95 per month or GH₵1,020 per year. Annual memberships refill their allowances monthly.',
     icon: <CreditCard className="w-5 h-5 text-slate-500" />
   },
   {
@@ -324,7 +324,7 @@ export default function FAQPage() {
 
           <div className="mt-12 pt-12 border-t border-white/5 flex flex-col items-center gap-4">
             <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">
-              Start your 3-month free trial today
+              Open your free shop
             </p>
             <a 
               href="https://trendizip.com" 

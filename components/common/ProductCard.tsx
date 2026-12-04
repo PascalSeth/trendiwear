@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Star } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
+import { BadgeCheck, ChevronLeft, ChevronRight, Shirt, Star } from 'lucide-react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { WishlistButton } from '@/components/ui/wishlist-button';
 import { AddToCartButton } from '@/components/ui/add-to-cart-button';
 import { QuickAddModal } from '@/components/common/QuickAddModal';
+import styles from './ProductCard.module.css';
 
 interface ProductCardProps {
   item: {
@@ -33,7 +34,6 @@ interface ProductCardProps {
         isVerified?: boolean;
       };
     };
-    // Discount fields
     effectivePrice?: number;
     isDiscountActive?: boolean;
     discountAmount?: number;
@@ -49,197 +49,141 @@ interface ProductCardProps {
 
 export const ProductCard = ({ item, index, hrefOverride }: ProductCardProps) => {
   const [isHovered, setIsHovered] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [isFocused, setIsFocused] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(0);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
 
-  const cardRef = React.useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    
-    // Click outside listener for mobile
-    const handleClickOutside = (e: MouseEvent) => {
-      if (isMobile && cardRef.current && !cardRef.current.contains(e.target as Node)) {
-        setIsHovered(false);
-      }
-    };
-    
-    if (isMobile) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    
-    return () => {
-      window.removeEventListener('resize', checkMobile);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isMobile]);
-
-  // Image cycling on hover
-  useEffect(() => {
-    if (!isHovered || item.images.length <= 1) return;
-    const interval = setInterval(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % item.images.length);
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [isHovered, item.images.length]);
+  const images = item.images.filter(Boolean);
+  const imageCount = images.length;
 
   useEffect(() => {
-    if (!isHovered) setCurrentImageIndex(0);
-  }, [isHovered]);
+    if (!isHovered || isFocused || isQuickAddOpen || reduceMotion || imageCount < 2) return;
 
-  const sellerName = item.professional.professionalProfile?.businessName || `${item.professional.firstName} ${item.professional.lastName}`;
+    const interval = window.setInterval(() => {
+      setSelectedImage((current) => (current + 1) % imageCount);
+    }, 1800);
+
+    return () => window.clearInterval(interval);
+  }, [isHovered, isFocused, isQuickAddOpen, reduceMotion, imageCount]);
+  const activeIndex = selectedImage < images.length ? selectedImage : 0;
+  const activeImage = images[activeIndex];
+  const imageUnavailable = !activeImage || failedImages.includes(activeImage);
+  const profile = item.professional.professionalProfile;
+  const sellerName = profile?.businessName || `${item.professional.firstName} ${item.professional.lastName}`.trim();
   const categoryName = item.categories?.[0]?.name || (typeof item.category === 'string' ? item.category : item.category?.name) || 'Fashion';
-  const hasVariations = (item.sizes?.length || 0) > 0 || (item.colors?.length || 0) > 0;
-  
-  // Calculate if the product is 'NEW' (less than 7 days old)
-  const isActuallyNew = item.createdAt ? (Date.now() - new Date(item.createdAt).getTime()) < 7 * 24 * 60 * 60 * 1000 : item.isNew;
-
+  const sizes = Array.from(new Set(item.sizes?.filter(Boolean) || []));
+  const colors = Array.from(new Set(item.colors?.filter(Boolean) || []));
+  const hasVariations = sizes.length > 0 || colors.length > 0;
+  const isOutOfStock = item.stockQuantity <= 0 && !item.isPreorder;
+  const age = item.createdAt ? Date.now() - new Date(item.createdAt).getTime() : null;
+  const isNew = age !== null ? age >= 0 && age < 7 * 24 * 60 * 60 * 1000 : item.isNew;
+  const price = item.isDiscountActive ? (item.effectivePrice ?? item.price) : item.price;
+  const isOnSale = Boolean(item.isDiscountActive && price < item.price);
+  const saving = isOnSale ? Math.round(((item.price - price) / item.price) * 100) : 0;
+  const rating = Number(profile?.rating);
+  const hasRating = Number.isFinite(rating) && rating > 0 && rating <= 5;
   const productHref = hrefOverride || `/shopping/products/${item.slug || item.id}`;
+  const currency = ['GHS', 'GH₵', '₵'].includes(item.currency.trim()) ? 'GH₵' : item.currency.trim();
+  const formatPrice = (value: number) => `${currency}${/^[A-Z]{3}$/.test(currency) ? ' ' : ''}${value.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const changeImage = (direction: number) => {
+    setSelectedImage((activeIndex + direction + images.length) % images.length);
+  };
 
   return (
     <>
-      <motion.div
-        ref={cardRef}
-        initial={{ opacity: 0, y: 14 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-20px" }}
-        transition={{ duration: 0.4, delay: index * 0.04 }}
-        className="group relative w-full bg-white rounded-xl sm:rounded-2xl overflow-hidden border border-stone-200/80 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_24px_-4px_rgba(0,0,0,0.1)] hover:-translate-y-1 hover:border-stone-300 transition-all duration-300 flex flex-col"
-        onMouseEnter={() => !isMobile && setIsHovered(true)}
-        onMouseLeave={() => !isMobile && setIsHovered(false)}
-        onClick={() => isMobile && setIsHovered(!isHovered)}
+      <article
+        className={styles.card}
+        aria-label={item.name}
+        onPointerEnter={(event) => event.pointerType === 'mouse' && setIsHovered(true)}
+        onPointerLeave={() => setIsHovered(false)}
+        onFocusCapture={() => setIsFocused(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocused(false);
+        }}
       >
-        {/* Media Content */}
-        <div className="relative aspect-[4/4.7] overflow-hidden bg-stone-100">
-          <Link href={productHref} className="block w-full h-full relative">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentImageIndex}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="absolute inset-0"
-              >
-                <Image
-                  src={item.images[currentImageIndex] || "/placeholder-product.jpg"}
-                  alt={item.name}
-                  fill
-                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                />
-              </motion.div>
-            </AnimatePresence>
-
-            {/* Subtle Vignette on Hover */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+        <div className={styles.media}>
+          <Link href={productHref} className={styles.imageLink} aria-label={`View ${item.name}`}>
+            {imageUnavailable ? (
+              <div className={styles.placeholder}>
+                <Shirt size={36} strokeWidth={1} aria-hidden="true" />
+                <span>Discover this piece</span>
+              </div>
+            ) : (
+              <Image
+                src={activeImage}
+                alt={`${item.name}${activeIndex > 0 ? ` — view ${activeIndex + 1}` : ''}`}
+                fill
+                sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) 25vw, 300px"
+                loading={index < 4 ? 'eager' : 'lazy'}
+                className={styles.image}
+                onError={() => setFailedImages((previous) => [...previous, activeImage])}
+              />
+            )}
+            <span className={styles.imageShade} aria-hidden="true" />
           </Link>
 
-          {/* Top Badges */}
-          <div className="absolute top-2 left-2 z-20 flex flex-wrap gap-1 pointer-events-none">
-            {item.isPreorder && (
-              <span className="bg-stone-900/85 backdrop-blur-md text-white text-[8px] sm:text-[8.5px] font-mono uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border border-white/15 shadow-xs">
-                Pre-order
-              </span>
-            )}
-            {isActuallyNew && !item.isPreorder && (
-              <span className="bg-amber-500/95 backdrop-blur-md text-white text-[8px] sm:text-[8.5px] font-mono uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border border-white/15 shadow-xs">
-                New
-              </span>
-            )}
-            {item.isDiscountActive && (
-              <span className="bg-rose-500/95 backdrop-blur-md text-white text-[8px] sm:text-[8.5px] font-mono font-medium px-1.5 sm:px-2 py-0.5 rounded-full border border-white/15 shadow-xs">
-                {item.discountPercentage ? `${Math.round(item.discountPercentage)}% OFF` : 'Sale'}
-              </span>
+          <div className={styles.badges}>
+            {isOutOfStock ? (
+              <span className={`${styles.badge} ${styles.soldOut}`}>Sold out</span>
+            ) : (
+              <>
+                {isOnSale && <span className={`${styles.badge} ${styles.sale}`}>{saving > 0 ? `−${saving}%` : 'Sale'}</span>}
+                {item.isPreorder ? (
+                  <span className={`${styles.badge} ${styles.preorder}`}>Pre-order</span>
+                ) : isNew ? (
+                  <span className={`${styles.badge} ${styles.newArrival}`}>New in</span>
+                ) : !isOnSale ? <span className={`${styles.badge} ${styles.category}`}>{categoryName}</span> : null}
+              </>
             )}
           </div>
 
-          {/* Top-Right Wishlist Button */}
-          <div 
-            className="absolute top-2 right-2 z-20"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-white/85 hover:bg-white backdrop-blur-md p-1 rounded-full shadow-xs transition-transform duration-200 hover:scale-110 active:scale-95 border border-stone-200/60 flex items-center justify-center">
-              <WishlistButton productId={item.id} variant="default" size="sm" />
+          <WishlistButton productId={item.id} variant="inline" size="sm" className={styles.wishlist} />
+
+          {images.length > 1 && (
+            <div className={styles.gallery} role="group" aria-label={`Photos of ${item.name}`}>
+              <button type="button" onClick={() => changeImage(-1)} aria-label={`Previous photo of ${item.name}`}><ChevronLeft size={14} aria-hidden="true" /></button>
+              <span className="sr-only" aria-live={isHovered && !isFocused ? 'off' : 'polite'} aria-atomic="true">Photo {activeIndex + 1} of {images.length}</span>
+              <button type="button" onClick={() => changeImage(1)} aria-label={`Next photo of ${item.name}`}><ChevronRight size={14} aria-hidden="true" /></button>
             </div>
+          )}
+        <div className={styles.details}>
+          <div className={styles.sellerRow}>
+            <p className={styles.seller}>
+              <span>by {sellerName}</span>
+              {profile?.isVerified && <BadgeCheck size={12} className={styles.verified} aria-label="Verified seller" />}
+            </p>
+            {hasRating && (
+              <span className={styles.rating} title={`Seller rating: ${rating.toFixed(1)} out of 5`} aria-label={`Seller rated ${rating.toFixed(1)} out of 5`}>
+                <Star size={12} aria-hidden="true" />{rating.toFixed(1)}
+              </span>
+            )}
           </div>
 
-          {/* Quick-Add Button Overlay (Floating on hover) */}
-          <div 
-            className="absolute bottom-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-1 group-hover:translate-y-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-white/95 hover:bg-white backdrop-blur-md p-1 rounded-full shadow-md transition-transform duration-200 hover:scale-110 active:scale-95 border border-stone-200/80 flex items-center justify-center">
-              <AddToCartButton 
-                productId={item.id} 
-                variant="default" 
-                size="sm" 
-                isOutOfStock={item.stockQuantity === 0 && !item.isPreorder} 
-                hasVariations={hasVariations}
-                onShowSelection={() => setIsQuickAddOpen(true)}
-              />
+          <Link href={productHref} className={styles.titleLink}><h3 className={styles.title}>{item.name}</h3></Link>
+
+          <div className={styles.bottomRow}>
+            <div className={styles.priceRow}>
+              <span className={styles.price}>{formatPrice(price)}</span>
+              {isOnSale && <del className={styles.originalPrice}>{formatPrice(item.price)}</del>}
             </div>
-          </div>
-
-          {/* Subtle Stock indicator on bottom-left of image on hover */}
-          <div className="absolute bottom-2 left-2 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none">
-            <span className="text-[7.5px] sm:text-[8px] font-mono uppercase tracking-wider text-white/95 bg-stone-900/70 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/10">
-              {item.isPreorder ? "Pre-order" : item.stockQuantity > 0 ? "In Stock" : "Low Stock"}
-            </span>
+            <AddToCartButton
+              productId={item.id}
+              variant="card"
+              size="sm"
+              showText={false}
+              addLabel={item.isPreorder ? 'Pre-order' : hasVariations ? 'Choose options' : 'Add to bag'}
+              isOutOfStock={isOutOfStock}
+              hasVariations={hasVariations}
+              onShowSelection={() => setIsQuickAddOpen(true)}
+            />
           </div>
         </div>
-
-        {/* Info Content */}
-        <div className="p-2.5 sm:p-3 flex flex-col flex-1 justify-between gap-1.5">
-          <div>
-            {/* Category & Designer Header */}
-            <div className="flex items-center justify-between text-[8.5px] sm:text-[9px] font-mono text-stone-400 uppercase tracking-wider mb-0.5">
-              <span className="truncate max-w-[55%] text-stone-500 font-medium">{categoryName}</span>
-              <span className="text-stone-400 truncate max-w-[42%] text-right">{sellerName}</span>
-            </div>
-
-            {/* Product Title */}
-            <Link href={productHref} className="block group/title">
-              <h3 className="text-xs sm:text-[13px] font-serif font-medium text-stone-900 leading-snug group-hover/title:text-stone-600 line-clamp-1 transition-colors">
-                {item.name}
-              </h3>
-            </Link>
-          </div>
-
-          {/* Price & Rating Row */}
-          <div className="flex items-baseline justify-between pt-1.5 border-t border-stone-100">
-            <div className="flex items-baseline gap-1">
-              {item.isDiscountActive ? (
-                <>
-                  <span className="text-xs sm:text-[13px] font-semibold font-mono text-rose-600">
-                    {item.currency}{(item.effectivePrice || item.price).toFixed(2)}
-                  </span>
-                  <span className="text-[9.5px] font-mono text-stone-400 line-through">
-                    {item.currency}{item.price.toFixed(2)}
-                  </span>
-                </>
-              ) : (
-                <span className="text-xs sm:text-[13px] font-semibold font-mono text-stone-900">
-                  {item.currency}{item.price.toFixed(2)}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-0.5 text-[9.5px] sm:text-[10px] font-mono text-stone-500 font-medium">
-              <Star size={9} className="fill-stone-900 text-stone-900" />
-              <span>{item.professional.professionalProfile?.rating ? Number(item.professional.professionalProfile.rating).toFixed(1) : '4.9'}</span>
-            </div>
-          </div>
         </div>
-      </motion.div>
-      <QuickAddModal 
-        isOpen={isQuickAddOpen} 
-        onClose={() => setIsQuickAddOpen(false)} 
-        product={item} 
-      />
+      </article>
+      <QuickAddModal isOpen={isQuickAddOpen} onClose={() => setIsQuickAddOpen(false)} product={item} />
     </>
   );
 };

@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useRef, useState } from 'react'
 import { setOptions, importLibrary } from "@googlemaps/js-api-loader"
 
@@ -148,7 +149,7 @@ export default function PickupMap({ userAddress, sellers }: PickupMapProps) {
     <div className="relative w-full h-full bg-stone-100 group overflow-hidden">
       {!isLoaded && !error && (
         <div className="absolute inset-0 z-10 bg-stone-50 flex flex-col items-center justify-center gap-3">
-          <div className="w-6 h-6 border-2 border-stone-200 border-t-stone-900 rounded-full animate-spin" />
+          <LoadingMarker />
           <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Loading Shop Map...</span>
         </div>
       )}

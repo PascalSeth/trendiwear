@@ -1,10 +1,11 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { 
   Truck, Package, CheckCircle, Clock, ShoppingBag, Eye, 
-  ArrowRight, CreditCard, MapPin, Search, Loader2, PackageCheck, AlertCircle
+  ArrowRight, CreditCard, MapPin, Search,  PackageCheck, AlertCircle
 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -348,7 +349,7 @@ export default function OrdersClient({ initialOrders, totalPages: total, current
                                 className="w-full flex items-center justify-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white h-12 rounded-2xl font-mono text-[10px] uppercase tracking-[0.2em] transition-all disabled:opacity-50"
                               >
                                 {confirmingId === order.id ? (
-                                  <><Loader2 size={14} className="animate-spin" /> Confirming...</>
+                                  <><LoadingMarker /> Confirming...</>
                                 ) : (
                                   <><PackageCheck size={14} /> {new Set(order.items.map(i => i.product.professional.professionalProfile?.businessName)).size > 1 ? 'Review Packages' : (order.deliveryMethod === 'PICKUP' ? 'Confirm Collection' : 'Confirm Arrival')}</>
                                 )}
@@ -413,7 +414,7 @@ export default function OrdersClient({ initialOrders, totalPages: total, current
                                 className="w-full flex items-center justify-center gap-3 bg-stone-900 hover:bg-black text-white h-12 rounded-2xl font-mono text-[10px] uppercase tracking-[0.2em] transition-all disabled:opacity-50 shadow-lg shadow-stone-900/10"
                               >
                                 {payingOrderId === order.id ? (
-                                  <><Loader2 size={14} className="animate-spin" /> Preparing Checkout...</>
+                                  <><LoadingMarker /> Preparing Checkout...</>
                                 ) : (
                                   <><CreditCard size={14} /> Pay Acquisition Now</>
                                 )}

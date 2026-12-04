@@ -1,3 +1,4 @@
+import { withAllowance } from '@/lib/seller-allowances'
 // app/api/ai/product-listing/route.ts
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
@@ -12,7 +13,7 @@ interface ProductListingResult {
   seoKeywords: string[];
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const user = await requireAuth();
     if (!user) {
@@ -67,4 +68,8 @@ Return a valid JSON object matching this structure:
     console.error("Product Listing AI Error:", error);
     return NextResponse.json({ error: "Failed to generate listing" }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withAllowance('messages', () => handlePost(request))
 }

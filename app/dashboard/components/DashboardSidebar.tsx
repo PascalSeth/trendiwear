@@ -1,5 +1,6 @@
 'use client';
 
+import { useSignOut } from '@/app/SignOutProvider';
 import {
   LayoutDashboard,
   Package,
@@ -63,6 +64,7 @@ interface NavGroup {
 }
 
 const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ role, onToggle, collapsed = false }) => {
+  const { start, pending } = useSignOut();
   const pathname = usePathname();
   const [expandedMenus, setExpandedMenus] = useState<string[]>(['Catalogue', 'Management', 'Trends', 'Trendi AI']);
 
@@ -404,21 +406,19 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({ role, onToggle, col
                   Active
                 </p>
               </div>
-              <Link 
-                href="/auth/signout"
+              <button type="button" aria-label="Sign out" disabled={pending} onClick={() => start()}
                 className="h-7 w-7 rounded-lg bg-white text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors flex items-center justify-center border border-slate-200 shadow-xs shrink-0"
               >
                 <LogOut className="h-3.5 w-3.5" />
-              </Link>
+              </button>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-3">
-              <Link 
-                href="/auth/signout"
+              <button type="button" aria-label="Sign out" disabled={pending} onClick={() => start()}
                 className="h-8 w-8 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 hover:bg-rose-50 hover:text-rose-600 transition-colors"
               >
                 <LogOut className="h-4 w-4" />
-              </Link>
+              </button>
             </div>
           )}
         </div>

@@ -5,6 +5,7 @@ import { mapErrorToResponse } from '@/lib/api-utils'
 import type { Prisma, BookingStatus, NotificationType } from "@prisma/client"
 import { addHours, isBefore, startOfDay, addDays, format } from "date-fns"
 import { sendBookingRequestEmail } from "@/lib/mail"
+import { minorUnits } from '@/lib/payments/core'
 
 export async function GET(request: NextRequest) {
   try {
@@ -46,6 +47,7 @@ export async function GET(request: NextRequest) {
             },
           },
           variant: true,
+          bookingInvoices: { where: { status: 'PENDING' }, select: { id: true, amount: true, paystackAccessCode: true, expiresAt: true } },
           professional: {
             select: {
               firstName: true,
@@ -165,8 +167,9 @@ export async function POST(request: NextRequest) {
     const endTime = new Date(bookingDateTime.getTime() + resolvedDuration * 60000)
     const endTimeWithBuffer = new Date(bookingDateTime.getTime() + (resolvedDuration + bufferMinutes) * 60000)
     
-    const depositAmount = isQuoteBased ? null : resolvedPrice * 0.5
-    const balanceAmount = isQuoteBased ? null : resolvedPrice * 0.5
+    const priceMinor = isQuoteBased ? 0 : minorUnits(resolvedPrice)
+    const depositAmount = isQuoteBased ? null : Math.floor(priceMinor / 2) / 100
+    const balanceAmount = isQuoteBased ? null : (priceMinor - Math.floor(priceMinor / 2)) / 100
 
     // 4. Competitive Conflict Check (with Buffer Time)
     // A slot is ONLY blocked if someone has PAID or if it's a confirmed IN_PERSON booking.
@@ -174,7 +177,7 @@ export async function POST(request: NextRequest) {
       where: {
         professionalId,
         OR: [
-          { paymentStatus: 'PAID' },
+          { paymentStatus: { in: ['PAID', 'PARTIALLY_PAID'] } },
           { paymentMethod: 'IN_PERSON', status: 'CONFIRMED' }
         ],
         AND: [

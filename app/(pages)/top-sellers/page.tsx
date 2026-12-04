@@ -308,7 +308,7 @@ export default async function TopSellersPage() {
             </p>
             <div className="pt-2">
               <Link 
-                href="/tailors-designers"
+                href="/discover"
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-stone-900 hover:bg-black text-white text-xs font-semibold transition-all shadow-xs"
               >
                 <span>Find a Tailor</span>

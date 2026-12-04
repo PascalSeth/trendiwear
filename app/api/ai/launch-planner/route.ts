@@ -1,3 +1,5 @@
+import { planAccess } from '@/lib/seller-allowances'
+import { withAllowance } from '@/lib/seller-allowances'
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -111,6 +113,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const restricted = await planAccess(user, 'Ultra')
+    if (restricted) return restricted
+
 
     const productWhere: Record<string, unknown> = { isDeleted: false };
     if (user.role === "PROFESSIONAL") {
@@ -203,7 +208,7 @@ export async function GET() {
 }
 
 // POST: Generate Collection Launch Strategy
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const user = await requireAuth();
     if (!user) {
@@ -668,4 +673,8 @@ Return a valid JSON object matching this exact TypeScript structure:
     console.error("Collection Launch Planner generation failed:", error);
     return NextResponse.json({ error: "Failed to generate collection launch plan" }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withAllowance('messages', () => handlePost(request), 1, 'Ultra')
 }

@@ -482,7 +482,7 @@ export default function CollectionDetailClient({
               <LayoutGroup>
                 <motion.div 
                   layout 
-                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-2.5 sm:gap-x-3.5 lg:gap-x-4 gap-y-4 sm:gap-y-6 lg:gap-y-7"
+                  className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4"
                 >
                   <AnimatePresence>
                     {filteredProducts.map((product, index) => (

@@ -1,7 +1,8 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, Users, Loader2, CheckCircle2, XCircle } from 'lucide-react'
+import { Plus, Edit, Trash2, Users,  CheckCircle2, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -120,7 +121,7 @@ export default function ProfessionalTypesManagement() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        <LoadingMarker />
       </div>
     )
   }

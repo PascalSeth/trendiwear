@@ -1,34 +1,32 @@
 import { prisma } from '@/lib/prisma';
-import TailorsClient from './TailorsClient';
+import DiscoverClient from './DiscoverClient';
 import { Metadata } from 'next';
 import { JsonLd } from '@/components/seo';
 
 export const metadata: Metadata = {
-  title: "Top Fashion Designers & Tailors in Ghana | TrendiZip",
-  description: "Find expert tailors and fashion designers in Accra, Kumasi & across Ghana. Book bespoke tailoring, custom Ankara dresses, Kente styling, seamstresses & African fashion services. Browse profiles, view portfolios & book online.",
+  title: "Discover Fashion Designers, Tailors & Studios in Ghana | TrendiZip",
+  description: "Discover expert fashion designers, bespoke tailors, and creative studios across Accra, Kumasi & Ghana. Explore lookbooks, custom Ankara & Kente styling, and book directly online.",
   keywords: [
-    "tailors in Accra", "fashion designers Ghana", "fashion designers Accra",
-    "bespoke tailoring Ghana", "bespoke tailoring Accra", "custom dresses Ghana",
-    "seamstress Ghana", "seamstress in Accra", "African clothing designers Ghana",
-    "African fashion designers Ghana", "online tailors Ghana",
-    "Kente styling Ghana", "Ankara sewing Ghana", "custom Ankara dresses Ghana",
-    "made in Ghana fashion", "book tailor online Ghana", "TrendiZip designers"
+    "discover fashion designers Ghana", "tailors in Accra", "fashion designers Ghana",
+    "fashion designers Accra", "bespoke tailoring Ghana", "bespoke tailoring Accra",
+    "custom dresses Ghana", "seamstress Ghana", "African fashion designers Ghana",
+    "Kente styling Ghana", "Ankara sewing Ghana", "made in Ghana fashion",
+    "book tailor online Ghana", "TrendiZip discover"
   ],
   alternates: {
-    canonical: 'https://trendizip.com/tailors-designers',
+    canonical: 'https://trendizip.com/discover',
   },
   openGraph: {
-    title: "Top Fashion Designers & Tailors in Ghana | TrendiZip",
-    description: "Book expert tailors and fashion designers in Accra, Kumasi & across Ghana. Custom Ankara dresses, Kente styling & bespoke tailoring.",
-    url: 'https://trendizip.com/tailors-designers',
+    title: "Discover Fashion Designers & Studios in Ghana | TrendiZip",
+    description: "Discover top fashion designers, bespoke tailors, and creative studios in Accra, Kumasi & across Ghana.",
+    url: 'https://trendizip.com/discover',
     siteName: 'TrendiZip',
     locale: 'en_GH',
     type: 'website',
   },
 };
 
-export default async function Page() {
-  // Fetch all professionals directly on the server
+export default async function DiscoverPage() {
   const professionals = await prisma.professionalProfile.findMany({
     where: {
       user: {
@@ -72,20 +70,18 @@ export default async function Page() {
       },
     },
     orderBy: {
-      completedOrders: 'desc', // Sort by experience/success
+      completedOrders: 'desc',
     },
   });
 
-  // Hydrate with clean data
   const initialData = JSON.parse(JSON.stringify(professionals));
 
-  // LocalBusiness list JSON-LD for rich results
-  const tailorsSchema = {
+  const discoverSchema = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    "name": "Top Fashion Designers & Tailors in Ghana",
-    "description": "Expert tailors, seamstresses and fashion designers available for booking across Ghana.",
-    "url": "https://trendizip.com/tailors-designers",
+    "name": "Discover Fashion Designers & Tailors in Ghana",
+    "description": "Curated directory of fashion designers, bespoke tailors, and creative studios across Ghana.",
+    "url": "https://trendizip.com/discover",
     "numberOfItems": professionals.length,
     "itemListElement": professionals.slice(0, 20).map((prof, index) => ({
       "@type": "ListItem",
@@ -117,8 +113,8 @@ export default async function Page() {
 
   return (
     <>
-      <JsonLd schema={tailorsSchema} />
-      <TailorsClient initialProfessionals={initialData} />
+      <JsonLd schema={discoverSchema} />
+      <DiscoverClient initialProfessionals={initialData} />
     </>
   );
 }

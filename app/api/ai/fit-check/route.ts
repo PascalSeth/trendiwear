@@ -1,7 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth-config";
-import { supabaseAdmin } from "@/lib/supabase";
+import { prisma } from "@/lib/prisma";
 import sharp from "sharp";
 
 interface VisionAnatomyInfo {
@@ -212,7 +210,7 @@ Return strictly JSON matching this structure:
         const parsed = JSON.parse(content);
         return {
           userIdentity: {
-            skinTone: parsed.userIdentity?.skinTone || parsed.userBiometrics?.skinTone || "Authentic natural skin tone with warm undertones",
+            skinTone: parsed.userIdentity?.skinTone || parsed.userBiometrics?.skinTone || "the natural complexion in the first image",
             facialFeatures: parsed.userIdentity?.facialFeatures || parsed.userBiometrics?.facialFeatures || "Distinct facial structure and natural features",
             hair: parsed.userIdentity?.hair || parsed.userBiometrics?.hair || "Natural authentic hairstyle and texture",
             genderPresentation: parsed.userIdentity?.genderPresentation || "natural",
@@ -239,7 +237,7 @@ Return strictly JSON matching this structure:
   // Graceful deterministic fallback
   return {
     userIdentity: {
-      skinTone: "Melanin-rich natural complexion with warm undertones",
+      skinTone: "the natural complexion in the first image",
       facialFeatures: "Exact facial contours, eyes, nose, lips and hairstyle",
       hair: "Natural authentic hairstyle",
       genderPresentation: "natural",
@@ -261,251 +259,83 @@ Return strictly JSON matching this structure:
   };
 }
 
+async function resolveOutfit(outfitId: string) {
+  if (/^unsplash_[a-zA-Z0-9_-]+$/.test(outfitId)) {
+    const key = process.env.UNSPLASH_ACCESS_KEY;
+    if (!key) return null;
+    const id = outfitId.slice("unsplash_".length);
+    const response = await fetch("https://api.unsplash.com/photos/" + encodeURIComponent(id), {
+      headers: { Authorization: "Client-ID " + key },
+      next: { revalidate: 3600 },
+    });
+    if (!response.ok) return null;
+    const photo = await response.json();
+    const url = new URL(photo.urls.regular);
+    if (url.protocol !== "https:" || url.hostname !== "images.unsplash.com") return null;
+    return { title: photo.alt_description || "Editorial look", description: photo.description || "", tags: [], outfitImageUrl: url.href };
+  }
+    return prisma.outfitInspiration.findFirst({
+      where: { id: outfitId, isActive: true, event: { isActive: true } },
+      select: { title: true, description: true, tags: true, outfitImageUrl: true },
+    });
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions).catch(() => null);
-    const body = await request.json().catch(() => ({}));
-
-    const {
-      humanImageUrl,
-      outfitImageUrl,
-      outfitTitle = "Lookbook Outfit",
-      outfitDescription = "",
-      outfitTags = [],
-      fitCut = "tailored", // "tailored" | "relaxed" | "oversized" | "slim"
-      backgroundSetting = "original", // "original" | "studio" | "luxury" | "outdoor"
-      customStyling = "",
-      customApiKey = "",
-    } = body;
-
-    if (!humanImageUrl) {
-      return NextResponse.json(
-        { error: "Please upload your photo to run the AI Fit Check." },
-        { status: 400 }
-      );
+    const { outfitId, humanImageUrl, detail = "standard", scene = "original" } = await request.json();
+    if (typeof outfitId !== "string" || typeof humanImageUrl !== "string" ||
+        !/^data:image\/(jpeg|png|webp);base64,/.test(humanImageUrl) || humanImageUrl.length > 6_000_000) {
+      return NextResponse.json({ error: "Choose an outfit and a valid full-body photo." }, { status: 400 });
     }
 
-    const apiKey = (customApiKey || process.env.OPENAI_API_KEY || "").trim();
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: "AI Engine API key is not configured on the server." },
-        { status: 500 }
-      );
+    if (!["standard", "detailed"].includes(detail) || !["original", "studio", "daylight"].includes(scene)) {
+      return NextResponse.json({ error: "Choose an available try-on detail and scene." }, { status: 400 });
     }
-
-    // 1. Prepare user image buffer with EXIF orientation normalization
-    const preparedHuman = await prepareImageBuffer(humanImageUrl);
-
-    // 2. Prepare outfit image buffer
-    let preparedOutfit: { buffer: Buffer; mimeType: string } | null = null;
-    if (outfitImageUrl) {
-      try {
-        preparedOutfit = await prepareImageBuffer(outfitImageUrl);
-      } catch (e) {
-        console.warn("[Fit Check] Could not buffer outfit image:", e);
-      }
+    const outfit = await resolveOutfit(outfitId);
+    if (!outfit?.outfitImageUrl) {
+      return NextResponse.json({ error: "This outfit is no longer available. Choose another look." }, { status: 404 });
     }
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) return NextResponse.json({ error: "Try On Studio is temporarily unavailable." }, { status: 503 });
 
-    // 3. Perform forensic vision analysis of identity and reference scene
-    const vision = await analyzePersonAndGarment(
-      preparedHuman.buffer,
-      preparedOutfit ? preparedOutfit.buffer : null,
-      outfitTitle,
-      outfitDescription,
-      outfitTags,
-      apiKey
-    );
-
-    // 4. Build styling & background modifiers
-    let cutInstruction = "authentic bespoke tailored cut conforming smoothly to natural body contours";
-    if (fitCut === "oversized") cutInstruction = "contemporary oversized drape with relaxed drop shoulders";
-    if (fitCut === "slim") cutInstruction = "sharp, form-fitting bespoke tapered silhouette";
-
-    let bgInstruction = `Recreate the EXACT scene setting, location, architecture, floor, walls, and background from the reference photoshoot: ${vision.referenceScene.background}.`;
-    let lightingInstruction = `Recreate the EXACT dress environment, scene mood, lighting direction, and shadows from the reference photoshoot: ${vision.referenceScene.lighting}.`;
-
-    if (backgroundSetting === "studio") {
-      bgInstruction = "Setting: High-end luxury fashion studio with softbox key lighting, clean Cyclorama backdrop, and minimalist marble pedestal";
-      lightingInstruction = "Lighting: Soft diffused commercial studio flash with delicate rim highlights";
-    } else if (backgroundSetting === "luxury") {
-      bgInstruction = "Setting: Opulent luxury penthouse gallery with warm ambient lighting, velvet accents, and polished marble reflections";
-      lightingInstruction = "Lighting: Warm intimate ambient gallery glow with soft golden highlights";
-    } else if (backgroundSetting === "outdoor") {
-      bgInstruction = "Setting: Sunlit golden-hour outdoor terrace with warm sunbeams and soft natural bokeh";
-      lightingInstruction = "Lighting: Direct warm golden-hour sunlight with gentle backlight halo";
+    const source = new URL(outfit.outfitImageUrl, process.env.NEXTAUTH_URL || request.nextUrl.origin);
+    const [person, garment] = await Promise.all([
+      prepareImageBuffer(humanImageUrl),
+      prepareImageBuffer(source.href),
+    ]);
+    const vision = detail === "detailed"
+      ? await analyzePersonAndGarment(person.buffer, garment.buffer, outfit.title, outfit.description || "", outfit.tags, apiKey)
+      : null;
+    const sceneInstruction = scene === "studio" ? "Use a neutral studio backdrop with soft light."
+      : scene === "daylight" ? "Use natural daylight with a simple outdoor background."
+      : "Keep the setting and natural light of the person's original photo.";
+    const form = new FormData();
+    for (const [image, name] of [[person, "person"], [garment, "outfit"]] as const) {
+      form.append("image[]", new Blob([new Uint8Array(image.buffer)], { type: image.mimeType }), name + ".png");
     }
-
-    // 5. Ground-Truth User Canvas
-    // We pass the user's REAL, undistorted photograph directly as the base image to OpenAI edits.
-    // This guarantees 100% true biometric retention of eyes, nose, lips, skin, hair, and posture.
-    const finalCanvasBuffer = preparedHuman.buffer;
-
-    // 6. Construct authoritative haute-couture prompt
-    const editPrompt = `A masterwork haute couture fashion lookbook editorial photograph.
-INDIVIDUAL IDENTITY (MANDATORY - 100% EXACT BIOMETRIC RETENTION):
-The individual in this photograph MUST retain their 100% exact facial identity, bone structure, eye shape and color, nose contour, lip shape, natural skin tone (${vision.userIdentity.skinTone}), natural skin pore texture, and hairstyle (${vision.userIdentity.hair}) from the source photograph. Absolutely do NOT modify, alter, distort, or replace their face.
-
-EXACT REFERENCE DRESS & STYLING REPLICATION:
-Dress this exact person wearing the lookbook outfit: ${vision.referenceScene.garment}.
-Fit Cut & Drapery: ${cutInstruction}.
-Bespoke tailoring, authentic rich textile weave, intricate stitchwork, realistic material physics and fabric folds conforming naturally and effortlessly to their physique and posture. ${customStyling ? `Personal styling details: ${customStyling}.` : ""}
-
-EXACT REFERENCE BACKGROUND & DRESS ENVIRONMENT:
-${bgInstruction}
-${lightingInstruction}
-The scene lighting must illuminate the person and garment naturally with matching key light angle, realistic shadow casting, and accurate environmental reflections.
-Pose & Camera Framing: ${vision.referenceScene.pose}.
-
-Commercial Vogue lookbook catalog, razor-sharp focus on the person, 8K micro-detail, zero distortion, zero disorientation.`;
-
-    // 6. Run OpenAI Image-to-Image Generation (v1/images/edits)
-    // Priority: gpt-image-2.5-sunburst -> gpt-image-2 -> gpt-image-1 -> chatgpt-image-latest
-    const models = ["gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-1", "chatgpt-image-latest"];
-    let transformedImageUrl = "";
-    let engineUsed = "";
-    let lastError = "";
-
-    for (const model of models) {
-      try {
-        const formData = new FormData();
-        const blob = new Blob([finalCanvasBuffer], { type: "image/png" });
-        formData.append("image", blob, "canvas.png");
-        formData.append("prompt", editPrompt);
-        formData.append("model", model);
-        formData.append("size", "1024x1024");
-        formData.append("quality", "high");
-        if (model === "gpt-image-1") {
-          formData.append("input_fidelity", "low");
-        }
-
-        const res = await fetch("https://api.openai.com/v1/images/edits", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiKey}` },
-          body: formData,
-          signal: AbortSignal.timeout(95000),
-        });
-
-        const data = await res.json();
-        if (res.ok && data.data?.[0]) {
-          const item = data.data[0];
-          let outputUrl = item.url || "";
-
-          if (item.b64_json) {
-            let buf = Buffer.from(item.b64_json, "base64");
-
-            // Post-process micro-sharpening pass
-            try {
-              buf = await sharp(buf)
-                .sharpen({ sigma: 1.0, m1: 0.6, m2: 2.5 })
-                .png({ compressionLevel: 6 })
-                .toBuffer();
-            } catch (sharpErr) {
-              console.warn("[Fit Check] sharp sharpening pass warning:", sharpErr);
-            }
-
-            let publicUrl = `data:image/png;base64,${buf.toString("base64")}`;
-
-            // Upload to Supabase Storage if configured
-            if (supabaseAdmin) {
-              try {
-                const userId = session?.user?.id || "guest";
-                const storagePath = `fit-checks/${userId}/${Date.now()}.png`;
-                const { error: upErr } = await supabaseAdmin.storage
-                  .from("images")
-                  .upload(storagePath, buf, { contentType: "image/png", upsert: true });
-
-                if (!upErr) {
-                  const { data: pd } = supabaseAdmin.storage.from("images").getPublicUrl(storagePath);
-                  if (pd?.publicUrl) publicUrl = pd.publicUrl;
-                }
-              } catch (storageErr) {
-                console.warn("[Fit Check] Supabase Storage upload error:", storageErr);
-              }
-            }
-            outputUrl = publicUrl;
-          }
-
-          if (outputUrl) {
-            transformedImageUrl = outputUrl;
-            engineUsed = model === "gpt-image-2.5-sunburst" ? "OpenAI Ultra Editorial (gpt-image-2.5)" : `OpenAI Vision Edit (${model})`;
-            break;
-          }
-        } else {
-          lastError = data.error?.message || `Model ${model} returned error`;
-          console.warn(`[Fit Check] OpenAI edit ${model} failed:`, lastError);
-        }
-      } catch (err: unknown) {
-        lastError = err instanceof Error ? err.message : `Exception in ${model}`;
-        console.warn(`[Fit Check] OpenAI edit ${model} exception:`, lastError);
-      }
-    }
-
-    // 7. Secondary Fallback: Text-to-Image with rich vision specifications if edits endpoints are saturated
-    if (!transformedImageUrl) {
-      console.log("[Fit Check] Running generation fallback with extracted vision anatomy...");
-      for (const fallbackModel of ["gpt-image-1", "gpt-image-2.5-sunburst"]) {
-        try {
-          const res = await fetch("https://api.openai.com/v1/images/generations", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-              model: fallbackModel,
-              prompt: `A masterwork haute couture fashion lookbook editorial photograph. Model with natural skin tone (${vision.userIdentity.skinTone}), facial features: ${vision.userIdentity.facialFeatures}, hairstyle: ${vision.userIdentity.hair}. Stance and framing: ${vision.referenceScene.pose}. Wearing: ${vision.referenceScene.garment}. ${cutInstruction}. Background: Recreate the exact reference background: ${vision.referenceScene.background}. Dress environment and lighting: ${vision.referenceScene.lighting}. Commercial Vogue catalog quality, razor-sharp 8K resolution.`,
-              n: 1,
-              size: "1024x1024",
-            }),
-            signal: AbortSignal.timeout(90000),
-          });
-
-          const data = await res.json();
-          if (res.ok && data.data?.[0]?.url) {
-            transformedImageUrl = data.data[0].url;
-            engineUsed = "OpenAI Studio Editorial";
-            break;
-          }
-        } catch (genErr) {
-          console.warn("[Fit Check] Generation fallback error:", genErr);
-        }
-      }
-    }
-
-    // 8. Tertiary Zero-Fail Fallback (High-definition Pollinations Flux)
-    if (!transformedImageUrl) {
-      const cleanPrompt = `Haute couture fashion lookbook. Person with ${vision.userIdentity.skinTone}, wearing ${outfitTitle}, ${vision.referenceScene.garment}. Recreate reference scene setting: ${vision.referenceScene.background}. Lighting and dress environment: ${vision.referenceScene.lighting}. Flawless commercial lighting, photorealistic 8K.`
-        .replace(/[^a-zA-Z0-9\s,.']/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      const seed = Math.floor(Math.random() * 999999) + 42;
-      transformedImageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true&model=flux`;
-      engineUsed = "High-Fidelity Neural Studio (Flux)";
-    }
-
-    return NextResponse.json({
-      success: true,
-      fitCheckImageUrl: transformedImageUrl,
-      humanImageUrl,
-      outfitImageUrl,
-      outfitTitle,
-      fitAnalysis: vision.stylistVerdict,
-      visionDetails: {
-        skinTone: vision.userIdentity.skinTone,
-        facialFeatures: vision.userIdentity.facialFeatures,
-        bodyPose: vision.referenceScene.pose,
-        garmentDetails: vision.referenceScene.garment,
-        background: vision.referenceScene.background,
-        lighting: vision.referenceScene.lighting,
-      },
-      engineUsed,
+    const model = process.env.FIT_CHECK_IMAGE_MODEL || "gpt-image-2";
+    form.append("model", model);
+    form.append("quality", detail === "detailed" ? "high" : "medium");
+    form.append("size", "1024x1536");
+    if (["gpt-image-1", "gpt-image-1.5"].includes(model)) form.append("input_fidelity", "high");
+    form.append("prompt", [
+      "Create a photorealistic full-length virtual try-on. Image 1 is the person. Dress that same person in the outfit in image 2.",
+      "Preserve their face, hair, complexion, body proportions and stance. Frame their whole body from head to shoes.",
+      "Match the clothing, print, fabric, cut, and accessories to image 2. Use both images as the source of truth.",
+      sceneInstruction,
+      vision?.referenceScene.garment || outfit.title,
+    ].join(" "));
+    const response = await fetch("https://api.openai.com/v1/images/edits", {
+      method: "POST", headers: { Authorization: "Bearer " + apiKey }, body: form, signal: AbortSignal.timeout(150000),
     });
-  } catch (error: unknown) {
-    console.error("[Fit Check API Route Error]", error);
-    const message = error instanceof Error ? error.message : "Failed to generate AI Fit Check. Please try again.";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    if (response.ok) {
+      const { data } = await response.json();
+      const result = data?.[0];
+      const url = result?.b64_json ? "data:image/png;base64," + result.b64_json : result?.url;
+      if (url) return NextResponse.json({ fitCheckImageUrl: url }, { headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json({ error: "The preview could not be generated. Please try again." }, { status: 502 });
+  } catch {
+    return NextResponse.json({ error: "We couldn’t prepare this try-on. Check your photo and try again." }, { status: 502 });
   }
 }

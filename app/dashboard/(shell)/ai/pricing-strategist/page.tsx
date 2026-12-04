@@ -329,15 +329,11 @@ export default function TrendiChatPricingAndProfitStudioPage() {
 
   // Fetch DB Products on Mount
   useEffect(() => {
-    fetch("/api/ai/market-intelligence", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "seller-health" }),
-    })
+    fetch("/api/products?dashboard=true&limit=100")
       .then(res => res.json())
       .then(data => {
-        if (data.telemetry?.products && data.telemetry.products.length > 0) {
-          const prods: DBProduct[] = data.telemetry.products.map((p: Record<string, unknown>, idx: number) => ({
+        if (data.products && data.products.length > 0) {
+          const prods: DBProduct[] = data.products.map((p: Record<string, unknown>, idx: number) => ({
             id: p.id as string,
             name: p.name as string,
             price: (p.price as number) || 150,

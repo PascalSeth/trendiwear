@@ -1,12 +1,13 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Upload, X, ImageIcon, Save, Loader2, Users, Check } from "lucide-react";
+import { ArrowLeft, Upload, X, ImageIcon, Save,  Users, Check } from "lucide-react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 
@@ -163,7 +164,7 @@ export default function EditServiceCategoryPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
-          <Loader2 className="h-10 w-10 text-indigo-600 animate-spin mx-auto mb-4" />
+          <LoadingMarker />
           <p className="text-slate-600 font-medium">Loading category data...</p>
         </div>
       </div>
@@ -193,7 +194,7 @@ export default function EditServiceCategoryPage() {
             disabled={isLoading || !formData.name.trim()}
             className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 gap-2"
           >
-            {isLoading ? "Saving..." : "Update Category"}
+            {isLoading ? <><LoadingMarker />Saving...</> : "Update Category"}
             {!isLoading && <Save size={16} />}
           </Button>
         </div>

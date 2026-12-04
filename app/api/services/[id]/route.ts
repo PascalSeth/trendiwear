@@ -1,3 +1,4 @@
+import { checkListingCapacity } from '@/lib/listing-capacity'
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
@@ -29,8 +30,8 @@ export async function GET(
     if (user.role === "PROFESSIONAL") {
       const professionalService = await prisma.professionalService.findUnique({
         where: { professionalId_serviceId: { professionalId: user.id, serviceId: id } },
-        include: { 
-          service: { include: { category: true } }, 
+        include: {
+          service: { include: { category: true } },
           variants: true,
           addons: true,
           requirements: true,
@@ -129,41 +130,45 @@ export async function PUT(
       if (isActive !== undefined) psUpdate.isActive = Boolean(isActive)
       if (serviceImages !== undefined) psUpdate.images = serviceImages
 
-      const updatedPs = await prisma.professionalService.update({
-        where: { professionalId_serviceId: { professionalId: user.id, serviceId: id } },
-        data: {
-          ...psUpdate,
-          // Sync addons
-          ...(serviceAddons !== undefined ? {
-            addons: {
-              deleteMany: {},
-              create: serviceAddons.map((addon: { name: string; description?: string; price?: string | number; isActive?: boolean }) => ({
-                name: addon.name,
-                description: addon.description,
-                price: Number.parseFloat(String(addon.price || "0")),
-                isActive: addon.isActive ?? true,
-              }))
-            }
-          } : {}),
-          // Sync requirements
-          ...(serviceRequirements !== undefined ? {
-            requirements: {
-              deleteMany: {},
-              create: serviceRequirements.map((req: { question: string; type?: string; options?: string[]; isRequired?: boolean }) => ({
-                question: req.question,
-                type: req.type || "TEXT",
-                options: req.options || [],
-                isRequired: req.isRequired ?? true,
-              }))
-            }
-          } : {}),
-        },
-        include: { 
-          service: { include: { category: true } }, 
-          variants: true,
-          addons: true,
-          requirements: true,
-        },
+      const updatedPs = await prisma.$transaction(async tx => {
+        if (psUpdate.isActive && !professionalService.isActive) await checkListingCapacity(tx, user.id)
+        return tx.professionalService.update({
+          where: { professionalId_serviceId: { professionalId: user.id, serviceId: id } },
+          data: {
+            ...psUpdate,
+            // Sync addons
+            ...(serviceAddons !== undefined ? {
+              addons: {
+                deleteMany: {},
+                create: serviceAddons.map((addon: { name: string; description?: string; price?: string | number; isActive?: boolean }) => ({
+                  name: addon.name,
+                  description: addon.description,
+                  price: Number.parseFloat(String(addon.price || "0")),
+                  isActive: addon.isActive ?? true,
+                }))
+              }
+            } : {}),
+            // Sync requirements
+            ...(serviceRequirements !== undefined ? {
+              requirements: {
+                deleteMany: {},
+                create: serviceRequirements.map((req: { question: string; type?: string; options?: string[]; isRequired?: boolean }) => ({
+                  question: req.question,
+                  type: req.type || "TEXT",
+                  options: req.options || [],
+                  isRequired: req.isRequired ?? true,
+                }))
+              }
+            } : {}),
+          },
+          include: {
+            service: { include: { category: true } },
+            variants: true,
+            addons: true,
+            requirements: true,
+          },
+        })
+
       })
 
       // If they own the custom service, also update the Service record

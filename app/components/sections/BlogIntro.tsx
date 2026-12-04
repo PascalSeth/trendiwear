@@ -1,4 +1,5 @@
 "use client";
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -140,8 +141,7 @@ function BlogIntro() {
         </header>
 
         {/* Main Content */}
-        {loading ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+        {loading ? <><LoadingMarker /><div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
             {/* Left: Featured Hero Post Skeleton */}
             <div className="lg:col-span-7">
               <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-[16/10] max-h-[380px] rounded-2xl overflow-hidden border border-stone-200/90 shadow-2xs bg-stone-100">
@@ -173,8 +173,7 @@ function BlogIntro() {
                 </div>
               ))}
             </div>
-          </div>
-        ) : !featuredPost && quickReads.length === 0 ? (
+          </div></> : !featuredPost && quickReads.length === 0 ? (
           <div className="py-14 text-center">
             <p className="text-sm text-stone-500 font-light">
               No articles yet. New stories will appear here as they are published.

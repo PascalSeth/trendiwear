@@ -1,3 +1,4 @@
+import { planAccess } from '@/lib/seller-allowances'
 // app/api/ai/sales-analyst/route.ts
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
@@ -9,6 +10,9 @@ export async function GET(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const restricted = await planAccess(user, 'Ultra')
+    if (restricted) return restricted
+
 
     const { searchParams } = new URL(request.url);
     const days = Math.max(7, Math.min(90, parseInt(searchParams.get("days") || "30", 10)));

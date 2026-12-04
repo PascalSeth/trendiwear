@@ -1,5 +1,7 @@
+import { withAllowance } from '@/lib/seller-allowances'
 // app/api/ai/copilot/route.ts
 import { type NextRequest, NextResponse } from "next/server";
+import { generateText } from "@/lib/ai/provider";
 import { requireAuth } from "@/lib/auth";
 import { 
   getBusinessContext, 
@@ -9,7 +11,7 @@ import {
   getCustomerMetrics 
 } from "@/lib/ai/deterministic-analytics";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const user = await requireAuth();
     if (!user) {
@@ -19,8 +21,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const question = String(body.question || "").trim();
 
-    if (!question) {
-      return NextResponse.json({ error: "Question is required" }, { status: 400 });
+    if (!question || question.length > 6000) {
+      return NextResponse.json({ error: "Enter a message of up to 6,000 characters" }, { status: 400 });
     }
 
     const qLower = question.toLowerCase();
@@ -160,6 +162,13 @@ export async function POST(request: NextRequest) {
       suggestedAction = { label: "Open AI Studio", href: "/dashboard/ai-studio" };
     }
 
+    if (intent === "GENERAL") {
+      const reply = await generateText(question, "You are Trendibot AI for fashion sellers in Ghana. Help with product descriptions, customer replies and promotions. Use the supplied business facts if relevant. Never invent sales figures. Business facts: " + JSON.stringify(verifiedData), { maxTokens: 600 })
+      if (reply.startsWith("AI intelligence engine is running")) return NextResponse.json({ error: "Trendibot AI is temporarily unavailable." }, { status: 503 })
+      answer = reply
+      reasoning = ""
+      recommendation = ""
+    }
     return NextResponse.json({
       success: true,
       question,
@@ -174,4 +183,8 @@ export async function POST(request: NextRequest) {
     console.error("AI Copilot Error:", error);
     return NextResponse.json({ error: "Failed to process query" }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withAllowance('messages', () => handlePost(request))
 }

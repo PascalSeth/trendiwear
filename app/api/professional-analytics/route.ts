@@ -1,3 +1,4 @@
+import { planAccess } from '@/lib/seller-allowances'
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth-config';
@@ -24,7 +25,10 @@ export async function GET(request: NextRequest) {
     // Get query parameters for date filtering
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period') || '30d'; // 7d, 30d, 90d, 1y
-    const compare = searchParams.get('compare') === 'true';
+    const compare = searchParams.get('compare') === 'true' && !(await planAccess(user, 'Ultra'));
+
+    const restricted = await planAccess(user, 'paid')
+    if (restricted) return restricted
 
     // Calculate date range
     const now = new Date();

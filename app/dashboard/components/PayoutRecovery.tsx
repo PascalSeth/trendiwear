@@ -1,12 +1,13 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react'
 import {
   RefreshCw,
   CheckCircle2,
   ShieldCheck,
   AlertTriangle,
-  Loader2,
+  
   Banknote,
   RotateCcw
 } from 'lucide-react'
@@ -56,7 +57,7 @@ export default function PayoutRecovery() {
     fetchFailedPayouts()
   }, [])
 
-  const handleAdminAction = async (payoutId: string, action: 'MARK_PAID' | 'REFUND_WALLET') => {
+  const handleAdminAction = async (payoutId: string, action: 'RECONCILE' | 'RETRY') => {
     setActionLoadingId(payoutId)
     try {
       const response = await fetch('/api/admin/payouts/retry', {
@@ -69,7 +70,7 @@ export default function PayoutRecovery() {
 
       if (response.ok) {
         toast.success(result.message || 'Action completed successfully!')
-        setRecords(prev => prev.filter(r => r.id !== payoutId))
+        await fetchFailedPayouts()
       } else {
         toast.error(result.error || 'Action failed')
       }
@@ -103,14 +104,14 @@ export default function PayoutRecovery() {
           disabled={loading}
           className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-2 transition-all"
         >
-          <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} /> Refresh Queue
+          {loading ? <LoadingMarker /> : <RefreshCw className={cn('w-4 h-4', loading && '')} />} Refresh Queue
         </button>
       </div>
 
       {/* PAYOUT QUEUE TABLE */}
       {loading ? (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-12 flex flex-col items-center justify-center min-h-[300px]">
-          <Loader2 className="w-8 h-8 text-amber-600 animate-spin mb-3" />
+          <LoadingMarker />
           <p className="text-xs font-bold text-slate-500">Scanning for stuck payouts...</p>
         </div>
       ) : records.length === 0 ? (
@@ -163,25 +164,25 @@ export default function PayoutRecovery() {
                   {/* ACTION BUTTONS */}
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => handleAdminAction(item.id, 'MARK_PAID')}
+                      onClick={() => handleAdminAction(item.id, 'RECONCILE')}
                       disabled={isLoading}
                       className="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-xl shadow-2xs transition-all flex items-center gap-1.5"
                     >
                       {isLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <LoadingMarker />
                       ) : (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Mark Paid Manually
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Check Paystack Status
                         </>
                       )}
                     </button>
 
                     <button
-                      onClick={() => handleAdminAction(item.id, 'REFUND_WALLET')}
+                      onClick={() => handleAdminAction(item.id, 'RETRY')}
                       disabled={isLoading}
                       className="py-2 px-3 bg-slate-100 hover:bg-slate-200 disabled:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 text-slate-500" /> Refund to Wallet
+                      <RotateCcw className="w-3.5 h-3.5 text-slate-500" /> Retry Same Transfer
                     </button>
                   </div>
 

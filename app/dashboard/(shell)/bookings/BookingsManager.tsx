@@ -1,11 +1,12 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { 
   Calendar, Clock, MapPin, Check, X, 
-  Loader2, AlertCircle, 
-  User, CheckCircle, Smartphone, Mail,
+   AlertCircle, 
+  User, Smartphone, Mail,
   CalendarCheck, Hourglass,
   BadgeCheck, Coins, Ruler, Activity
 } from 'lucide-react';
@@ -201,7 +202,7 @@ export function BookingsManager() {
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 space-y-3 bg-white rounded-xl border border-slate-200/80">
-          <Loader2 className="animate-spin text-slate-300" size={28} />
+          <LoadingMarker />
           <p className="text-xs font-semibold text-slate-400">Loading appointments...</p>
         </div>
       ) : filteredBookings.length > 0 ? (
@@ -276,16 +277,14 @@ export function BookingsManager() {
                           </div>
                         </div>
 
-                        {booking.status === 'PENDING' && (
-                          <div className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center gap-2 text-xs self-start sm:self-auto">
+                        {booking.status === 'PENDING' && (<div className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center gap-2 text-xs self-start sm:self-auto">
                             <Hourglass className={cn("text-amber-500 shrink-0", !isExpired && "animate-pulse")} size={14} />
                             <div>
                               <span className={cn("text-[11px] font-bold", isExpired ? "text-red-600" : "text-amber-800")}>
                                 {getExpiryLabel(booking.requestExpiresAt)}
                               </span>
                             </div>
-                          </div>
-                        )}
+                          </div>)}
                       </div>
 
                       {/* Fulfillment Map */}
@@ -408,7 +407,7 @@ export function BookingsManager() {
                               onClick={() => handleUpdateStatus(booking.id, 'CONFIRMED')}
                               className="w-full h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-all"
                             >
-                              {updatingId === booking.id ? <Loader2 className="animate-spin" size={13} /> : <><Check size={13} className="mr-1" strokeWidth={2.5} /> Accept</>}
+                              {updatingId === booking.id ? <LoadingMarker /> : <><Check size={13} className="mr-1" strokeWidth={2.5} /> Accept</>}
                             </Button>
                             <Button 
                               disabled={updatingId === booking.id}
@@ -428,7 +427,7 @@ export function BookingsManager() {
                               onClick={() => handleUpdateStatus(booking.id, 'IN_PROGRESS')}
                               className="w-full h-8 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-semibold"
                             >
-                              {updatingId === booking.id ? <Loader2 className="animate-spin" size={13} /> : <><Activity size={13} className="mr-1" /> Start Session</>}
+                              {updatingId === booking.id ? <LoadingMarker /> : <><Activity size={13} className="mr-1" /> Start Session</>}
                             </Button>
                             <Button 
                               disabled={updatingId === booking.id}
@@ -442,13 +441,7 @@ export function BookingsManager() {
                         )}
 
                         {booking.status === 'IN_PROGRESS' && (
-                          <Button 
-                            disabled={updatingId === booking.id}
-                            onClick={() => handleUpdateStatus(booking.id, 'COMPLETED')}
-                            className="w-full h-8 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold"
-                          >
-                            {updatingId === booking.id ? <Loader2 className="animate-spin" size={13} /> : <><CheckCircle size={13} className="mr-1" /> Complete</>}
-                          </Button>
+                          <p className="text-xs text-slate-500">Awaiting the customer&apos;s completion confirmation.</p>
                         )}
 
                         {isExpired && (

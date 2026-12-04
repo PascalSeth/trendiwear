@@ -112,9 +112,9 @@ export default function TermsConditionsPage() {
           size range, price and production time. Do not use other people&apos;s photos without permission.
         </p>
         <p>
-          <strong>Free trial and plans.</strong> New Professionals receive a 3-month free trial. Before
-          the trial ends, we will tell you the price and terms of any paid plan. You will not be charged
-          unless you choose a paid plan. If you do not, your storefront may be paused until you do.
+          <strong>Free and paid plans.</strong> New professionals start on Free. Plus and Ultra are available
+          monthly or annually. Annual payments are collected upfront. Included AI allowances refill monthly.
+          When a paid period ends, Free applies unless you purchase another plan.
         </p>
         <p>
           <strong>Fees.</strong> TrendiZip may deduct a service fee from each sale. The fee that applies

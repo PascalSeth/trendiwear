@@ -1,7 +1,8 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, ExternalLink, Download, Loader2, X } from 'lucide-react';
+import { Search, ExternalLink, Download,  X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -137,7 +138,7 @@ export default function UnsplashModelGallery({
               disabled={loading}
               className="absolute right-2 top-1/2 -translate-y-1/2 bg-stone-900 text-white px-6 py-2.5 text-xs font-mono uppercase tracking-widest hover:bg-stone-800 transition-colors disabled:opacity-50"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Explore'}
+              {loading ? <LoadingMarker /> : 'Explore'}
             </button>
           </form>
 
@@ -164,8 +165,7 @@ export default function UnsplashModelGallery({
       )}
 
       {/* MASONRY PHOTO GRID */}
-      {loading ? (
-        <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
+      {loading ? <><LoadingMarker /><div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
           {[
             "aspect-[3/4]", "aspect-[4/5]", "aspect-[2/3]", "aspect-[3/4]",
             "aspect-[4/5]", "aspect-[3/4]", "aspect-[4/5]", "aspect-[2/3]"
@@ -178,8 +178,7 @@ export default function UnsplashModelGallery({
               </div>
             </div>
           ))}
-        </div>
-      ) : photos.length === 0 ? (
+        </div></> : photos.length === 0 ? (
         <div className="py-24 text-center">
           <p className="font-serif text-2xl italic text-stone-400 mb-4">No model pictures found for &quot;{query}&quot;</p>
           <button

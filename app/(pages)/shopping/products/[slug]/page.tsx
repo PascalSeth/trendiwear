@@ -6,6 +6,7 @@ import { Metadata } from 'next';
 import { JsonLd } from '@/components/seo';
 import { AnalyticsTracker } from '@/lib/analytics';
 import { headers } from 'next/headers';
+import { getProductPricing } from '@/lib/product-presentation';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -68,12 +69,12 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const id = productInfo.id;
 
   // 2. Fetch rest in parallel using ID
-  const [product, reviews, purchase, hasReviewed, relatedProducts] = await Promise.all([
+  const [product, reviews, purchase, hasReviewed, relatedProducts, reviewSummary] = await Promise.all([
     prisma.product.findUnique({
       where: { id, isActive: true },
       include: {
-        categories: { select: { name: true } },
-        collections: { select: { name: true } },
+        categories: { select: { id: true, name: true, slug: true } },
+        collections: { select: { id: true, name: true, slug: true } },
         professional: {
           select: {
             id: true,
@@ -187,6 +188,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       take: 6,
       orderBy: { createdAt: 'desc' },
     }),
+    prisma.review.aggregate({
+      where: { targetId: id, targetType: 'PRODUCT' },
+      _avg: { rating: true },
+      _count: { _all: true },
+    }),
   ]);
 
   if (!product) {
@@ -212,15 +218,14 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   );
 
   // Hydrate with clean, serialized data
-  const initialData = JSON.parse(JSON.stringify(product));
+  const pricing = getProductPricing(product);
+  const initialData = JSON.parse(JSON.stringify({ ...product, ...pricing }));
   const initialReviews = JSON.parse(JSON.stringify(reviews));
 
   // Structured Data (JSON-LD)
   const categoryName = product.categories?.[0]?.name || 'Fashion';
-  const categorySlug = product.categories?.[0]?.name?.toLowerCase().replace(/\s+/g, '-') || 'fashion';
-  const avgRating = reviews.length > 0
-    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-    : null;
+  const categorySlug = product.categories?.[0]?.slug || 'fashion';
+  const avgRating = reviewSummary._avg.rating?.toFixed(1) ?? null;
 
   const productSchema = {
     "@context": "https://schema.org/",
@@ -240,7 +245,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       "aggregateRating": {
         "@type": "AggregateRating",
         "ratingValue": avgRating,
-        "reviewCount": reviews.length,
+        "reviewCount": reviewSummary._count._all,
         "bestRating": "5",
         "worstRating": "1"
       }
@@ -249,8 +254,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       "@type": "Offer",
       "url": `https://trendizip.com/shopping/products/${product.slug}`,
       "priceCurrency": product.currency,
-      "price": product.price,
-      "availability": product.isInStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      "price": pricing.effectivePrice,
+      "availability": product.isPreorder ? "https://schema.org/PreOrder" : product.isInStock && product.stockQuantity > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       "areaServed": { "@type": "Country", "name": "Ghana" },
       "seller": {
         "@type": "Organization",
@@ -295,12 +300,14 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       <JsonLd schema={productSchema} />
       <JsonLd schema={breadcrumbSchema} />
       <ProductClient 
+        key={product.id}
         initialProduct={initialData} 
         initialReviews={initialReviews}
         isLoggedIn={!!session?.user}
         hasPurchased={!!purchase}
         hasReviewed={!!hasReviewed}
-        relatedProducts={JSON.parse(JSON.stringify(relatedProducts))}
+        reviewSummary={{ average: reviewSummary._avg.rating, total: reviewSummary._count._all }}
+        relatedProducts={JSON.parse(JSON.stringify(relatedProducts.map(item => ({ ...item, ...getProductPricing(item) }))))}
       />
     </>
   );

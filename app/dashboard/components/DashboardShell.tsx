@@ -7,10 +7,7 @@ import DashboardBottomNav from './DashboardBottomNav';
 import { Role } from '@prisma/client';
 import { X } from 'lucide-react';
 import type { UserInfo } from './ServerDashboardShell';
-import { TrialWarning } from '@/components/subscription/TrialWarning';
 
-import { AlertCircle, ArrowRight } from 'lucide-react';
-import Link from 'next/link';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -24,7 +21,6 @@ const DashboardShell: React.FC<DashboardShellProps> = ({ children, role, userInf
 
 
 
-  const currentDaysRemaining = userInfo.daysRemaining;
 
   // Handle global search shortcut
   useEffect(() => {
@@ -104,35 +100,6 @@ const DashboardShell: React.FC<DashboardShellProps> = ({ children, role, userInf
               userInfo={userInfo}
             />
           </header>
-
-          {/* Trial Warning */}
-          {typeof currentDaysRemaining === 'number' && currentDaysRemaining > 0 && currentDaysRemaining <= 30 && (
-            <div className="px-4 mt-2 max-w-[1600px] mx-auto w-full">
-               <TrialWarning daysRemaining={currentDaysRemaining} />
-            </div>
-          )}
-
-          {/* Expired Warning */}
-          {typeof currentDaysRemaining === 'number' && currentDaysRemaining <= 0 && role === Role.PROFESSIONAL && !userInfo.hasActiveSubscription && (
-            <div className="px-4 mt-2 max-w-[1600px] mx-auto w-full">
-               <div className="bg-orange-50 border-2 border-orange-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm shadow-orange-100">
-                 <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600">
-                     <AlertCircle className="w-6 h-6 animate-pulse" />
-                   </div>
-                   <div>
-                     <p className="text-orange-900 font-black uppercase tracking-tight text-sm italic">Trial Expired</p>
-                     <p className="text-orange-700 text-xs font-medium">Your free access has concluded. Subscribe to reactivate your shop features.</p>
-                   </div>
-                 </div>
-                 <Link href="/dashboard/subscription">
-                   <button className="px-6 py-2 bg-slate-900 text-white rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-800 transition-all flex items-center gap-2 group/btn whitespace-nowrap">
-                     Subscribe Now <ArrowRight className="w-3 h-3 group-hover/btn:translate-x-1 transition-transform" />
-                   </button>
-                 </Link>
-               </div>
-            </div>
-          )}
 
           <main className="flex-1 overflow-y-auto scrollbar-hide">
             <div className="mx-auto w-full max-w-[1600px] animate-in fade-in slide-in-from-bottom-4 duration-700">

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import {
@@ -493,7 +494,7 @@ export function ProductTable({ initialData }: ProductTableProps) {
   });
 
   if (loading) {
-    return <SkeletonLoader />;
+    return <><LoadingMarker /><SkeletonLoader /></>;
   }
 
   const stats = {
@@ -803,9 +804,7 @@ lowStock: data.filter(p => p.stockQuantity > 0 && p.stockQuantity < 10).length,
       {/* Details Dialog */}
       <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
-          {detailsLoading ? (
-            <SkeletonLoader />
-          ) : (
+          {detailsLoading ? <><LoadingMarker /><SkeletonLoader /></> : (
             selectedProduct && (
               <div className="space-y-6 p-6">
                 {/* Product Header */}

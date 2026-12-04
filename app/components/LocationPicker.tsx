@@ -1,10 +1,11 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { MapPin, Search, Loader2, Check, Navigation, Globe, X, Map as MapIcon, ChevronRight, Edit3 } from 'lucide-react'
+import { MapPin, Search,  Check, Navigation, Globe, X, Map as MapIcon, ChevronRight, Edit3 } from 'lucide-react'
 import { setOptions, importLibrary } from "@googlemaps/js-api-loader"
 
 interface LocationSuggestion {
@@ -276,7 +277,7 @@ export default function LocationPicker({ latitude, longitude, location, onLocati
                             onClick={handleDetectLocation}
                             className="text-[11px] font-medium text-stone-700 hover:text-stone-900 flex items-center gap-1.5 bg-stone-100 hover:bg-stone-200/70 px-2.5 py-1 rounded-md border border-stone-200 transition-colors shadow-2xs cursor-pointer"
                         >
-                            <Navigation size={11} className={isSearching ? 'animate-spin text-stone-900' : 'text-stone-500'} />
+                            {isSearching ? <LoadingMarker /> : <Navigation size={11} className={isSearching ? ' text-stone-900' : 'text-stone-500'} />}
                             Detect
                         </button>
                     </div>
@@ -311,7 +312,7 @@ export default function LocationPicker({ latitude, longitude, location, onLocati
                             required
                         />
                         <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                            {isSearching ? <Loader2 size={16} className="animate-spin text-stone-500" /> : <Search size={15} className="text-stone-400" />}
+                            {isSearching ? <LoadingMarker /> : <Search size={15} className="text-stone-400" />}
                         </div>
                         {searchQuery && (
                             <button

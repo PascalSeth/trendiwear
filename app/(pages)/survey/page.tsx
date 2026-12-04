@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react'
 import { ChevronRight, ChevronLeft, CheckCircle, User, ShoppingBag, Send, Eye, EyeOff } from 'lucide-react'
 
@@ -274,7 +275,7 @@ const SurveyPage = () => {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <LoadingMarker />
           <p className="text-gray-600">Loading survey questions...</p>
         </div>
       </div>
@@ -377,7 +378,7 @@ const SurveyPage = () => {
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      <LoadingMarker />
                       Submitting...
                     </>
                   ) : (

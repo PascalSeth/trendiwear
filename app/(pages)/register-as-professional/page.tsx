@@ -5,7 +5,7 @@ import RegisterProfessionalClient from "./RegisterProfessionalClient";
 
 export const metadata: Metadata = {
   title: "Register as a Professional | Join TrendiZip",
-  description: "Join TrendiZip's elite collective of African fashion designers and tailors. Launch your digital storefront, showcase your portfolio, and manage your business on Ghana's premier fashion marketplace.",
+  description: "Join TrendiZip’s community of sellers, designers, models, stylists, and fashion creatives. Launch your digital storefront, showcase your portfolio, and manage your business on Ghana's premier fashion marketplace.",
   keywords: ["register tailor Ghana", "join TrendiZip", "sell fashion online Ghana", "fashion designer platform", "tailor platform Accra", "African fashion collective"],
   openGraph: {
     title: "Register as a Professional | Join TrendiZip",

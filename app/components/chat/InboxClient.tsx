@@ -1,10 +1,11 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, MessageSquare, Send, 
   MoreVertical, Phone, Video,
-  CheckCheck, Loader2, Filter,
+  CheckCheck,  Filter,
   ArrowLeft, ShoppingBag, Clock, Image as ImageIcon
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -181,7 +182,7 @@ export function InboxClient({ currentUserId }: { currentUserId: string, business
 
         <div className="flex-1 overflow-y-auto px-4 pb-8 space-y-2 custom-scrollbar">
           {!conversations ? (
-             <div className="flex justify-center p-12"><Loader2 className="animate-spin text-stone-200" /></div>
+             <div className="flex justify-center p-12"><LoadingMarker /></div>
           ) : filteredConvs?.length === 0 ? (
              <div className="text-center py-20 px-8">
                 <div className="w-16 h-16 bg-stone-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-stone-100">
@@ -409,7 +410,7 @@ export function InboxClient({ currentUserId }: { currentUserId: string, business
                    disabled={!inputText.trim() || isSending}
                    className="rounded-full h-12 w-12 md:h-14 md:w-14 bg-stone-950 hover:bg-black shadow-xl shadow-stone-900/20 active:scale-95 transition-all flex items-center justify-center shrink-0"
                 >
-                  {isSending ? <Loader2 className="animate-spin h-5 w-5" /> : <Send className="h-5 w-5 md:h-6 md:w-6" />}
+                  {isSending ? <LoadingMarker /> : <Send className="h-5 w-5 md:h-6 md:w-6" />}
                 </Button>
               </form>
               <div className="mt-6 flex items-center justify-center gap-10 text-[10px] uppercase font-mono tracking-[0.4em] text-stone-300 font-bold">

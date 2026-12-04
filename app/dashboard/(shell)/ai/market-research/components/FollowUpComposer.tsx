@@ -142,7 +142,7 @@ export function FollowUpComposer({
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-50 shrink-0"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Investigate</span>
+          <span className="hidden sm:inline">Investigate · 1 report</span>
         </button>
       </form>
     </div>

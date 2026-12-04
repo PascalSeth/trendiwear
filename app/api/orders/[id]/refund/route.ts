@@ -30,11 +30,12 @@ export async function POST(
     }
 
     // 2. Call shared cancellation logic
-    await cancelAndRefundOrder(orderId, { bypassWindow: false })
+    const result = await cancelAndRefundOrder(orderId, { bypassWindow: false })
 
     return NextResponse.json({ 
       success: true, 
-      message: "Order cancelled and refund processed successfully",
+      message: result.refundPending ? 'Order cancelled. Refund processing is pending Paystack confirmation.' : 'Order cancelled.',
+      refundPending: result.refundPending,
     })
 
   } catch (error) {

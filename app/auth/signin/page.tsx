@@ -1,5 +1,5 @@
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { Suspense } from 'react'
-import { prisma } from '@/lib/prisma'
 import AuthPageClient from '@/app/auth/signin/AuthPageClient'
 
 import { redirect } from 'next/navigation'
@@ -18,22 +18,14 @@ export default async function AuthPage({
     redirect(callbackUrl || '/')
   }
 
-  // Fetch real-time stats from Prisma
-  const [productCount, proCount] = await Promise.all([
-    prisma.product.count({ where: { isActive: true } }),
-    prisma.user.count({ where: { role: 'PROFESSIONAL' } })
-  ])
-
   return (
     <Suspense fallback={
-      <div className="h-screen w-full bg-[#fafaf9] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-stone-200 border-t-stone-900 rounded-full animate-spin" />
+      <div role="status" className="flex flex-1 w-full bg-[#f5f4ee] items-center justify-center">
+        <LoadingMarker />
+        <span className="sr-only">Loading your account</span>
       </div>
     }>
-      <AuthPageClient 
-        productCount={productCount} 
-        proCount={proCount} 
-      />
+      <AuthPageClient />
     </Suspense>
   )
 }

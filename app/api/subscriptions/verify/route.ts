@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { verifyTransaction } from '@/lib/paystack'
+import { requireAuth } from '@/lib/auth'
+import { assertCharge } from '@/lib/payments/core'
 import { activateSubscription } from '@/lib/subscription-service'
 
 /**
@@ -9,6 +11,7 @@ import { activateSubscription } from '@/lib/subscription-service'
  */
 export async function GET(request: NextRequest) {
   try {
+    const user = await requireAuth()
     const reference = request.nextUrl.searchParams.get('reference')
 
     if (!reference) {
@@ -29,6 +32,9 @@ export async function GET(request: NextRequest) {
         { status: 404 }
       )
     }
+
+    const profile = await prisma.professionalProfile.findUnique({ where: { userId: user.id } })
+    if (profile?.id !== payment.professionalId) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
 
     if (payment.status === 'PAID') {
       return NextResponse.json({
@@ -51,6 +57,8 @@ export async function GET(request: NextRequest) {
         { status: 402 }
       )
     }
+
+    assertCharge(txData, reference, payment.amount)
 
     // Step 3: Use shared service for activation
     const result = await activateSubscription({

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingOverlay } from '@/app/components/LoadingOverlay';
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,6 +95,7 @@ const ServiceSheet: React.FC<ServiceSheetProps> = ({
   hideTrigger = false,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
+  useLoadingOverlay(isLoading)
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);

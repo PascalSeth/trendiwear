@@ -1,12 +1,13 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Loader2, CheckCircle2, Phone, Wallet, AlertCircle } from 'lucide-react'
+import {  CheckCircle2, Phone, Wallet, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface PaymentSetupStatus {
@@ -114,7 +115,7 @@ export function PaymentSetupForm() {
     return (
       <Card>
         <CardContent className="flex items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+          <LoadingMarker />
         </CardContent>
       </Card>
     )
@@ -191,7 +192,7 @@ export function PaymentSetupForm() {
                 <Button type="submit" disabled={isSaving} className="w-full">
                   {isSaving ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      <LoadingMarker />
                       Updating...
                     </>
                   ) : (
@@ -265,7 +266,7 @@ export function PaymentSetupForm() {
             <Button type="submit" disabled={isSaving} className="w-full">
               {isSaving ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  <LoadingMarker />
                   Setting up...
                 </>
               ) : (

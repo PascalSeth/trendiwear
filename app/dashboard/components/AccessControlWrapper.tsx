@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useEffect, useState } from 'react';
 import { SubscriptionModal } from '@/components/subscription/SubscriptionModal';
 
@@ -54,11 +55,9 @@ export function AccessControlWrapper({
   }, [requiredPermission]);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
+    return <><LoadingMarker /><div className="flex items-center justify-center h-96">
         <p className="text-gray-500">Loading...</p>
-      </div>
-    );
+      </div></>;
   }
 
   const featureNames = {

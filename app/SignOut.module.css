@@ -1,0 +1,7 @@
+.dialog { position: fixed; inset: 0; margin: auto; border: 1px solid #e3d8ce; border-radius: 1.6rem; padding: 0; color: #332627; background: #fffcf7; box-shadow: 0 20px 80px #32222527; }
+.dialog::backdrop { background: rgb(48 35 38 / 32%); backdrop-filter: blur(5px); }
+.panel { width: min(19rem, 85vw); padding: 2.25rem 1.5rem; display: grid; justify-items: center; gap: 1rem; text-align: center; }
+.panel h2 { font: 500 1.45rem Georgia, serif; }
+.panel p, .panel a { font-size: .875rem; }
+.panel a { text-decoration: underline; }
+.panel button { border-radius: 2rem; background: #483038; color: white; padding: .55rem 1.5rem; }

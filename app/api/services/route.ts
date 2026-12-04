@@ -1,3 +1,4 @@
+import { checkListingCapacity } from '@/lib/listing-capacity'
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
@@ -172,72 +173,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Only professionals can create services" }, { status: 403 })
     }
 
-    // Check subscription permission and limits
-    try {
-      const { checkSubscriptionForAction } = await import("@/lib/subscription-middleware");
-      const { allowed, message } = await checkSubscriptionForAction(request, 'ADD_SERVICE');
-
-      if (!allowed) {
-        return NextResponse.json(
-          { error: message || "Subscription expired. Please renew your subscription to create services." },
-          { status: 403 }
-        );
-      }
-
-      // Check listing limits (Trial or Tier specific)
-      const productCount = await prisma.product.count({
-        where: { 
-          professionalId: user.id,
-          isDeleted: false
-        }
-      });
-
-      const serviceCount = await prisma.professionalService.count({
-        where: { 
-          professionalId: user.id,
-          isActive: true
-        }
-      });
-
-      const totalListings = productCount + serviceCount;
-
-      const profile = await prisma.professionalProfile.findUnique({
-        where: { userId: user.id },
-        include: { 
-          subscription: { include: { tier: true } },
-          trial: true
-        }
-      });
-
-      // 1. Enforce Trial Limit (8 Listings total)
-      if (profile?.trial && !profile.trial.completed && profile.trial.daysRemaining > 0 && !profile.subscription) {
-        if (totalListings >= 8) {
-          return NextResponse.json(
-            {
-              error: "Trial limit reached (8 listings total). Please upgrade to a paid plan to list more items.",
-              limitReached: true
-            },
-            { status: 403 }
-          );
-        }
-      }
-
-      // 2. Enforce Subscription Tier Limit
-      if (profile?.subscription?.status === 'ACTIVE' && profile.subscription.tier?.monthlyListings) {
-        if (totalListings >= profile.subscription.tier.monthlyListings) {
-          return NextResponse.json(
-            {
-              error: `You've reached the listing limit (${profile.subscription.tier.monthlyListings}) for your tier. Please upgrade your subscription.`,
-              limitReached: true
-            },
-            { status: 403 }
-          );
-        }
-      }
-    } catch (error) {
-      console.error("Subscription check error:", error);
-    }
-
     const {
       name,
       description,
@@ -254,95 +189,98 @@ export async function POST(request: NextRequest) {
       serviceRequirements = [],
     } = body
 
-    let service
+    const professionalService = await prisma.$transaction(async tx => {
+      await checkListingCapacity(tx, user.id)
+      let service
 
-    if (isCustom) {
-      // Custom service: create a new Service owned by this professional
-      service = await prisma.service.create({
-        data: {
-          name,
-          description,
-          duration: Number.parseInt(duration || durationOverride || "60"),
-          imageUrl,
-          categoryId,
-          isHomeService: Boolean(isHomeService),
-          requirements,
-          isCustom: true,
-          createdById: user.id,
-        },
-      })
-    } else {
-      // Catalog service: find existing or create shared entry
-      service = await prisma.service.findFirst({
-        where: {
-          name,
-          categoryId,
-          isCustom: false,
-        },
-      })
-
-      if (!service) {
-        service = await prisma.service.create({
+      if (isCustom) {
+        // Custom service: create a new Service owned by this professional
+        service = await tx.service.create({
           data: {
             name,
             description,
-            duration: Number.parseInt(duration),
+            duration: Number.parseInt(duration || durationOverride || "60"),
             imageUrl,
             categoryId,
             isHomeService: Boolean(isHomeService),
             requirements,
+            isCustom: true,
+            createdById: user.id,
+          },
+        })
+      } else {
+        // Catalog service: find existing or create shared entry
+        service = await tx.service.findFirst({
+          where: {
+            name,
+            categoryId,
             isCustom: false,
           },
         })
-      }
-    }
 
-    // Create professional service offering
-    const professionalService = await prisma.professionalService.create({
-      data: {
-        professionalId: user.id,
-        serviceId: service.id,
-        price: Number.parseFloat(price),
-        images: serviceImages,
-        ...(durationOverride ? { durationOverride: Number.parseInt(durationOverride) } : {}),
-        addons: {
-          create: serviceAddons.map((addon: { name: string; description?: string; price?: string | number; isActive?: boolean }) => ({
-            name: addon.name,
-            description: addon.description,
-            price: Number.parseFloat(String(addon.price || "0")),
-            isActive: addon.isActive ?? true,
-          }))
-        },
-        requirements: {
-          create: serviceRequirements.map((req: { question: string; type?: string; options?: string[]; isRequired?: boolean }) => ({
-            question: req.question,
-            type: req.type || "TEXT",
-            options: req.options || [],
-            isRequired: req.isRequired ?? true,
-          }))
+        if (!service) {
+          service = await tx.service.create({
+            data: {
+              name,
+              description,
+              duration: Number.parseInt(duration),
+              imageUrl,
+              categoryId,
+              isHomeService: Boolean(isHomeService),
+              requirements,
+              isCustom: false,
+            },
+          })
         }
-      },
-      include: {
-        service: {
-          include: {
-            category: true,
+      }
+
+      // Create professional service offering
+      return tx.professionalService.create({
+        data: {
+          professionalId: user.id,
+          serviceId: service.id,
+          price: Number.parseFloat(price),
+          images: serviceImages,
+          ...(durationOverride ? { durationOverride: Number.parseInt(durationOverride) } : {}),
+          addons: {
+            create: serviceAddons.map((addon: { name: string; description?: string; price?: string | number; isActive?: boolean }) => ({
+              name: addon.name,
+              description: addon.description,
+              price: Number.parseFloat(String(addon.price || "0")),
+              isActive: addon.isActive ?? true,
+            }))
           },
+          requirements: {
+            create: serviceRequirements.map((req: { question: string; type?: string; options?: string[]; isRequired?: boolean }) => ({
+              question: req.question,
+              type: req.type || "TEXT",
+              options: req.options || [],
+              isRequired: req.isRequired ?? true,
+            }))
+          }
         },
-        professional: {
-          select: {
-            firstName: true,
-            lastName: true,
-            professionalProfile: {
-              select: { businessName: true },
+        include: {
+          service: {
+            include: {
+              category: true,
             },
           },
+          professional: {
+            select: {
+              firstName: true,
+              lastName: true,
+              professionalProfile: {
+                select: { businessName: true },
+              },
+            },
+          },
+          variants: true,
+          addons: true,
+          requirements: true,
         },
-        variants: true,
-        addons: true,
-        requirements: true,
-      },
-    })
+      })
 
+    })
     return NextResponse.json(transformToService(professionalService), { status: 201 })
   } catch (error) {
     const { status, message } = mapErrorToResponse(error, { route: 'services.POST' })

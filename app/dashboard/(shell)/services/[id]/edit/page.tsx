@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Clock, DollarSign, ImageIcon, Save, Upload, X, Loader2, Plus, Trash2, HelpCircle, Gem } from "lucide-react";
+import { ArrowLeft, Clock, DollarSign, ImageIcon, Save, Upload, X,  Plus, Trash2, HelpCircle, Gem } from "lucide-react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 
@@ -256,7 +257,7 @@ export default function EditServicePage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
-          <Loader2 className="h-10 w-10 text-indigo-600 animate-spin mx-auto mb-4" />
+          <LoadingMarker />
           <p className="text-slate-600 font-medium">Loading service data...</p>
         </div>
       </div>
@@ -286,7 +287,7 @@ export default function EditServicePage() {
             disabled={isLoading || !formData.name.trim() || !formData.categoryId || !formData.price || !formData.duration}
             className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 gap-2"
           >
-            {isLoading ? "Saving..." : "Update Service"}
+            {isLoading ? <><LoadingMarker />Saving...</> : "Update Service"}
             {!isLoading && <Save size={16} />}
           </Button>
         </div>
@@ -442,7 +443,7 @@ export default function EditServicePage() {
                 
                 <label className="aspect-square rounded-xl border-2 border-dashed border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-all flex flex-col items-center justify-center cursor-pointer">
                   {isUploadingGallery ? (
-                    <div className="animate-spin rounded-full h-6 w-6 border-2 border-indigo-600 border-t-transparent" />
+                    <LoadingMarker />
                   ) : (
                     <>
                       <Plus className="h-6 w-6 text-slate-400 mb-1" />

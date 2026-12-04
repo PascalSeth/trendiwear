@@ -1,5 +1,6 @@
 "use client";
 
+import { useLoadingOverlay } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -55,7 +56,8 @@ function MarketRadarContent() {
 
   // Data fetching state
   const [data, setData] = useState<MarketRadarResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  useLoadingOverlay(isLoading)
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Modals & Panels
@@ -157,7 +159,7 @@ function MarketRadarContent() {
 
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
-          throw new Error(errBody.message || `Request failed with status ${res.status}`);
+          throw new Error(errBody.error || errBody.message || `Request failed with status ${res.status}`);
         }
 
         const json: MarketRadarResponse = await res.json();
@@ -191,7 +193,6 @@ function MarketRadarContent() {
 
   // Automatic load on context changes
   useEffect(() => {
-    fetchRadar();
     updateUrlParams({
       city: location.city,
       category,
@@ -254,6 +255,7 @@ function MarketRadarContent() {
         isLoading={isLoading}
       />
 
+      <button type="button" disabled={isLoading} onClick={() => fetchRadar(true)} className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50">Generate market report · 1 report</button>
       {/* 3. Executive Evidence Brief */}
       {data?.marketBrief && (
         <MarketRadarBrief
@@ -364,7 +366,7 @@ function MarketRadarContent() {
               initialQuestion={customQuestion}
               onClearQuestion={() => {
                 setCustomQuestion("");
-                fetchRadar(true, "");
+
               }}
             />
           </div>

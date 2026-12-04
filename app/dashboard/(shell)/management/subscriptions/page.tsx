@@ -1,7 +1,8 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, DollarSign, Package, TrendingUp, ShieldCheck, CheckCircle2, Clock, Loader2 } from 'lucide-react'
+import { Plus, Edit, Trash2, DollarSign, Package, TrendingUp, ShieldCheck, CheckCircle2, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -90,14 +91,6 @@ export default function SubscriptionManagement() {
     isActive: true,
     order: '0',
   })
-
-  // Helper to get billing cycle and price for a tier
-  const getBillingInfo = (tier: SubscriptionTier) => {
-    if (tier.weeklyPrice > 0) return { cycle: 'WEEKLY', price: tier.weeklyPrice, label: 'Weekly' }
-    if (tier.monthlyPrice > 0) return { cycle: 'MONTHLY', price: tier.monthlyPrice, label: 'Monthly' }
-    if (tier.yearlyPrice > 0) return { cycle: 'YEARLY', price: tier.yearlyPrice, label: 'Yearly' }
-    return { cycle: 'MONTHLY', price: 0, label: 'Monthly' }
-  }
 
   useEffect(() => {
     fetchAllData()
@@ -243,7 +236,7 @@ export default function SubscriptionManagement() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+        <LoadingMarker />
       </div>
     )
   }
@@ -378,55 +371,10 @@ export default function SubscriptionManagement() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium text-slate-700">Billing Cycle*</Label>
-                      <select
-                        value={formData.billingCycle}
-                        onChange={(e) => {
-                          const cycle = e.target.value as 'WEEKLY' | 'MONTHLY' | 'YEARLY'
-                          setFormData({
-                            ...formData,
-                            billingCycle: cycle,
-                            weeklyPrice: cycle === 'WEEKLY' ? formData.weeklyPrice : '0',
-                            monthlyPrice: cycle === 'MONTHLY' ? formData.monthlyPrice : '0',
-                            yearlyPrice: cycle === 'YEARLY' ? formData.yearlyPrice : '0',
-                          })
-                        }}
-                        className="w-full h-8 sm:h-9 px-3 text-xs border rounded-lg border-slate-200 bg-white"
-                      >
-                        <option value="WEEKLY">Weekly Billing</option>
-                        <option value="MONTHLY">Monthly Billing</option>
-                        <option value="YEARLY">Yearly Billing</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium text-slate-700">Price (GHS)*</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={
-                          formData.billingCycle === 'WEEKLY'
-                            ? formData.weeklyPrice
-                            : formData.billingCycle === 'MONTHLY'
-                            ? formData.monthlyPrice
-                            : formData.yearlyPrice
-                        }
-                        onChange={(e) => {
-                          const newFormData = { ...formData }
-                          if (formData.billingCycle === 'WEEKLY') {
-                            newFormData.weeklyPrice = e.target.value
-                          } else if (formData.billingCycle === 'MONTHLY') {
-                            newFormData.monthlyPrice = e.target.value
-                          } else {
-                            newFormData.yearlyPrice = e.target.value
-                          }
-                          setFormData(newFormData)
-                        }}
-                        placeholder="Enter price"
-                        className="h-8 sm:h-9 text-xs rounded-lg"
-                        required
-                      />
-                    </div>
+                    {(['monthlyPrice', 'yearlyPrice'] as const).map(field => <label key={field} className="space-y-1 text-xs font-medium">
+                      {field === 'monthlyPrice' ? 'Monthly price (GHS)' : 'Annual price (GHS)'}
+                      <Input type="number" min="0" step="0.01" value={formData[field]} required onChange={event => setFormData(previous => ({ ...previous, [field]: event.target.value }))}/>
+                    </label>)}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -440,7 +388,7 @@ export default function SubscriptionManagement() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs font-medium text-slate-700">Monthly Listings</Label>
+                      <Label className="text-xs font-medium text-slate-700">Active listing limit</Label>
                       <Input
                         type="number"
                         value={formData.monthlyListings}
@@ -513,7 +461,6 @@ export default function SubscriptionManagement() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {tiers.map((tier) => {
-              const { price, label } = getBillingInfo(tier)
               return (
                 <div
                   key={tier.id}
@@ -538,16 +485,16 @@ export default function SubscriptionManagement() {
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-slate-50/80 border border-slate-100 flex items-baseline justify-between">
-                      <span className="text-[11px] font-mono text-slate-500 uppercase">{label}</span>
+                      <span className="text-[11px] font-mono text-slate-500 uppercase">Monthly / annual</span>
                       <span className="text-base font-bold font-mono text-indigo-600">
-                        GHS {(price / 100).toFixed(2)}
+                        GH₵{tier.monthlyPrice} / GH₵{tier.yearlyPrice}
                       </span>
                     </div>
 
                     <div className="space-y-1.5 text-xs text-slate-600 font-mono">
                       <div className="flex items-center gap-1.5">
                         <Package className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>{tier.monthlyListings} listings/month</span>
+                        <span>{tier.monthlyListings} active listings</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <DollarSign className="w-3.5 h-3.5 text-slate-400 shrink-0" />

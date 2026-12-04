@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -61,7 +62,7 @@ export default function WishlistPage() {
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-6xl mx-auto px-4">
           <div className="flex justify-center items-center min-h-[400px]">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+            <LoadingMarker />
           </div>
         </div>
       </div>
@@ -118,7 +119,7 @@ export default function WishlistPage() {
                     disabled={removingIds.has(item.product.id)}
                   >
                     {removingIds.has(item.product.id) ? (
-                      <div className="animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent" />
+                      <LoadingMarker />
                     ) : (
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
@@ -161,7 +162,7 @@ export default function WishlistPage() {
                         disabled={!item.product.isInStock || addingToCartIds.has(item.product.id)}
                       >
                         {addingToCartIds.has(item.product.id) ? (
-                          <div className="animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent mr-1.5" />
+                          <LoadingMarker />
                         ) : (
                           <ShoppingBag className="w-3 h-3 mr-1.5" />
                         )}

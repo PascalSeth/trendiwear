@@ -1,80 +1,9 @@
+import { withAllowance, sellerUsage } from '@/lib/seller-allowances'
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { supabaseAdmin } from "@/lib/supabase";
 import sharp from "sharp";
-
-async function runReplicatePrediction(
-  modelPath: string,
-  inputParams: Record<string, unknown>,
-  token: string
-): Promise<string> {
-  const cleanToken = token.trim();
-  const url = modelPath.startsWith("http")
-    ? modelPath
-    : `https://api.replicate.com/v1/models/${modelPath}/predictions`;
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${cleanToken}`,
-      Prefer: "wait=30",
-    },
-    body: JSON.stringify({ input: inputParams }),
-  });
-
-  const responseText = await res.text();
-  if (!res.ok) {
-    console.error(`[Replicate API Error] Status ${res.status}:`, responseText);
-    let errMsg = `HTTP ${res.status} error from Replicate`;
-    try {
-      const parsed = JSON.parse(responseText);
-      errMsg = parsed.detail || parsed.error || responseText;
-    } catch {
-      // Ignore JSON parse error
-    }
-    throw new Error(errMsg);
-  }
-
-  let data = JSON.parse(responseText);
-  let outputUrl = Array.isArray(data.output)
-    ? data.output[0]
-    : typeof data.output === "string"
-    ? data.output
-    : "";
-
-  let attempts = 0;
-  while (
-    !outputUrl &&
-    data.urls?.get &&
-    attempts < 10 &&
-    (data.status === "starting" || data.status === "processing")
-  ) {
-    await new Promise((r) => setTimeout(r, 2000));
-    attempts++;
-    const pollRes = await fetch(data.urls.get, {
-      headers: { Authorization: `Bearer ${cleanToken}` },
-    });
-    if (pollRes.ok) {
-      data = await pollRes.json();
-      outputUrl = Array.isArray(data.output)
-        ? data.output[0]
-        : typeof data.output === "string"
-        ? data.output
-        : "";
-      if (data.status === "failed" || data.status === "canceled") {
-        throw new Error(`Prediction ${data.status}: ${data.error || "Unknown error"}`);
-      }
-    }
-  }
-
-  if (!outputUrl) {
-    throw new Error("Replicate prediction completed but returned no output image URL.");
-  }
-
-  return outputUrl;
-}
 
 /**
  * In-memory cache for garment vision descriptions.
@@ -247,179 +176,88 @@ async function prepareImageForEdits(imageUrl: string): Promise<{ buffer: Buffer;
   }
 }
 
-/**
- * Generate commercial-grade visual using OpenAI's image engine.
- * PRIMARY: v1/images/edits with the actual input image (Image-to-Image editing),
- * ensuring the person's face, skin tone, hair, and the shirt's exact cuts,
- * seams, print graphics, and typography are directly preserved from the pixels!
- *
- * FALLBACK: v1/images/generations (Text-to-Image) if edits endpoint errors.
- */
 async function runOpenAIGeneration(
   imageUrl: string,
   prompt: string,
-  tier: "exclusive" | "pro" | string,
+  tier: "exclusive" | "pro",
+  size: "1024x1024" | "1024x1536" | "1536x1024",
   apiKey: string,
   userId: string
 ): Promise<{ imageUrl: string; engineUsed: string; error?: string }> {
   const cleanKey = apiKey.trim();
 
-  // Exclusive uses gpt-image-2.5-sunburst for supreme aesthetic fidelity & accuracy (with gpt-image-2 fallback)
-  // Pro uses gpt-image-1 with input_fidelity: "low" (saving 4,160+ tokens) for cost-effective commercial rendering
-  const models = tier === "exclusive"
-    ? ["gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-1"]
-    : ["gpt-image-1", "gpt-image-2.5-sunburst"];
-
-  let lastErr = "";
-
-  // 1. PRIMARY STRATEGY: v1/images/edits with the ACTUAL image
+  const model = process.env.STUDIO_IMAGE_MODEL || "gpt-image-2";
   try {
     const { buffer: imgBuf, mimeType } = await prepareImageForEdits(imageUrl);
     const ext = mimeType.includes("jpeg") || mimeType.includes("jpg") ? "jpg" : "png";
 
-    for (const model of models) {
-      try {
-        const formData = new FormData();
-        const blob = new Blob([imgBuf], { type: mimeType });
-        formData.append("image", blob, `garment-source.${ext}`);
-        formData.append("prompt", prompt);
-        formData.append("model", model);
-        formData.append("size", "1024x1024");
-        formData.append("quality", "high");
-        if (model === "gpt-image-1") {
-          formData.append("input_fidelity", "low");
-        }
-
-        const res = await fetch("https://api.openai.com/v1/images/edits", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${cleanKey}`,
-          },
-          body: formData,
-          signal: AbortSignal.timeout(90000),
-        });
-
-        const data = await res.json();
-        if (res.ok && data.data?.[0]) {
-          const item = data.data[0];
-          let outputUrl = item.url || "";
-
-          if (item.b64_json) {
-            let buf = Buffer.from(item.b64_json, "base64");
-
-            // Micro-sharpening pass using sharp: enhances micro-contrast, fabric weave,
-            // crisp graphic lines and eye/hair clarity to eliminate any neural softness/blur.
-            try {
-              buf = await sharp(buf)
-                .sharpen({ sigma: 1.0, m1: 0.6, m2: 2.5 })
-                .png({ compressionLevel: 6 })
-                .toBuffer();
-            } catch (sharpErr) {
-              console.warn("[Post-process Sharpening Warning]", sharpErr);
-            }
-
-            let publicUrl = `data:image/png;base64,${buf.toString("base64")}`;
-            if (supabaseAdmin) {
-              try {
-                const storagePath = `ai-transforms/${userId}/${Date.now()}.png`;
-                const { error: upErr } = await supabaseAdmin.storage
-                  .from("images")
-                  .upload(storagePath, buf, { contentType: "image/png", upsert: true });
-                if (!upErr) {
-                  const { data: pd } = supabaseAdmin.storage.from("images").getPublicUrl(storagePath);
-                  if (pd?.publicUrl) publicUrl = pd.publicUrl;
-                }
-              } catch (storageErr) {
-                console.warn("[Supabase Upload Warning]", storageErr);
-              }
-            }
-            outputUrl = publicUrl;
-          }
-
-          if (outputUrl) {
-            const label = tier === "exclusive" ? "Ultra Editorial" : "Studio Catalog";
-            return { imageUrl: outputUrl, engineUsed: label };
-          }
-        } else {
-          lastErr = data.error?.message || `OpenAI edits ${model} failed`;
-          console.warn(`[AI Product Transform] edits ${model} error:`, lastErr);
-        }
-      } catch (err: unknown) {
-        const e = err as { message?: string };
-        lastErr = e.message || `OpenAI edits ${model} exception`;
-        console.warn(`[AI Product Transform] edits ${model} exception:`, lastErr);
-      }
+    const formData = new FormData();
+    const blob = new Blob([new Uint8Array(imgBuf)], { type: mimeType });
+    formData.append("image", blob, `garment-source.${ext}`);
+    formData.append("prompt", prompt);
+    formData.append("model", model);
+    formData.append("size", size);
+    formData.append("quality", tier === "exclusive" ? "high" : "medium");
+    if (["gpt-image-1", "gpt-image-1.5"].includes(model)) {
+      formData.append("input_fidelity", "high");
     }
-  } catch (imgPrepErr: unknown) {
-    const e = imgPrepErr as { message?: string };
-    console.warn("[AI Product Transform] prepareImageForEdits error:", e.message);
-  }
 
-  // 2. FALLBACK STRATEGY: v1/images/generations (text-to-image fallback)
-  for (const model of models) {
-    try {
-      const res = await fetch("https://api.openai.com/v1/images/generations", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cleanKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          prompt,
-          n: 1,
-          size: "1024x1024",
-        }),
-        signal: AbortSignal.timeout(90000),
-      });
+    const res = await fetch("https://api.openai.com/v1/images/edits", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cleanKey}`,
+      },
+      body: formData,
+      signal: AbortSignal.timeout(90000),
+    });
 
-      const data = await res.json();
-      if (res.ok && data.data?.[0]) {
-        const item = data.data[0];
-        let outputUrl = item.url || "";
-        if (item.b64_json) {
-          let buf = Buffer.from(item.b64_json, "base64");
+    const data = await res.json();
+    if (res.ok && data.data?.[0]) {
+      const item = data.data[0];
+      let outputUrl = item.url || "";
+
+      if (item.b64_json) {
+        let buf = Buffer.from(item.b64_json, "base64");
+
+        // Micro-sharpening pass using sharp: enhances micro-contrast, fabric weave,
+        // crisp graphic lines and eye/hair clarity to eliminate any neural softness/blur.
+        try {
+          buf = await sharp(buf)
+            .sharpen({ sigma: 1.0, m1: 0.6, m2: 2.5 })
+            .png({ compressionLevel: 6 })
+            .toBuffer();
+        } catch (sharpErr) {
+          console.warn("[Post-process Sharpening Warning]", sharpErr);
+        }
+
+        let publicUrl = `data:image/png;base64,${buf.toString("base64")}`;
+        if (supabaseAdmin) {
           try {
-            buf = await sharp(buf)
-              .sharpen({ sigma: 1.0, m1: 0.6, m2: 2.5 })
-              .png({ compressionLevel: 6 })
-              .toBuffer();
-          } catch (sharpErr) {
-            console.warn("[Post-process Sharpening Warning]", sharpErr);
-          }
-
-          let publicUrl = `data:image/png;base64,${buf.toString("base64")}`;
-          if (supabaseAdmin) {
-            try {
-              const storagePath = `ai-transforms/${userId}/${Date.now()}.png`;
-              const { error: upErr } = await supabaseAdmin.storage
-                .from("images")
-                .upload(storagePath, buf, { contentType: "image/png", upsert: true });
-              if (!upErr) {
-                const { data: pd } = supabaseAdmin.storage.from("images").getPublicUrl(storagePath);
-                if (pd?.publicUrl) publicUrl = pd.publicUrl;
-              }
-            } catch (storageErr) {
-              console.warn("[Supabase Upload Warning]", storageErr);
+            const storagePath = `ai-transforms/${userId}/${Date.now()}.png`;
+            const { error: upErr } = await supabaseAdmin.storage
+              .from("images")
+              .upload(storagePath, buf, { contentType: "image/png", upsert: true });
+            if (!upErr) {
+              const { data: pd } = supabaseAdmin.storage.from("images").getPublicUrl(storagePath);
+              if (pd?.publicUrl) publicUrl = pd.publicUrl;
             }
+          } catch (storageErr) {
+            console.warn("[Supabase Upload Warning]", storageErr);
           }
-          outputUrl = publicUrl;
         }
-
-        if (outputUrl) {
-          const label = tier === "exclusive" ? "Ultra Editorial" : "Studio Catalog";
-          return { imageUrl: outputUrl, engineUsed: label };
-        }
-      } else {
-        lastErr = data.error?.message || `OpenAI generations ${model} failed`;
+        outputUrl = publicUrl;
       }
-    } catch (err: unknown) {
-      const e = err as { message?: string };
-      lastErr = e.message || "OpenAI generations exception";
-    }
-  }
 
-  return { imageUrl: "", engineUsed: "OpenAI", error: lastErr };
+      if (outputUrl) {
+        const label = tier === "exclusive" ? "Ultra Editorial" : "Studio Catalog";
+        return { imageUrl: outputUrl, engineUsed: label };
+      }
+    }
+    console.warn("[OpenAI product edit] No image returned", res.status);
+  } catch (error) {
+    console.warn("[OpenAI product edit] Image preparation or generation failed", error instanceof Error ? error.message : "Unknown error");
+  }
+  return { imageUrl: "", engineUsed: "OpenAI" };
 }
 
 
@@ -443,7 +281,8 @@ export async function POST(request: NextRequest) {
       presentationMode = "shirt_only",
       modelDirective: rawModelDirective = "none",
       modelEthnicity = "any",
-      provider = "ai",
+      provider = "pro",
+      outputFormat = "square",
       customApiKey = "",
       garmentText = "",
       preservePerson = false,
@@ -495,302 +334,184 @@ export async function POST(request: NextRequest) {
       console.warn("[product-transform] DB lookup error:", dbErr);
     }
 
-    // Determine engine tier: "free" (0 cr), "pro" (1 cr), "exclusive" (2 cr)
-    const isExclusiveEngine = provider === "exclusive";
-    const isProEngine = provider === "pro" || provider === "dalle3";
-    const isFreeEngine = provider === "ai" || provider === "pollinations" || (!isExclusiveEngine && !isProEngine);
-    const creditsRequired = isExclusiveEngine ? 2 : isProEngine ? 1 : 0;
-
-    // Check professional profile & credit balance
-    const profile = await prisma.professionalProfile.findUnique({
-      where: { userId: user.id },
-    });
-
-    const isSystemAdmin = ["ADMIN", "SUPER_ADMIN"].includes(user.role);
-    const rawProfile = profile as Record<string, unknown> | null;
-    const availableCredits = (rawProfile?.aiCreditsBalance as number) ?? 10;
-
-    // Reject only if user selected a PRO / EXCLUSIVE engine AND has insufficient credits
-    if (creditsRequired > 0 && !isSystemAdmin && availableCredits < creditsRequired) {
-      return NextResponse.json({ 
-        error: `You need ${creditsRequired} credit${creditsRequired > 1 ? "s" : ""} for ${isExclusiveEngine ? "Ultra Editorial (2 Credits)" : "Studio Catalog (1 Credit)"}. You have ${availableCredits} credits remaining. Switch to Quick Preview or top up credits.`,
-        remainingCredits: availableCredits
-      }, { status: 402 });
+    if (body.batch && !["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+      const ownProduct = await prisma.product.findFirst({ where: { id: productId, professionalId: user.id, isDeleted: false }, select: { images: true } });
+      if (!ownProduct?.images.includes(imageUrl)) return NextResponse.json({ error: "Choose a photo from your own catalog." }, { status: 403 });
     }
+    if (!["pro", "exclusive", "dalle3"].includes(provider)) {
+      return NextResponse.json({ error: "Select an OpenAI generation tier." }, { status: 400 });
+    }
+    const isExclusiveEngine = provider === "exclusive";
+    const creditsRequired = isExclusiveEngine ? 4 : 1;
+    const size = outputFormat === "portrait" ? "1024x1536" : outputFormat === "landscape" ? "1536x1024" : "1024x1024";
 
     const openaiKey = customApiKey || process.env.OPENAI_API_KEY;
-    const replicateToken = customApiKey || process.env.REPLICATE_API_TOKEN;
-    let transformedImageUrl = "";
-    let actualProviderUsed = "High-Speed Free AI Engine";
+    if (!openaiKey) return NextResponse.json({ error: "OpenAI is not configured." }, { status: 503 });
 
-    const isColorChanged = targetColor && !["no color change", "none", "keep original", ""].includes(targetColor.toLowerCase());
-    const isStyleChanged = stylePreset && !["none", "no preset", ""].includes(stylePreset.toLowerCase());
-    const bgKey = (targetBackground || "").toLowerCase().trim();
-    const isCutout = bgKey === "cutout" || bgKey === "transparent" || bgKey.includes("cutout") || bgKey.includes("isolated");
-    const keepOriginalBg = !targetBackground || ["original", "keep original", "none", ""].includes(bgKey) && !isCutout;
+    return await withAllowance('photos', async () => {
+      const isColorChanged = targetColor && !["no color change", "none", "keep original", ""].includes(targetColor.toLowerCase());
+      const isStyleChanged = stylePreset && !["none", "no preset", ""].includes(stylePreset.toLowerCase());
+      const bgKey = (targetBackground || "").toLowerCase().trim();
+      const isCutout = bgKey === "cutout" || bgKey === "transparent" || bgKey.includes("cutout") || bgKey.includes("isolated");
+      const keepOriginalBg = !targetBackground || ["original", "keep original", "none", ""].includes(bgKey) && !isCutout;
 
-    // --- VISION ANALYSIS (RUN FOR ALL ENGINES TO ANCHOR TEXT, PERSON & SHIRT DESIGN) ---
-    let vision: GarmentVisionInfo = {
-      summary: dbProduct?.name ? `${dbProduct.name} apparel item` : "Garment piece from product photo",
-      hasPerson: false,
-      personDescription: "",
-      exactText: "",
-      graphicDetails: "",
-    };
+      // --- VISION ANALYSIS (RUN FOR ALL ENGINES TO ANCHOR TEXT, PERSON & SHIRT DESIGN) ---
+      let vision: GarmentVisionInfo = {
+        summary: dbProduct?.name ? `${dbProduct.name} apparel item` : "Garment piece from product photo",
+        hasPerson: false,
+        personDescription: "",
+        exactText: "",
+        graphicDetails: "",
+      };
 
-    if (openaiKey) {
-      vision = await analyzeGarmentForEdit(imageUrl, openaiKey);
-    }
-
-    // 0. STRICT SHIRT DESIGN LOCK (PREVENTS SHIRT DESIGN FROM BEING ALTERED)
-    const prodName = dbProduct?.name ? `"${dbProduct.name}"` : "garment";
-    const prodMat = dbProduct?.material ? ` in ${dbProduct.material}` : "";
-    let garmentDesignDirective = "";
-    if (preserveShirtDesign && (!stylePreset || stylePreset === "none")) {
-      garmentDesignDirective = `GARMENT SILHOUETTE & DESIGN LOCK: Preserve the exact ${prodName}${prodMat} construction, neckline cut, sleeve length, cuffs, and tailoring from the photo. Do NOT redesign or recut the garment.`;
-    }
-
-    // 1. TEXT ON SHIRT / TYPOGRAPHY DIRECTIVE
-    const effectiveText = garmentText?.trim() || vision.exactText;
-    let textDirective = "";
-    if (effectiveText && preservePrint) {
-      textDirective = `EXACT TYPOGRAPHY & LETTERING: The garment prominently features "${effectiveText}". Preserve this exact text with 100% exact spelling, typography font style, color, and placement. Absolutely do NOT scramble, blur, misspell, or alter words.`;
-    }
-
-    // 2. GRAPHIC / LOGO DIRECTIVE (DYNAMIC FROM DB & VISION, NOT HARDCODED)
-    let graphicDirective = "";
-    if (preservePrint) {
-      const detectedArtwork = vision.graphicDetails || (dbProduct?.description ? `artwork described as: ${dbProduct.description}` : "artwork, logos, and printed graphics on the garment");
-      graphicDirective = `EXACT ARTWORK & GRAPHICS: Preserve all illustrations, logos, emblems, and graphic prints (${detectedArtwork}) exactly as shown in the source photo with sharp crisp detail. Do NOT omit or alter any graphics.`;
-    }
-
-    // 3. PERSON / MODEL PRESENTATION DIRECTIVE
-    const isProductOnly = presentationMode === "shirt_only" || presentationMode === "ghost" || presentationMode === "product_only";
-    const isFromPhoto = presentationMode === "from_photo" || (presentationMode === "original" && preservePerson);
-    const isImagined = presentationMode === "imagined" || presentationMode === "female" || presentationMode === "male" || presentationMode === "model";
-
-    let personDirective = "";
-    if (isProductOnly) {
-      personDirective = `STRICT PRODUCT-ONLY PRESENTATION: Do NOT generate or include any human model, person, face, head, hair, skin, arms, hands, legs, or human body. Display ONLY the garment product cleanly on an invisible 3D ghost mannequin form or clean studio flat-lay presentation. The entire visual must focus 100% on the isolated garment with pristine tailoring and clean crisp borders.`;
-    } else if (isFromPhoto) {
-      personDirective = `STRICT REAL MODEL PRESERVATION: Keep the EXACT same person wearing the garment from the uploaded photo. Retain their identical face, facial features, eyes, nose, lips, natural skin tone, hair, facial expression, and body shape without alteration. Do NOT replace or swap the person.`;
-    } else if (isImagined) {
-      const gender = (presentationMode === "male" || rawModelDirective?.toLowerCase().includes("male")) ? "male" : "female";
-      const ethnicityDesc =
-        modelEthnicity === "black" ? "Black African / Afro-descendant" :
-        modelEthnicity === "white" ? "Caucasian / White" :
-        modelEthnicity === "asian" ? "East Asian" :
-        modelEthnicity === "south_asian" ? "South Asian / Desi" :
-        modelEthnicity === "latino" ? "Hispanic / Latino" :
-        modelEthnicity === "middle_eastern" ? "Middle Eastern" : "";
-
-      let modelDesc = rawModelDirective && rawModelDirective !== "none" ? rawModelDirective : "";
-      if (!modelDesc) {
-        modelDesc = `professional ${ethnicityDesc ? ethnicityDesc + " " : ""}${gender} fashion model in an upright natural standing posture`;
-      } else if (ethnicityDesc && !modelDesc.toLowerCase().includes(ethnicityDesc.toLowerCase())) {
-        modelDesc = `${ethnicityDesc} ${modelDesc}`;
+      if (openaiKey) {
+        vision = await analyzeGarmentForEdit(imageUrl, openaiKey);
       }
 
-      personDirective = `FASHION MODEL PRESENTATION: Place the garment on an attractive, stylish ${modelDesc} with natural skin tones and runway composure. Commercial editorial catalog photoshoot, highlighting garment fit, tailoring, and natural fabric drape.`;
-    } else {
-      personDirective = `Keep garment presentation exactly as shown in the source photo. Clean commercial composition.`;
-    }
-
-    // 4. COLOR DIRECTIVE (DYNAMIC FROM DB & VISION, NOT HARDCODED)
-    const dbColorsDesc = dbProduct?.colors && dbProduct.colors.length > 0 ? `(${dbProduct.colors.join(", ")})` : "";
-    const colorDirective = isColorChanged
-      ? `Recolor ONLY the base fabric of the garment to ${targetColor}. Maintain all graphics, typography, and accent trims in their original colors and positions.`
-      : dbColorsDesc
-      ? `STRICT COLOR INTEGRITY: Keep the exact authentic original garment colors ${dbColorsDesc} from the source photo. Do NOT shift, discolor, or tint the fabric.`
-      : `STRICT COLOR INTEGRITY: Keep the exact original fabric colors from the uploaded photo. Do NOT shift, tint, or discolor the fabric.`;
-
-    // 5. STYLE DIRECTIVE
-    let styleDirective = "";
-    if (stylePreset === "traditional" || stylePreset.toLowerCase().includes("traditional") || stylePreset.toLowerCase().includes("african")) {
-      styleDirective = "Restyle with majestic African royalty aesthetic: add regal ceremonial embroidery, Aso-Ebi / Agbada tailoring, coral bead accents, and gold thread craftsmanship";
-    } else if (stylePreset === "streetwear" || stylePreset.toLowerCase().includes("streetwear")) {
-      styleDirective = "Restyle with modern Lagos Afro-streetwear Y2K aesthetic: urban hypebeast silhouette, metallic hardware accents, edgy streetwear editorial energy";
-    } else if (stylePreset === "gala" || stylePreset.toLowerCase().includes("gala")) {
-      styleDirective = "Restyle as a high-fashion red carpet gala gown: floor-length luxury silhouette, opulent gold accents, evening glamour tailoring";
-    } else if (stylePreset === "corporate" || stylePreset.toLowerCase().includes("corporate") || stylePreset.toLowerCase().includes("power suit")) {
-      styleDirective = "Restyle as an executive corporate power suit: crisp tailored blazer, sharp clean lapels, modern professional luxury tailoring";
-    } else if (stylePreset === "resort" || stylePreset.toLowerCase().includes("resort")) {
-      styleDirective = "Restyle as a coastal resort summer kaftan: breezy relaxed silhouette, sunlit vacation aesthetic";
-    } else if (isStyleChanged) {
-      styleDirective = `Restyle in high-fashion ${stylePreset} aesthetic`;
-    } else {
-      styleDirective = `Do NOT change the garment silhouette, tailoring, or cut in any way`;
-    }
-
-    // 6. BACKGROUND DIRECTIVE
-    let bgDirective = "";
-    if (keepOriginalBg) {
-      bgDirective = "ENVIRONMENT & LIGHTING: Do NOT replace or change the background. Preserve the exact original photo background and environment, with razor-sharp lighting and high-contrast commercial clarity";
-    } else if (isCutout) {
-      bgDirective = "Replace the background with a clean seamless solid white cyclorama studio backdrop with crisp contact shadow underneath";
-    } else {
-      const bgLower = (targetBackground || "").toLowerCase();
-      if (bgLower.includes("cyclorama") || bgLower.includes("white")) {
-        bgDirective = "Replace the background with a commercial photography studio, seamless neutral white cyclorama backdrop, soft diffused softbox lighting with gentle contact shadow";
-      } else if (bgLower.includes("boutique") || bgLower.includes("lagos")) {
-        bgDirective = "Replace the background with an opulent modern fashion boutique studio interior: marble flooring, warm ambient spotlighting, architectural arches, high-end retail aesthetic";
-      } else if (bgLower.includes("beach") || bgLower.includes("sunset")) {
-        bgDirective = "Replace the background with a sunlit coastal beach at golden hour: warm golden sunset light, soft ocean bokeh, natural rim lighting";
-      } else if (bgLower.includes("gallery")) {
-        bgDirective = "Replace the background with a luxury mahogany and gold-leaf art gallery interior: velvet drapery, warm crystal chandelier lighting";
-      } else if (bgLower.includes("runway")) {
-        bgDirective = "Replace the background with a high-contrast Paris Fashion Week runway: intense studio spotlights, dark catwalk backdrop, dynamic editorial mood";
-      } else {
-        bgDirective = `Replace the background with: ${targetBackground} — professional studio-quality lighting`;
+      // 0. STRICT SHIRT DESIGN LOCK (PREVENTS SHIRT DESIGN FROM BEING ALTERED)
+      const prodName = dbProduct?.name ? `"${dbProduct.name}"` : "garment";
+      const prodMat = dbProduct?.material ? ` in ${dbProduct.material}` : "";
+      let garmentDesignDirective = "";
+      if (preserveShirtDesign && (!stylePreset || stylePreset === "none")) {
+        garmentDesignDirective = `GARMENT SILHOUETTE & DESIGN LOCK: Preserve the exact ${prodName}${prodMat} construction, neckline cut, sleeve length, cuffs, and tailoring from the photo. Do NOT redesign or recut the garment.`;
       }
-    }
 
-    const customDirective = customInstruction ? `Additional instruction: ${customInstruction}.` : "";
-
-    // Build the master preservation-first edit prompt for v1/images/edits
-    const editPrompt = [
-      `Commercial fashion lookbook photoshoot editing instruction:`,
-      `STRICT EDITING MANDATE: Edit the provided image while maintaining 100% photographic identity and garment continuity.`,
-      personDirective,
-      garmentDesignDirective,
-      textDirective,
-      graphicDirective,
-      colorDirective,
-      styleDirective ? styleDirective + "." : "",
-      bgDirective ? bgDirective + "." : "",
-      customDirective,
-      `CLARITY & SHARPNESS MANDATE: Razor-sharp focus, crystal-clear 8K UHD clarity, macro-detailed fabric weave, razor-sharp focus with zero blur or softness, pristine typography edges, studio strobe lighting.`,
-      `EXECUTION RULES: ${
-        isProductOnly
-          ? "CRITICAL MANDATE: Do NOT generate any human model, face, or human body parts. Display ONLY the garment product cleanly."
-          : isImagined
-          ? "Feature the garment professionally on the fashion model."
-          : "Do NOT replace the person. Do NOT alter facial structure or hair if a person is present."
-      } Do NOT redesign the shirt cut, collar, sleeves, or seams. Keep every logo, emblem, symbol, and printed text sharp and 100% true to the source photo. Magazine-grade luxury commercial lighting and 8K clarity.`,
-    ].filter(Boolean).join(" ");
-
-    // Fallback prompt for free engine (Pollinations)
-    const freeEngineSafePrompt = [
-      `Product fashion photoshoot of: ${vision.summary}.`,
-      garmentDesignDirective,
-      textDirective,
-      graphicDirective,
-      personDirective,
-      isColorChanged ? `Garment recolored to ${targetColor}.` : "Same original garment colors.",
-      styleDirective ? styleDirective + "." : "",
-      bgDirective + ".",
-      customDirective,
-      "High-end commercial photography, razor-sharp focus, premium lighting, magazine quality.",
-    ].filter(Boolean).join(" ");
-
-    // --- PROVIDER 1: OPENAI ULTRA HD ENGINE (PRO OR EXCLUSIVE TIER) ---
-    let lastProviderError = "";
-    const isOpenAIRequested = isExclusiveEngine || isProEngine || Boolean(customApiKey);
-
-    if (isOpenAIRequested && openaiKey) {
-      const requestedTier = isExclusiveEngine ? "exclusive" : "pro";
-      const openAiResult = await runOpenAIGeneration(imageUrl, editPrompt, requestedTier, openaiKey, user.id);
-      if (openAiResult.imageUrl) {
-        transformedImageUrl = openAiResult.imageUrl;
-        actualProviderUsed = openAiResult.engineUsed;
-      } else {
-        lastProviderError = openAiResult.error || "OpenAI image generation failed";
-        console.error("[AI Product Transform] OpenAI error:", lastProviderError);
+      // 1. TEXT ON SHIRT / TYPOGRAPHY DIRECTIVE
+      const effectiveText = garmentText?.trim() || vision.exactText;
+      let textDirective = "";
+      if (effectiveText && preservePrint) {
+        textDirective = `EXACT TYPOGRAPHY & LETTERING: The garment prominently features "${effectiveText}". Preserve this exact text with 100% exact spelling, typography font style, color, and placement. Absolutely do NOT scramble, blur, misspell, or alter words.`;
       }
-    }
 
-    // --- PROVIDER 2: PHOTOREALISTIC FABRIC STUDIO ---
-    if (!transformedImageUrl && provider === "replicate") {
-      if (!replicateToken) {
-        lastProviderError = "Studio API token is missing. Please set token in .env or enter it in API Settings.";
+      // 2. GRAPHIC / LOGO DIRECTIVE (DYNAMIC FROM DB & VISION, NOT HARDCODED)
+      let graphicDirective = "";
+      if (preservePrint) {
+        const detectedArtwork = vision.graphicDetails || (dbProduct?.description ? `artwork described as: ${dbProduct.description}` : "artwork, logos, and printed graphics on the garment");
+        graphicDirective = `EXACT ARTWORK & GRAPHICS: Preserve all illustrations, logos, emblems, and graphic prints (${detectedArtwork}) exactly as shown in the source photo with sharp crisp detail. Do NOT omit or alter any graphics.`;
+      }
+
+      // 3. PERSON / MODEL PRESENTATION DIRECTIVE
+      const isProductOnly = presentationMode === "shirt_only" || presentationMode === "ghost" || presentationMode === "product_only";
+      const isFromPhoto = presentationMode === "from_photo" || (presentationMode === "original" && preservePerson);
+      const isImagined = presentationMode === "imagined" || presentationMode === "female" || presentationMode === "male" || presentationMode === "model";
+
+      let personDirective = "";
+      if (isProductOnly) {
+        personDirective = `STRICT PRODUCT-ONLY PRESENTATION: Do NOT generate or include any human model, person, face, head, hair, skin, arms, hands, legs, or human body. Display ONLY the garment product cleanly on an invisible 3D ghost mannequin form or clean studio flat-lay presentation. The entire visual must focus 100% on the isolated garment with pristine tailoring and clean crisp borders.`;
+      } else if (isFromPhoto) {
+        personDirective = `STRICT REAL MODEL PRESERVATION: Keep the EXACT same person wearing the garment from the uploaded photo. Retain their identical face, facial features, eyes, nose, lips, natural skin tone, hair, facial expression, and body shape without alteration. Do NOT replace or swap the person.`;
+      } else if (isImagined) {
+        const gender = (presentationMode === "male" || rawModelDirective?.toLowerCase().includes("male")) ? "male" : "female";
+        const ethnicityDesc =
+          modelEthnicity === "black" ? "Black African / Afro-descendant" :
+          modelEthnicity === "white" ? "Caucasian / White" :
+          modelEthnicity === "asian" ? "East Asian" :
+          modelEthnicity === "south_asian" ? "South Asian / Desi" :
+          modelEthnicity === "latino" ? "Hispanic / Latino" :
+          modelEthnicity === "middle_eastern" ? "Middle Eastern" : "";
+
+        let modelDesc = rawModelDirective && rawModelDirective !== "none" ? rawModelDirective : "";
+        if (!modelDesc) {
+          modelDesc = `professional ${ethnicityDesc ? ethnicityDesc + " " : ""}${gender} fashion model in an upright natural standing posture`;
+        } else if (ethnicityDesc && !modelDesc.toLowerCase().includes(ethnicityDesc.toLowerCase())) {
+          modelDesc = `${ethnicityDesc} ${modelDesc}`;
+        }
+
+        personDirective = `FASHION MODEL PRESENTATION: Place the garment on an attractive, stylish ${modelDesc} with natural skin tones and runway composure. Commercial editorial catalog photoshoot, highlighting garment fit, tailoring, and natural fabric drape.`;
       } else {
-        try {
-          transformedImageUrl = await runReplicatePrediction(
-            "black-forest-labs/flux-1.1-pro",
-            {
-              prompt: editPrompt,
-              image_prompt: imageUrl,
-              aspect_ratio: "1:1",
-              output_format: "webp",
-              output_quality: 90,
-            },
-            replicateToken
-          );
-          if (transformedImageUrl) actualProviderUsed = "Photorealistic Fabric Studio";
-        } catch (err: unknown) {
-          console.error("[AI Product Transform] Fabric Engine error:", err);
-          const errObj = err as { message?: string };
-          lastProviderError = errObj.message || "Photorealistic Fabric Engine request failed";
+        personDirective = `Keep garment presentation exactly as shown in the source photo. Clean commercial composition.`;
+      }
+
+      // 4. COLOR DIRECTIVE (DYNAMIC FROM DB & VISION, NOT HARDCODED)
+      const dbColorsDesc = dbProduct?.colors && dbProduct.colors.length > 0 ? `(${dbProduct.colors.join(", ")})` : "";
+      const colorDirective = isColorChanged
+        ? `Recolor ONLY the base fabric of the garment to ${targetColor}. Maintain all graphics, typography, and accent trims in their original colors and positions.`
+        : dbColorsDesc
+        ? `STRICT COLOR INTEGRITY: Keep the exact authentic original garment colors ${dbColorsDesc} from the source photo. Do NOT shift, discolor, or tint the fabric.`
+        : `STRICT COLOR INTEGRITY: Keep the exact original fabric colors from the uploaded photo. Do NOT shift, tint, or discolor the fabric.`;
+
+      // 5. STYLE DIRECTIVE
+      let styleDirective = "";
+      if (stylePreset === "traditional" || stylePreset.toLowerCase().includes("traditional") || stylePreset.toLowerCase().includes("african")) {
+        styleDirective = "Restyle with majestic African royalty aesthetic: add regal ceremonial embroidery, Aso-Ebi / Agbada tailoring, coral bead accents, and gold thread craftsmanship";
+      } else if (stylePreset === "streetwear" || stylePreset.toLowerCase().includes("streetwear")) {
+        styleDirective = "Restyle with modern Lagos Afro-streetwear Y2K aesthetic: urban hypebeast silhouette, metallic hardware accents, edgy streetwear editorial energy";
+      } else if (stylePreset === "gala" || stylePreset.toLowerCase().includes("gala")) {
+        styleDirective = "Restyle as a high-fashion red carpet gala gown: floor-length luxury silhouette, opulent gold accents, evening glamour tailoring";
+      } else if (stylePreset === "corporate" || stylePreset.toLowerCase().includes("corporate") || stylePreset.toLowerCase().includes("power suit")) {
+        styleDirective = "Restyle as an executive corporate power suit: crisp tailored blazer, sharp clean lapels, modern professional luxury tailoring";
+      } else if (stylePreset === "resort" || stylePreset.toLowerCase().includes("resort")) {
+        styleDirective = "Restyle as a coastal resort summer kaftan: breezy relaxed silhouette, sunlit vacation aesthetic";
+      } else if (isStyleChanged) {
+        styleDirective = `Restyle in high-fashion ${stylePreset} aesthetic`;
+      } else {
+        styleDirective = `Do NOT change the garment silhouette, tailoring, or cut in any way`;
+      }
+
+      // 6. BACKGROUND DIRECTIVE
+      let bgDirective = "";
+      if (keepOriginalBg) {
+        bgDirective = "ENVIRONMENT & LIGHTING: Do NOT replace or change the background. Preserve the exact original photo background and environment, with razor-sharp lighting and high-contrast commercial clarity";
+      } else if (isCutout) {
+        bgDirective = "Replace the background with a clean seamless solid white cyclorama studio backdrop with crisp contact shadow underneath";
+      } else {
+        const bgLower = (targetBackground || "").toLowerCase();
+        if (bgLower.includes("cyclorama") || bgLower.includes("white")) {
+          bgDirective = "Replace the background with a commercial photography studio, seamless neutral white cyclorama backdrop, soft diffused softbox lighting with gentle contact shadow";
+        } else if (bgLower.includes("boutique") || bgLower.includes("lagos")) {
+          bgDirective = "Replace the background with an opulent modern fashion boutique studio interior: marble flooring, warm ambient spotlighting, architectural arches, high-end retail aesthetic";
+        } else if (bgLower.includes("beach") || bgLower.includes("sunset")) {
+          bgDirective = "Replace the background with a sunlit coastal beach at golden hour: warm golden sunset light, soft ocean bokeh, natural rim lighting";
+        } else if (bgLower.includes("gallery")) {
+          bgDirective = "Replace the background with a luxury mahogany and gold-leaf art gallery interior: velvet drapery, warm crystal chandelier lighting";
+        } else if (bgLower.includes("runway")) {
+          bgDirective = "Replace the background with a high-contrast Paris Fashion Week runway: intense studio spotlights, dark catwalk backdrop, dynamic editorial mood";
+        } else {
+          bgDirective = `Replace the background with: ${targetBackground} — professional studio-quality lighting`;
         }
       }
-    }
 
-    // --- PROVIDER 3: EDITORIAL LOOKBOOK STUDIO ---
-    if (!transformedImageUrl && provider === "sdxl") {
-      if (!replicateToken) {
-        lastProviderError = "Studio API token is missing. Please set token in .env or enter it in API Settings.";
-      } else {
-        try {
-          const img2imgStrength = (isColorChanged || isStyleChanged || customInstruction) ? 0.65 : 0.45;
-          transformedImageUrl = await runReplicatePrediction(
-            "stability-ai/sdxl",
-            {
-              image: imageUrl,
-              prompt: editPrompt,
-              prompt_strength: img2imgStrength,
-              num_inference_steps: 35,
-            },
-            replicateToken
-          );
-          if (transformedImageUrl) actualProviderUsed = "Editorial Lookbook Studio";
-        } catch (err: unknown) {
-          console.error("[AI Product Transform] Lookbook Engine error:", err);
-          const errObj = err as { message?: string };
-          lastProviderError = errObj.message || "Editorial Lookbook Engine request failed";
-        }
+      const customDirective = customInstruction ? `Additional instruction: ${customInstruction}.` : "";
+
+      // Build the master preservation-first edit prompt for v1/images/edits
+      const editPrompt = [
+        `Commercial fashion lookbook photoshoot editing instruction:`,
+        `STRICT EDITING MANDATE: Edit the provided image while maintaining 100% photographic identity and garment continuity.`,
+        personDirective,
+        garmentDesignDirective,
+        textDirective,
+        graphicDirective,
+        colorDirective,
+        styleDirective ? styleDirective + "." : "",
+        bgDirective ? bgDirective + "." : "",
+        customDirective,
+        `CLARITY & SHARPNESS MANDATE: Razor-sharp focus, crystal-clear 8K UHD clarity, macro-detailed fabric weave, razor-sharp focus with zero blur or softness, pristine typography edges, studio strobe lighting.`,
+        `EXECUTION RULES: ${
+          isProductOnly
+            ? "CRITICAL MANDATE: Do NOT generate any human model, face, or human body parts. Display ONLY the garment product cleanly."
+            : isImagined
+            ? "Feature the garment professionally on the fashion model."
+            : "Do NOT replace the person. Do NOT alter facial structure or hair if a person is present."
+        } Do NOT redesign the shirt cut, collar, sleeves, or seams. Keep every logo, emblem, symbol, and printed text sharp and 100% true to the source photo. Magazine-grade luxury commercial lighting and 8K clarity.`,
+      ].filter(Boolean).join(" ");
+
+      const result = await runOpenAIGeneration(imageUrl, editPrompt, isExclusiveEngine ? "exclusive" : "pro", size, openaiKey, user.id);
+      if (!result.imageUrl) {
+        return NextResponse.json({ error: "OpenAI could not edit this image. No credits were used." }, { status: 502 });
       }
-    }
-
-    // --- PROVIDER 4: HIGH-SPEED STUDIO ENGINE (FREE FALLBACK) ---
-    if (!transformedImageUrl) {
-      if (!isFreeEngine && lastProviderError) {
-        return NextResponse.json({
-          error: `Failed generating image: ${lastProviderError}. Please try the Quick Preview tier or check your settings.`,
-          details: lastProviderError,
-        }, { status: 400 });
-      }
-
-      const cleanPrompt = freeEngineSafePrompt.replace(/[^a-zA-Z0-9\s,.']/g, ' ').replace(/\s+/g, ' ').trim();
-      const seed = Math.floor(Math.random() * 999999) + 42;
-      transformedImageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1000&height=1000&seed=${seed}&nologo=true&model=flux`;
-      actualProviderUsed = isFreeEngine ? "Quick Preview" : "Quick Preview (Fallback)";
-    }
-
-    // Deduct credits based on tier (Exclusive = 2, Pro = 1, Free = 0)
-    let newBalance = availableCredits;
-    if (creditsRequired > 0 && profile && !isSystemAdmin && transformedImageUrl) {
-      newBalance = Math.max(0, availableCredits - creditsRequired);
-      await prisma.professionalProfile.update({
-        where: { id: profile.id },
-        data: {
-          aiCreditsBalance: newBalance,
-          aiCreditsUsedThisMonth: ((rawProfile?.aiCreditsUsedThisMonth as number) || 0) + creditsRequired,
-        }
-      }).catch(err => console.error("Failed to deduct AI credit:", err));
-    }
-
-    return NextResponse.json({
-      success: true,
-      transformedImageUrl,
-      originalImageUrl: imageUrl,
-      targetColor,
-      stylePreset,
-      targetBackground,
-      customInstruction,
-      remainingCredits: newBalance,
-      isFreeEngine,
-      providerUsed: actualProviderUsed,
-    });
+      return NextResponse.json({
+        success: true,
+        transformedImageUrl: result.imageUrl,
+        originalImageUrl: imageUrl,
+        targetColor,
+        stylePreset,
+        targetBackground,
+        customInstruction,
+        remainingCredits: ['ADMIN', 'SUPER_ADMIN'].includes(user.role) ? undefined : (await sellerUsage(user.id)).aiCreditsBalance,
+        isFreeEngine: false,
+        providerUsed: result.engineUsed,
+      });
+    }, creditsRequired, body.batch ? 'Ultra' : undefined)
   } catch (error: unknown) {
     console.error("[AI Product Transform Error]", error);
     const errObj = error as { message?: string };

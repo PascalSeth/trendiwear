@@ -1,8 +1,9 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Plus, Trash2, Loader2 } from 'lucide-react'
+import { X, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -175,7 +176,7 @@ export const VariantSheet: React.FC<VariantSheetProps> = ({
                         className="p-1.5 hover:bg-red-100 text-red-600 rounded transition-colors ml-3 flex-shrink-0 disabled:opacity-50"
                       >
                         {deleting === variant.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <LoadingMarker />
                         ) : (
                           <Trash2 className="w-4 h-4" />
                         )}
@@ -263,7 +264,7 @@ export const VariantSheet: React.FC<VariantSheetProps> = ({
               >
                 {loading ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <LoadingMarker />
                     Adding...
                   </>
                 ) : (

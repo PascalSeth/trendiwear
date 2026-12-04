@@ -1,5 +1,6 @@
 'use client'
 
+import { useLoadingOverlay } from '@/app/components/LoadingOverlay';
 import { useState } from 'react'
 import { SubscriptionTiers } from '@/components/subscription/SubscriptionTiers'
 import { CurrentSubscriptionStatus } from '@/components/subscription/CurrentSubscriptionStatus'
@@ -8,10 +9,11 @@ import { toast } from 'sonner'
 
 export default function SubscriptionPage() {
   const [loading, setLoading] = useState(false)
+  useLoadingOverlay(loading)
   const [selectedTierId, setSelectedTierId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSelectTier = async (tierId: string, billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY') => {
+  const handleSelectTier = async (tierId: string, billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY', purchase?: 'photos') => {
     setLoading(true)
     setSelectedTierId(tierId)
     setError(null)
@@ -22,7 +24,7 @@ export default function SubscriptionPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          tierId,
+          tierId, purchase,
           billingCycle,
           callbackUrl: `${window.location.origin}/dashboard/subscription/payment-complete`,
         }),
@@ -85,7 +87,7 @@ export default function SubscriptionPage() {
         <div className="text-center max-w-xl mx-auto space-y-1">
           <h2 className="text-xl font-black text-slate-900 tracking-tight">Select Membership Plan</h2>
           <p className="text-xs font-medium text-slate-500">
-            Choose a plan that suits your business scale. Cancel or switch billing cycles anytime.
+            Choose a plan that suits your business scale. Monthly allowances also apply to annual plans.
           </p>
         </div>
 
@@ -105,8 +107,8 @@ export default function SubscriptionPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {[
-            { q: "Can I switch plans anytime?", a: "Yes. You can upgrade or switch billing cycles anytime. Your new plan benefits apply immediately upon payment confirmation." },
-            { q: "What happens when my free trial ends?", a: "Your store enters View-Only mode. Activating any membership tier immediately restores product creation and order processing." },
+            { q: "Can I switch plans anytime?", a: "Choose your next plan when your current paid period ends." },
+            { q: "What happens when a paid plan ends?", a: "Your shop returns to Free. You can keep taking orders and bookings." },
             { q: "What payment methods are supported?", a: "We support Mobile Money (MTN MoMo, Telecel Cash, AT Money), Cards, and Bank Transfers via Paystack." },
             { q: "Is my payment safe?", a: "All transactions are encrypted and processed securely by Paystack. No sensitive card or pin details are stored on our servers." }
           ].map((item, i) => (
@@ -126,7 +128,7 @@ export default function SubscriptionPage() {
           </div>
           <h3 className="text-lg font-black text-white tracking-tight">Protected &amp; Encrypted Membership</h3>
           <p className="text-xs text-slate-400 max-w-xl">
-            No hidden setup fees. Instant activation upon Paystack verification, protected escrow, and 24/7 priority seller support.
+            No hidden setup fees. Instant activation upon Paystack verification, and protected escrow.
           </p>
         </div>
 

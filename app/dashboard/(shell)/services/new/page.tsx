@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -205,7 +206,7 @@ export default function NewServicePage() {
       if (!response.ok) {
         const error = await response.json();
         if (response.status === 403 && error.error?.includes('limit')) {
-          alert("You've reached your monthly listing limit for your current subscription tier. Please upgrade your subscription to add more services.");
+          alert(error.error);
           router.push('/dashboard/subscription');
           return;
         }
@@ -245,7 +246,7 @@ export default function NewServicePage() {
             disabled={isLoading || !formData.name.trim() || !formData.categoryId || !formData.price || !formData.duration}
             className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full px-6 gap-2"
           >
-            {isLoading ? "Saving..." : "Save Service"}
+            {isLoading ? <><LoadingMarker />Saving...</> : "Save Service"}
             {!isLoading && <Save size={16} />}
           </Button>
         </div>
@@ -417,7 +418,7 @@ export default function NewServicePage() {
                 
                 <label className="aspect-square rounded-xl border-2 border-dashed border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-all flex flex-col items-center justify-center cursor-pointer">
                   {isUploadingGallery ? (
-                    <div className="animate-spin rounded-full h-6 w-6 border-2 border-indigo-600 border-t-transparent" />
+                    <LoadingMarker />
                   ) : (
                     <>
                       <Plus className="h-6 w-6 text-slate-400 mb-1" />

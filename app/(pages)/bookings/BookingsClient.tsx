@@ -1,12 +1,13 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { 
   Calendar, MapPin, ChevronRight, 
-  Loader2, CalendarX,
+   CalendarX,
   CheckCircle2, Timer, XCircle,
   ArrowRight,
   Check, Info,
@@ -26,7 +27,10 @@ interface Booking {
   id: string;
   status: 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
   paymentMethod: 'PLATFORM' | 'IN_PERSON';
-  paymentStatus: 'UNPAID' | 'PAID' | 'PENDING_IN_PERSON' | 'REFUNDED';
+  paymentStatus: 'UNPAID' | 'PAID' | 'PENDING_IN_PERSON' | 'REFUNDED' | 'PARTIALLY_PAID';
+  bookingInvoices?: Array<{ id: string; paystackAccessCode?: string; expiresAt: string; amount: number }>;
+  isQuoteBased?: boolean;
+  quoteStatus?: string;
   bookingDate: string;
   createdAt: string;
   totalPrice: number;
@@ -48,9 +52,10 @@ interface Booking {
 
 export function BookingsClient() {
   const searchParams = useSearchParams();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED'>('ALL');
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, mutate } = useSWR(
     '/api/bookings',
     fetcher,
     { refreshInterval: 15000 }
@@ -62,9 +67,15 @@ export function BookingsClient() {
     // Check if returned from successful payment
     const reference = searchParams.get('reference');
     if (reference) {
-      toast.success('Payment successful! Your appointment is secured.');
+      fetch(`/api/bookings/verify?reference=${encodeURIComponent(reference)}`)
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Unable to verify payment');
+          if (result.success) { toast.success('Payment verified.'); await mutate(); }
+          else toast.info('Payment is still awaiting confirmation.');
+        }).catch(error => toast.error(error.message));
     }
-  }, [searchParams]);
+  }, [searchParams, mutate]);
 
   const filteredBookings = (bookings as Booking[]).filter((b: Booking) => 
     filter === 'ALL' ? true : b.status === filter
@@ -99,6 +110,19 @@ export function BookingsClient() {
     }
     // Redirect to Paystack checkout
     window.location.href = `https://checkout.paystack.com/${booking.paystackAccessCode}`;
+  };
+
+  const confirmCompletion = async (id: string, status: 'COMPLETED' | 'CONFIRMED' = 'COMPLETED') => {
+    if (confirmingId) return;
+    setConfirmingId(id);
+    try {
+      const response = await fetch(`/api/bookings/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to confirm completion');
+      toast.success(status === 'COMPLETED' ? 'Completion confirmed. Funds released to the professional.' : 'Quote accepted. You can now pay the deposit.');
+      await mutate();
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Unable to confirm completion'); }
+    finally { setConfirmingId(null); }
   };
 
   return (
@@ -143,7 +167,7 @@ export function BookingsClient() {
 
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-40 space-y-4 text-stone-300 font-serif italic">
-          <Loader2 className="animate-spin" size={40} strokeWidth={1} />
+          <LoadingMarker />
           <p className="text-sm tracking-widest">Retrieving sessions...</p>
         </div>
       ) : filteredBookings.length > 0 ? (
@@ -322,6 +346,21 @@ export function BookingsClient() {
                        </div>
 
                        <div className="relative z-10 pt-10 border-t border-stone-100">
+                          {['CONFIRMED', 'IN_PROGRESS'].includes(booking.status) && booking.paymentStatus === 'PAID' && (
+                            <Button className="w-full mb-3" disabled={confirmingId === booking.id} onClick={() => confirmCompletion(booking.id)}>
+                              {confirmingId === booking.id ? 'Confirming…' : 'Confirm service received & release funds'}
+                            </Button>
+                          )}
+                          {booking.paymentStatus === 'PARTIALLY_PAID' && booking.bookingInvoices?.filter(invoice => invoice.paystackAccessCode && new Date(invoice.expiresAt) > new Date()).map(invoice => (
+                            <Button className="w-full mb-3" key={invoice.id} onClick={() => window.location.assign(`https://checkout.paystack.com/${invoice.paystackAccessCode}`)}>
+                              Pay remaining GHS {invoice.amount.toFixed(2)}
+                            </Button>
+                          ))}
+                          {booking.status === 'PENDING' && booking.isQuoteBased && booking.quoteStatus === 'QUOTE_PROVIDED' && (
+                            <Button className="w-full mb-3" disabled={confirmingId === booking.id} onClick={() => confirmCompletion(booking.id, 'CONFIRMED')}>
+                              Accept quote
+                            </Button>
+                          )}
                           {needsPayment ? (
                              <Button 
                                onClick={() => handlePayment(booking)}

@@ -1,3 +1,4 @@
+import { withAllowance } from '@/lib/seller-allowances'
 // app/api/ai/market-radar/route.ts
 /**
  * Market Radar Dedicated API Endpoint
@@ -16,7 +17,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { executeMarketRadar } from "@/lib/ai/market-radar/engine";
 import { MarketRadarRequestParams } from "@/lib/ai/market-radar/types";
 
-export async function GET(request: NextRequest) {
+async function handleGet(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const bypassCache = Boolean(body.bypassCache);
@@ -80,3 +81,11 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+export async function POST(request: NextRequest) {
+  return withAllowance('reports', () => handlePost(request))
+}
+
+export async function GET(request: NextRequest) {
+  return withAllowance('reports', () => handleGet(request))
+}

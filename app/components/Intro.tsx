@@ -1,4 +1,5 @@
 'use client'
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -397,8 +398,7 @@ export default function FashionInspo() {
       </div>
 
       {/* 2-Row Marquee Tracks */}
-      {loading ? (
-        <div className="space-y-3 px-4 max-w-7xl mx-auto">
+      {loading ? <><LoadingMarker /><div className="space-y-3 px-4 max-w-7xl mx-auto">
           <div className="flex gap-3 overflow-hidden">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="w-[240px] sm:w-[270px] h-[140px] sm:h-[155px] rounded-xl bg-stone-200/60 shrink-0 animate-pulse" />
@@ -409,8 +409,7 @@ export default function FashionInspo() {
               <div key={i} className="w-[240px] sm:w-[270px] h-[140px] sm:h-[155px] rounded-xl bg-stone-200/60 shrink-0 animate-pulse" />
             ))}
           </div>
-        </div>
-      ) : (
+        </div></> : (
         <div className="space-y-3 sm:space-y-4 overflow-hidden w-full relative">
           
           {/* Edge fades */}

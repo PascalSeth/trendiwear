@@ -289,13 +289,13 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
     totalReviews: profileData.totalReviews || undefined,
     isVerified: profileData.isVerified || undefined,
     location: {
-      address: profileData.location?.split(', ')[0] || 'Studio Address',
-      city: profileData.location?.split(', ').slice(-2, -1)[0] || 'City',
-      country: profileData.location?.split(', ').slice(-1)[0] || 'Region',
+      address: profileData.location?.split(', ').slice(0, -2).join(', ') || '',
+      city: profileData.location?.split(', ').slice(-2, -1)[0] || '',
+      country: profileData.location?.split(', ').slice(-1)[0] || '',
       hours: parseBusinessHours(profileData.availability),
       availabilityRaw: profileData.availability || undefined,
-      latitude: profileData.latitude || undefined,
-      longitude: profileData.longitude || undefined,
+      latitude: profileData.latitude ?? undefined,
+      longitude: profileData.longitude ?? undefined,
     },
     reviews: reviews.map(r => ({
       id: r.id,

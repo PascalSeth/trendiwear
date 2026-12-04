@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Wallet, Lock, ShieldCheck, ArrowUpRight, CheckCircle2, 
@@ -255,7 +256,7 @@ export const MerchantWalletOverview: React.FC<MerchantWalletOverviewProps> = ({
               className="p-1.5 sm:px-3 sm:py-1.5 text-slate-600 hover:text-amber-700 rounded-xl hover:bg-slate-100 transition-all flex items-center gap-1.5 text-xs font-bold border border-slate-200/80"
               title="Refresh payout transactions"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin text-amber-600' : ''}`} />
+              {loadingHistory ? <LoadingMarker /> : <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? ' text-amber-600' : ''}`} />}
               <span className="hidden sm:inline">Refresh</span>
             </button>
           </div>

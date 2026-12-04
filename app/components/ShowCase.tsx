@@ -1,4 +1,5 @@
 'use client'
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Play, Pause, Star } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -149,8 +150,7 @@ function LuxuryShowcase({ initialProducts }: { initialProducts?: APIProduct[] })
 
   // Loading state
   if (loading) {
-    return (
-      <div className="relative pt-18 sm:pt-20 lg:pt-22 pb-10 sm:pb-12 lg:pb-14 bg-[#FAFAF9] text-stone-900 font-sans overflow-hidden border-b border-stone-200/70">
+    return <><LoadingMarker /><div className="relative pt-18 sm:pt-20 lg:pt-22 pb-10 sm:pb-12 lg:pb-14 bg-[#FAFAF9] text-stone-900 font-sans overflow-hidden border-b border-stone-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           {/* Control Bar Skeleton */}
           <div className="flex justify-between items-center pb-3.5 sm:pb-4 mb-5 sm:mb-7 border-b border-stone-200/80">
@@ -215,8 +215,7 @@ function LuxuryShowcase({ initialProducts }: { initialProducts?: APIProduct[] })
             </div>
           </div>
         </div>
-      </div>
-    );
+      </div></>;
   }
 
   // Empty state

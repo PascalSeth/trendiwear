@@ -1,0 +1,77 @@
+[
+  {
+    "name": "Free",
+    "description": "Open your shop and start taking orders or bookings.",
+    "weeklyPrice": 0,
+    "monthlyPrice": 0,
+    "yearlyPrice": 0,
+    "monthlyListings": 15,
+    "aiCreditsLimit": 0,
+    "messages": 5,
+    "reports": 1,
+    "features": [
+      "Shareable shop, orders, bookings and MoMo payouts",
+      "15 active products or services",
+      "Buy Fashion Studio credits as needed",
+      "5 Trendibot AI messages per month",
+      "1 welcome market report",
+      "Order and booking history"
+    ],
+    "storageLimit": 2000,
+    "analyticsAccess": false,
+    "featuredBadge": false,
+    "prioritySupport": false,
+    "order": 1,
+    "isActive": true
+  },
+  {
+    "name": "Plus",
+    "description": "Grow your shop with product photos, promotions and sales insights.",
+    "weeklyPrice": 0,
+    "monthlyPrice": 45,
+    "yearlyPrice": 520,
+    "monthlyListings": 60,
+    "aiCreditsLimit": 8,
+    "messages": 50,
+    "reports": 2,
+    "features": [
+      "Shareable shop, orders, bookings and MoMo payouts",
+      "60 active products or services",
+      "8 Fashion Studio credits per month",
+      "50 Trendibot AI messages per month",
+      "2 market reports per month",
+      "Sales totals and best-selling items"
+    ],
+    "storageLimit": 10000,
+    "analyticsAccess": true,
+    "featuredBadge": false,
+    "prioritySupport": false,
+    "order": 2,
+    "isActive": true
+  },
+  {
+    "name": "Ultra",
+    "description": "Prepare collection launches and manage a larger catalog.",
+    "weeklyPrice": 0,
+    "monthlyPrice": 95,
+    "yearlyPrice": 1020,
+    "monthlyListings": 250,
+    "aiCreditsLimit": 20,
+    "messages": 150,
+    "reports": 6,
+    "features": [
+      "Shareable shop, orders, bookings and MoMo payouts",
+      "250 active products or services",
+      "20 Fashion Studio credits per month",
+      "150 Trendibot AI messages per month",
+      "6 market reports per month",
+      "Sales comparisons, restock insights and batch photos"
+    ],
+    "storageLimit": 50000,
+    "analyticsAccess": true,
+    "featuredBadge": false,
+    "prioritySupport": false,
+    "order": 3,
+    "isActive": true
+  }
+]

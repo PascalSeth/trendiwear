@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import {
   ColumnDef,
   ColumnFiltersState,
@@ -342,8 +343,7 @@ function ServicesDataTable({ initialData }: ServicesDataTableProps) {
   });
 
   if (loading) {
-    return (
-      <div className="space-y-4 sm:space-y-5 pt-2">
+    return <><LoadingMarker /><div className="space-y-4 sm:space-y-5 pt-2">
         <div className="flex justify-between items-center">
           <div className="space-y-2">
             <div className="h-7 bg-slate-100 rounded-lg w-52 animate-pulse" />
@@ -362,8 +362,7 @@ function ServicesDataTable({ initialData }: ServicesDataTableProps) {
             <div key={i} className="h-14 border-t border-slate-50 animate-pulse" />
           ))}
         </div>
-      </div>
-    );
+      </div></>;
   }
 
   const handleStatusFilter = (status: string) => {

@@ -1,0 +1,6 @@
+.overlay { position: fixed; inset: 0; margin: auto; padding: 0; border: 0; background: transparent; overflow: visible; outline: none; }
+:global(html):has(.overlay[open]) { overflow: hidden; }
+.overlay::backdrop { background: rgb(250 247 241 / 20%); backdrop-filter: blur(2px); }
+.art { display: grid; place-items: center; width: clamp(2.5rem, 5vw, 3rem); aspect-ratio: 262 / 243; margin: auto; }
+.art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+

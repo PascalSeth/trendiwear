@@ -1,10 +1,11 @@
 'use client';
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Search, X, Package, ShoppingBag, TrendingUp, 
-  Loader2, ChevronRight
+   ChevronRight
 } from 'lucide-react';
 
 interface GlobalSearchModalProps {
@@ -155,7 +156,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           />
 
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-600 shrink-0" />
+            <LoadingMarker />
           ) : query ? (
             <button 
               onClick={() => setQuery('')}

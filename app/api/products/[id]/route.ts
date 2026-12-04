@@ -1,3 +1,4 @@
+import { checkListingCapacity } from '@/lib/listing-capacity'
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
@@ -240,22 +241,28 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.allowDelivery !== undefined) updateData.allowDelivery = Boolean(body.allowDelivery)
     if (body.isPreorder !== undefined) updateData.isPreorder = Boolean(body.isPreorder)
 
-    const product = await prisma.product.update({
-      where: { id },
-      data: updateData,
-      include: {
-        categories: true,
-        collections: true,
-        professional: {
-          select: {
-            firstName: true,
-            lastName: true,
-            professionalProfile: {
-              select: { businessName: true },
+    const product = await prisma.$transaction(async tx => {
+      if (user.role === 'PROFESSIONAL' && (!existingProduct.isActive || existingProduct.isDeleted) &&
+          (body.isActive ?? existingProduct.isActive) && !(body.isDeleted ?? existingProduct.isDeleted)) {
+        await checkListingCapacity(tx, user.id)
+      }
+      return tx.product.update({
+        where: { id },
+        data: updateData,
+        include: {
+          categories: true,
+          collections: true,
+          professional: {
+            select: {
+              firstName: true,
+              lastName: true,
+              professionalProfile: {
+                select: { businessName: true },
+              },
             },
           },
         },
-      },
+    })
     })
 
     return NextResponse.json(product)

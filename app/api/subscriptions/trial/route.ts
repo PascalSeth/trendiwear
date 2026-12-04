@@ -1,3 +1,4 @@
+import { sellerUsage } from '@/lib/seller-allowances'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth-config'
@@ -37,8 +38,8 @@ export async function GET() {
           productCount: 0,
           productLimit: 15,
           isLimitReached: false,
-          aiCreditsBalance: 10,
-          aiCreditsLimit: 10,
+          aiCreditsBalance: 0,
+          aiCreditsLimit: 0,
           subscriptionStatus: null,
           currentSubscription: null,
           trial: null,
@@ -72,49 +73,23 @@ export async function GET() {
     const [productCount, serviceCount] = await Promise.all([
       prisma.product.count({
         where: { 
-          professionalId: profile.id,
-          isDeleted: false
+          professionalId: profile.userId,
+          isActive: true, isDeleted: false
         }
       }),
       prisma.professionalService.count({
         where: { 
-          professionalId: profile.id,
+          professionalId: profile.userId,
           isActive: true
         }
       })
     ])
 
     const totalListings = productCount + serviceCount
-    const listingLimit = subscription?.tier?.monthlyListings || 15
+    const listingLimit = subscription?.status === 'ACTIVE' && subscription.nextRenewalDate > now ? subscription.tier.monthlyListings : 15
     const isLimitReached = totalListings >= listingLimit
 
-    const rawProfile = profile as Record<string, unknown>
-    const rawTier = subscription?.tier as Record<string, unknown> | undefined
-
-    let aiCreditsLimit = (rawTier?.aiCreditsLimit as number) ?? 10
-    let aiCreditsBalance = (rawProfile?.aiCreditsBalance as number) ?? 10
-    const aiCreditsUsedThisMonth = (rawProfile?.aiCreditsUsedThisMonth as number) ?? 0
-
-    // STRICT ALIGNMENT FOR ACTIVE SUBSCRIPTIONS:
-    // Ensure aiCreditsLimit and aiCreditsBalance are 100% in sync with active tier
-    if (subscription?.status === 'ACTIVE' && rawTier) {
-      const tierName = (rawTier.name as string || '').toLowerCase()
-      const isLegend = tierName.includes('legend')
-      const isOhene = tierName.includes('ohene') || tierName.includes('royal')
-
-      aiCreditsLimit = isLegend ? 120 : isOhene ? 40 : ((rawTier.aiCreditsLimit as number) || 10)
-      const targetBalance = Math.max(0, aiCreditsLimit - aiCreditsUsedThisMonth)
-
-      // Strict equality check: sync DB balance if there is any mismatch
-      if (aiCreditsBalance !== targetBalance) {
-        aiCreditsBalance = targetBalance
-        prisma.professionalProfile.update({
-          where: { id: profile.id },
-          data: { aiCreditsBalance: targetBalance }
-        }).catch(err => console.error('Failed auto-syncing tier AI credits:', err))
-      }
-    }
-
+    const usage = await sellerUsage(profile.userId)
     return NextResponse.json({
       success: true,
       data: {
@@ -125,16 +100,14 @@ export async function GET() {
         productCount: totalListings,
         productLimit: listingLimit,
         isLimitReached,
-        aiCreditsBalance,
-        aiCreditsLimit,
-        aiCreditsUsedThisMonth,
-        subscriptionStatus: subscription?.status || (isOnTrial ? 'TRIAL' : 'EXPIRED'),
-        currentSubscription: subscription,
+        ...usage,
+        subscriptionStatus: usage.planName === 'Free' ? 'FREE' : 'ACTIVE',
+        currentSubscription: subscription?.status === 'ACTIVE' && subscription.nextRenewalDate > now ? subscription : null,
         trial: trial ? {
           ...trial,
           daysRemaining: finalDaysRemaining
         } : null,
-        isTrialExpired: trial ? trial.daysRemaining <= 0 : false,
+        isTrialExpired: false,
         trialExpiredAt: trial?.endDate || null,
       },
     })

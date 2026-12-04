@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import {
   ColumnDef,
   ColumnFiltersState,
@@ -723,7 +724,7 @@ export function CategoryTable() {
                     className="h-24 text-center"
                   >
                     <div className="flex items-center justify-center">
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-slate-900"></div>
+                      <LoadingMarker />
                       <span className="ml-2 text-xs font-medium">Loading items...</span>
                     </div>
                   </TableCell>
@@ -768,7 +769,7 @@ export function CategoryTable() {
           <div className="md:hidden divide-y divide-slate-100">
             {loading ? (
               <div className="p-8 text-center">
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-slate-900 mx-auto mb-2"></div>
+                <LoadingMarker />
                 <span className="text-xs font-medium text-slate-500">Loading categories...</span>
               </div>
             ) : table.getRowModel().rows?.length ? (
@@ -847,7 +848,7 @@ export function CategoryTable() {
         <div className="rounded-md border bg-white">
           {loading ? (
             <div className="flex items-center justify-center h-64">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-gray-900"></div>
+              <LoadingMarker />
               <span className="ml-2">Loading categories...</span>
             </div>
           ) : categories.filter(cat => !cat.parentId).length > 0 ? (

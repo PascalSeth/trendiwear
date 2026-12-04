@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
-  X, Wallet, ArrowUpRight, Loader2, 
+  X, Wallet, ArrowUpRight,  
   AlertCircle, Award, CheckCircle2, ShieldCheck,
   Sparkles
 } from 'lucide-react';
@@ -36,6 +37,7 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
   defaultMomoProvider = 'MTN',
   onSuccess,
 }) => {
+  const payoutAttempt = useRef<{ details: string; key: string } | null>(null);
   const [amount, setAmount] = useState<string>('');
   const [accountNumber, setAccountNumber] = useState<string>(defaultMomoNumber);
   const [accountName, setAccountName] = useState<string>('');
@@ -104,6 +106,7 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
 
     if (isNaN(numericAmount) || numericAmount < minThreshold) {
       toast.error(
@@ -132,9 +135,11 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
     setLoading(true);
 
     try {
+      const details = JSON.stringify([numericAmount, accountNumber.trim(), accountName.trim(), provider]);
+      if (payoutAttempt.current?.details !== details) payoutAttempt.current = { details, key: crypto.randomUUID() };
       const res = await fetch('/api/payouts/request', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': payoutAttempt.current.key },
         body: JSON.stringify({
           amount: numericAmount,
           accountNumber: accountNumber.trim(),
@@ -149,15 +154,9 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
         throw new Error(data.error || 'Failed to submit payout request');
       }
 
-      if (data.instantPayout) {
-        toast.success(
-          `🎉 Instant Payout Complete! ${currencySymbol} ${numericAmount.toFixed(2)} sent to ${provider} (${accountNumber})`
-        );
-      } else {
-        toast.success(
-          `Payout request of ${currencySymbol} ${numericAmount.toFixed(2)} queued for processing.`
-        );
-      }
+      if (data.status === 'FAILED') toast.error(data.message);
+      else toast.success(data.message);
+      payoutAttempt.current = null;
 
       onSuccess(data.newAccountBalance);
       onClose();
@@ -516,7 +515,7 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
               >
                 {loading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <LoadingMarker />
                     <span>Processing Instant Payout...</span>
                   </>
                 ) : availableBalance < minThreshold ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { 
@@ -81,14 +82,14 @@ export default function SalesAnalystPage() {
             className="p-1 text-slate-400 hover:text-slate-700 rounded-lg transition-colors ml-0.5"
             title="Refresh"
           >
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
+            {loading ? <LoadingMarker /> : <RefreshCw size={12} className={loading ? "" : ""} />}
           </button>
         </div>
       </div>
 
       {loading ? (
         <div className="h-48 flex flex-col items-center justify-center gap-2 text-slate-400">
-          <div className="w-5 h-5 border-2 border-slate-300 border-t-amber-600 rounded-full animate-spin" />
+          <LoadingMarker />
           <p className="text-xs font-mono uppercase tracking-wider">Querying verified sales data...</p>
         </div>
       ) : (

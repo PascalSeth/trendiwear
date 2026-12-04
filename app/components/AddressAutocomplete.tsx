@@ -1,9 +1,10 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Input } from '@/components/ui/input'
-import { MapPin, Search, Loader2, X, Navigation, Globe, ChevronRight } from 'lucide-react'
+import { MapPin, Search,  X, Navigation, Globe, ChevronRight } from 'lucide-react'
 import { setOptions, importLibrary } from "@googlemaps/js-api-loader"
 
 export interface AddressResult {
@@ -223,7 +224,7 @@ export default function AddressAutocomplete({
           onClick={handleDetectLocation}
           className="text-[10px] font-bold uppercase tracking-widest text-stone-900 hover:text-stone-600 transition-colors flex items-center gap-2 hover:bg-stone-50 px-2 py-1 rounded-md"
         >
-          <Navigation size={10} className={isSearching ? 'animate-spin' : ''} />
+          {isSearching ? <LoadingMarker /> : <Navigation size={10} className={isSearching ? '' : ''} />}
           Detect
         </button>
       </div>
@@ -240,7 +241,7 @@ export default function AddressAutocomplete({
         />
         <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
           {isSearching ? (
-            <Loader2 size={16} className="animate-spin text-stone-400" />
+            <LoadingMarker />
           ) : (
             <Search size={16} className="text-stone-300 group-focus-within:text-stone-900 transition-colors" />
           )}

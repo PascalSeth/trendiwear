@@ -7,6 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:payments": "node --require ./tests/payment-loader.cjs --test tests/payments.test.cjs",
+    "payments:check": "node scripts/payments-readiness.cjs",
+    "payments:migrate": "node scripts/payments-migrate.cjs",
+    "subscriptions:setup": "prisma db execute --file prisma/seller-plans.sql && node scripts/seed-subscription-tiers.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {

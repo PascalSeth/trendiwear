@@ -4,7 +4,6 @@ import { requireAuth } from "@/lib/auth"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth-config"
 import { createTransferRecipient, validateGhanaPhone, PAYSTACK_CONFIG } from '@/lib/paystack'
-import { initializeTrial } from '@/lib/subscription-service'
 import { mapErrorToResponse } from '@/lib/api-utils'
 import type { CreateTransferRecipientPayload } from '@/lib/paystack'
 import type { Prisma } from "@prisma/client"
@@ -251,6 +250,7 @@ export async function POST(request: NextRequest) {
     const {
       businessName,
       businessImage,
+      coverImage,
       specializationId,
       experience,
       bio,
@@ -267,6 +267,7 @@ export async function POST(request: NextRequest) {
     }: {
       businessName: string
       businessImage?: string
+      coverImage?: string
       specializationId: string
       experience: number
       bio?: string
@@ -281,6 +282,14 @@ export async function POST(request: NextRequest) {
       socialMedia?: Prisma.SocialMediaCreateWithoutProfessionalInput[]
       isActive?: boolean
     } = body
+
+    const activeType = typeof specializationId === "string" && await prisma.professionalType.findFirst({
+      where: { id: specializationId, isActive: true },
+      select: { id: true },
+    });
+    if (!activeType) {
+      return NextResponse.json({ error: "Choose an available professional account type." }, { status: 400 });
+    }
 
     // Enforce mandatory payment setup fields
     const { momoNumber, momoProvider } = body as { momoNumber?: string; momoProvider?: string }
@@ -297,6 +306,7 @@ export async function POST(request: NextRequest) {
         data: {
           businessName,
           businessImage,
+          coverImage,
           // Generate slug if none exists
           ...(businessName && !existingProfile.slug && { slug: businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') }),
           specializationId,
@@ -305,8 +315,8 @@ export async function POST(request: NextRequest) {
           portfolioUrl,
           galleryImages,
           spotlightVideoUrl,
-          ...(latitude && { latitude }),
-          ...(longitude && { longitude }),
+          ...(latitude != null && { latitude }),
+          ...(longitude != null && { longitude }),
           ...(location && { location }),
           availability,
           freeDeliveryThreshold,
@@ -332,14 +342,15 @@ export async function POST(request: NextRequest) {
           businessName,
           slug: businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
           businessImage,
+          coverImage,
           specializationId,
           experience,
           bio,
           portfolioUrl,
           galleryImages,
           spotlightVideoUrl,
-          ...(latitude && { latitude }),
-          ...(longitude && { longitude }),
+          ...(latitude != null && { latitude }),
+          ...(longitude != null && { longitude }),
           ...(location && { location }),
           availability,
           freeDeliveryThreshold,
@@ -354,10 +365,7 @@ export async function POST(request: NextRequest) {
       })
       console.log("[professional-profiles:POST] Profile created successfully:", profile.id);
 
-      // Initialize Trial
-      console.log("[professional-profiles:POST] Initializing trial for profile:", profile.id);
-      await initializeTrial(profile.id)
-      console.log("[professional-profiles:POST] Trial initialized");
+
     }
 
     // Only update user role if this is a new profile

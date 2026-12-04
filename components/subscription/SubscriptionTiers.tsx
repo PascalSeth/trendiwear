@@ -1,8 +1,9 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Loader2, Crown, Diamond, Package, CheckCircle2, ArrowRight } from 'lucide-react'
+import {  Crown, Diamond, Package, CheckCircle2, ArrowRight } from 'lucide-react'
 
 interface SubscriptionTier {
   id: string
@@ -20,7 +21,7 @@ interface SubscriptionTier {
 }
 
 interface SubscriptionTiersProps {
-  onSelectTier: (tierId: string, billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY') => void
+  onSelectTier: (tierId: string, billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY', purchase?: 'photos') => void
   loading?: boolean
   selectedTierId?: string | null
 }
@@ -33,6 +34,7 @@ export function SubscriptionTiers({
   selectedTierId = null
 }: SubscriptionTiersProps) {
   const [tiers, setTiers] = useState<SubscriptionTier[]>([])
+  const [loadError, setLoadError] = useState(false)
   const [loadingTiers, setLoadingTiers] = useState(true)
   const [activeCycle, setActiveCycle] = useState<BillingCycle>('MONTHLY')
 
@@ -41,14 +43,15 @@ export function SubscriptionTiers({
   }, [])
 
   const fetchTiers = async () => {
+    setLoadError(false)
+    setLoadingTiers(true)
     try {
       const response = await fetch('/api/subscriptions/tiers')
-      if (response.ok) {
-        const data = await response.json()
-        const sorted = (data.data || []).sort((a: SubscriptionTier, b: SubscriptionTier) => (a.id > b.id ? 1 : -1))
-        setTiers(sorted)
-      }
+      if (!response.ok) throw new Error('Unable to load plans')
+      const data = await response.json()
+      setTiers(data.data || [])
     } catch (error) {
+      setLoadError(true)
       console.error('Error fetching tiers:', error)
     } finally {
       setLoadingTiers(false)
@@ -58,11 +61,13 @@ export function SubscriptionTiers({
   if (loadingTiers) {
     return (
       <div className="w-full bg-white rounded-2xl border border-slate-200/80 p-12 flex flex-col items-center justify-center space-y-3">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+        <LoadingMarker />
         <p className="text-xs font-bold text-slate-500">Loading subscription plans...</p>
       </div>
     )
   }
+
+  if (loadError || !tiers.length) return <p role="status">Plans are temporarily unavailable. <button className="underline" onClick={fetchTiers}>Try again</button></p>
 
   return (
     <div className="w-full space-y-8" id="plan-selection">
@@ -70,7 +75,7 @@ export function SubscriptionTiers({
       {/* Billing Selector Toggle Tabs */}
       <div className="flex justify-center">
         <div className="inline-flex p-1 bg-slate-100/80 backdrop-blur-md rounded-2xl border border-slate-200/80">
-          {(['WEEKLY', 'MONTHLY', 'YEARLY'] as BillingCycle[]).map((cycle) => {
+          {(['MONTHLY', 'YEARLY'] as BillingCycle[]).map((cycle) => {
             const isActive = activeCycle === cycle
             return (
               <button
@@ -81,13 +86,9 @@ export function SubscriptionTiers({
                 }`}
               >
                 <span>
-                  {cycle === 'WEEKLY' ? 'Weekly' : cycle === 'MONTHLY' ? 'Monthly' : 'Yearly'}
+                  {cycle === 'MONTHLY' ? 'Monthly' : 'Annual'}
                 </span>
-                {cycle === 'YEARLY' && (
-                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9px] font-extrabold uppercase">
-                    Save 20%
-                  </span>
-                )}
+
               </button>
             )
           })}
@@ -105,8 +106,8 @@ export function SubscriptionTiers({
                 : tier.yearlyPrice
 
           const isFree = price === 0
-          const isFeatured = tier.featuredBadge || tier.name.toLowerCase().includes('ohene') || tier.name.toLowerCase().includes('royal')
-          const isLegend = tier.name.toLowerCase().includes('legend')
+          const isFeatured = tier.name === 'Plus'
+          const isLegend = tier.name === 'Ultra'
           const isProcessing = loading && selectedTierId === tier.id
 
           return (
@@ -139,17 +140,18 @@ export function SubscriptionTiers({
 
                 <div className="flex items-baseline gap-1 pt-2">
                   {isFree ? (
-                    <span className="text-3xl font-black tracking-tight text-slate-900">Free Starter</span>
+                    <span className="text-3xl font-black tracking-tight text-slate-900">Free</span>
                   ) : (
                     <>
                       <span className="text-xs font-bold text-slate-400">GH₵</span>
                       <span className="text-4xl font-black tracking-tight text-slate-900">{price.toFixed(0)}</span>
-                      <span className="text-xs font-bold text-slate-400">/{activeCycle.toLowerCase()}</span>
+                      <span className="text-xs font-bold text-slate-400">/{activeCycle === 'MONTHLY' ? 'month' : 'year'}</span>
                     </>
                   )}
                 </div>
               </div>
 
+              {activeCycle === 'YEARLY' && !isFree && <p className="text-xs">Save GH₵{tier.monthlyPrice * 12 - tier.yearlyPrice} a year. Paid upfront. Allowances refill monthly.</p>}
               {/* Feature Checklist */}
               <div className="space-y-3 pt-2 border-t border-slate-100 flex-grow">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Plan Features</span>
@@ -167,7 +169,7 @@ export function SubscriptionTiers({
               <div className="pt-4 border-t border-slate-100">
                 <Button
                   onClick={() => onSelectTier(tier.id, activeCycle)}
-                  disabled={loading}
+                  disabled={loading || isFree}
                   className={`w-full py-2.5 text-xs font-bold rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 ${
                     isFeatured
                       ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
@@ -176,11 +178,11 @@ export function SubscriptionTiers({
                 >
                   {isProcessing ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" /> Processing...
+                      <LoadingMarker /> Processing...
                     </>
                   ) : (
                     <>
-                      {isFree ? 'Activate Free Plan' : `Subscribe to ${tier.name}`} <ArrowRight className="w-4 h-4" />
+                      {isFree ? 'Included with your shop' : `Subscribe to ${tier.name}`} <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </Button>
@@ -190,6 +192,12 @@ export function SubscriptionTiers({
           )
         })}
       </div>
+      {tiers.some(tier => tier.name === 'Free') && <section className="rounded-2xl border bg-white p-5 text-sm">
+        <h3 className="font-semibold">Extra Fashion Studio credits</h3>
+        <p className="my-2">One shop photo uses 1 credit. A campaign photo uses 4. Purchased credits carry over.</p>
+        <Button disabled={loading} onClick={() => onSelectTier(tiers.find(tier => tier.name === 'Free')!.id, 'MONTHLY', 'photos')}>Buy 4 credits · GH₵10</Button>
+      </section>}
+      <p className="text-sm text-slate-600">Use Trendibot AI to draft descriptions, write customer replies, or plan promotions. Each request uses one message. Market research reports have their own allowance.</p>
     </div>
   )
 }

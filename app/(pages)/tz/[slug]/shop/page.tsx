@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useMemo, useRef, useId } from "react";
 import {
   Star,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import styles from "./Shop.module.css";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/common/ProductCard";
 
@@ -80,6 +82,7 @@ interface Product {
     orderItems: number;
     reviews: number;
   };
+  createdAt?: string;
   isNew?: boolean;
   rating?: number;
   views?: number;
@@ -120,17 +123,17 @@ interface FilterState {
 }
 
 const theme = {
-  "--shop-ink": "#173E35",
-  "--shop-paper": "#F6F5EF",
-  "--shop-line": "#DFE5D7",
-  "--shop-accent": "#DCE99B",
+  "--shop-ink": "#352D34",
+  "--shop-paper": "#FCFAF9",
+  "--shop-line": "#E8DFE5",
+  "--shop-accent": "#D97706",
 } as React.CSSProperties;
 const button =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--shop-line)] bg-white px-3 text-xs font-medium transition hover:bg-[#EAF0DF]";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--shop-line)] bg-white px-3 text-xs font-medium transition hover:bg-[#F5F5F4]";
 const filled =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--shop-ink)] px-4 text-xs font-semibold text-white transition hover:bg-[#285548]";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--shop-ink)] px-4 text-xs font-semibold text-white transition hover:bg-[#292524]";
 const label =
-  "text-[10px] font-semibold uppercase tracking-[0.15em] text-[#75836B]";
+  "text-[10px] font-semibold uppercase tracking-[0.15em] text-[#78716C]";
 const defaultFilters = (range: [number, number]): FilterState => ({
   priceRange: [...range],
   colors: [],
@@ -268,19 +271,18 @@ function FilterPanel({
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
-          <fieldset>
+          <fieldset disabled={currencies.length > 1} className={currencies.length > 1 ? "opacity-50" : undefined}>
             <legend className="mb-3 text-xs font-semibold">
               Price range{" "}
               {currencies.length === 1 && (
-                <span className="font-normal text-[#75836B]">
+                <span className="font-normal text-[#78716C]">
                   · {currencies[0]}
                 </span>
               )}
             </legend>
             {currencies.length > 1 && (
-              <p className="mb-3 text-xs leading-5 text-[#75836B]">
-                Amounts use each product’s listed currency. No currency
-                conversion is applied.
+              <p className="mb-3 text-xs leading-5 text-[#78716C]">
+                Choose a currency in the shop before setting a price range.
               </p>
             )}
             <div className="grid grid-cols-2 gap-3">
@@ -289,7 +291,7 @@ function FilterPanel({
                   key={text}
                   className="rounded-xl border border-[var(--shop-line)] bg-white px-3 py-2"
                 >
-                  <span className="block text-[10px] text-[#75836B]">
+                  <span className="block text-[10px] text-[#78716C]">
                     {text}
                   </span>
                   <input
@@ -328,7 +330,7 @@ function FilterPanel({
                 </label>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-[#75836B]">
+            <p className="mt-2 text-[11px] text-[#78716C]">
               Available range: {range[0].toLocaleString()} –{" "}
               {range[1].toLocaleString()}
             </p>
@@ -347,14 +349,14 @@ function FilterPanel({
                       button,
                       "gap-1.5 px-2.5",
                       draft.colors.includes(color) &&
-                      "border-[#173E35] bg-[#EAF0DF]",
+                      "border-[#1C1917] bg-[#F5F5F4]",
                     )}
                   >
                     <span
                       className="h-3 w-3 rounded-full border border-black/15"
                       style={{
                         backgroundColor:
-                          colorValues[color.toLowerCase()] || "#E1E6D7",
+                          colorValues[color.toLowerCase()] || "#E7E5E4",
                       }}
                     />
                     {color}
@@ -378,7 +380,7 @@ function FilterPanel({
                       button,
                       "min-w-10",
                       draft.sizes.includes(size) &&
-                      "border-[#173E35] bg-[#173E35] text-white hover:bg-[#285548]",
+                      "border-[#1C1917] bg-[#1C1917] text-white hover:bg-[#292524]",
                     )}
                   >
                     {size}
@@ -412,41 +414,13 @@ function FilterPanel({
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, [key]: e.target.checked }))
                     }
-                    className="h-4 w-4 accent-[#173E35]"
+                    className="h-4 w-4 accent-[#1C1917]"
                   />
                 </label>
               ))}
             </div>
           </fieldset>
-          <fieldset>
-            <legend className="mb-3 text-xs font-semibold">
-              Minimum seller rating
-            </legend>
-            <div className="grid grid-cols-4 gap-2">
-              {[null, 4, 3, 2].map((rating) => (
-                <button
-                  key={rating ?? "all"}
-                  type="button"
-                  aria-pressed={draft.rating === rating}
-                  onClick={() => setDraft((prev) => ({ ...prev, rating }))}
-                  className={cn(
-                    button,
-                    "px-1",
-                    draft.rating === rating && "border-[#173E35] bg-[#EAF0DF]",
-                  )}
-                >
-                  {rating ? (
-                    <>
-                      <Star size={12} />
-                      {rating}+
-                    </>
-                  ) : (
-                    "Any"
-                  )}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+
         </div>
         <div className="flex gap-2 border-t border-[var(--shop-line)] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
@@ -477,9 +451,11 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [currency, setCurrency] = useState("");
+  const [visibleCount, setVisibleCount] = useState(24);
   const [sortOption, setSortOption] = useState("featured");
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "large">("grid");
+  const [viewMode, setViewMode] = useState<"grid" | "large">("large");
   const [showFilters, setShowFilters] = useState(false);
   const [quickFilter, setQuickFilter] = useState<
     "all" | "new" | "sale" | "trending"
@@ -492,6 +468,9 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
     setLoading(true);
     setError(null);
     setProfile(null);
+    setCurrency("");
+    setProducts([]);
+    setCategories([]);
     setShowFilters(false);
     setActiveCategory(null);
     setSearchQuery("");
@@ -525,7 +504,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
         if (controller.signal.aborted) return;
         const items = (data.products || []).map((product) => ({
           ...product,
-          isNew: product.isNew || product.tags?.includes("NEW") || false,
+          isNew: !!product.createdAt && Date.now() - new Date(product.createdAt).getTime() >= 0 && Date.now() - new Date(product.createdAt).getTime() < 30 * 86400000,
           rating: product.professional.professionalProfile?.rating ?? 0,
           views: product.viewCount,
           likes: product._count.wishlistItems,
@@ -554,7 +533,10 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
     void load();
     return () => controller.abort();
   }, [slug, retry]);
-  const range = useMemo(() => boundsFor(products), [products]);
+  const scopedProducts = useMemo(() => currency ? products.filter(p => p.currency === currency) : products, [products, currency]);
+  const range = useMemo(() => boundsFor(scopedProducts), [scopedProducts]);
+  useEffect(() => { setFilters(f => ({ ...f, priceRange: [...range] })); }, [range]);
+  useEffect(() => { setVisibleCount(24); }, [activeCategory, searchQuery, quickFilter, filters, sortOption, currency]);
   const currencies = useMemo(
     () => [...new Set(products.map((p) => p.currency))],
     [products],
@@ -569,7 +551,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
   );
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const result = products.filter((product) => {
+    const result = scopedProducts.filter((product) => {
       if (
         activeCategory &&
         !product.categories?.some(
@@ -586,6 +568,9 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
         ![
           product.name,
           product.description,
+          product.material,
+          ...(product.tags || []),
+          ...(product.colors || []),
           ...(product.categories || []).map((c) => c.name),
         ].some((value) => value?.toLowerCase().includes(query))
       )
@@ -596,11 +581,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
         !product.isDiscountActive
       )
         return false;
-      if (
-        quickFilter === "trending" &&
-        !(product.viewCount > 50 || product.soldCount > 10)
-      )
-        return false;
+
       if (filters.inStock && !(product.stockQuantity > 0)) return false;
       if (
         filters.colors.length &&
@@ -624,7 +605,8 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
         priceOf(product) <= filters.priceRange[1]
       );
     });
-    switch (sortOption) {
+    const popularity = (p: Product) => (p.soldCount || 0) * 5 + (p._count.wishlistItems || 0) * 2 + (p.viewCount || 0);
+    switch (quickFilter === "trending" ? "popular" : sortOption) {
       case "price-low":
         result.sort((a, b) => priceOf(a) - priceOf(b));
         break;
@@ -632,7 +614,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
         result.sort((a, b) => priceOf(b) - priceOf(a));
         break;
       case "newest":
-        result.sort((a, b) => Number(!!b.isNew) - Number(!!a.isNew));
+        result.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
         break;
       case "rating":
         result.sort(
@@ -644,15 +626,15 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
       case "popular":
         result.sort(
           (a, b) =>
-            (b.viewCount || 0) +
-            (b.soldCount || 0) -
-            ((a.viewCount || 0) + (a.soldCount || 0)),
+            popularity(b) - popularity(a),
         );
         break;
     }
     return result;
-  }, [products, activeCategory, searchQuery, quickFilter, filters, sortOption]);
+  }, [scopedProducts, activeCategory, searchQuery, quickFilter, filters, sortOption]);
   const reset = () => {
+    setCurrency("");
+    setSortOption("featured");
     setActiveCategory(null);
     setSearchQuery("");
     setQuickFilter("all");
@@ -666,11 +648,13 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
       (category.slug && category.slug.toLowerCase() === activeCategory?.toLowerCase()),
   )?.name;
   const hasFilters =
+    !!currency ||
     !!activeCategory ||
     !!searchQuery.trim() ||
     quickFilter !== "all" ||
     activeCount > 0;
   const chips: { text: string; remove: () => void }[] = [];
+  if (currency) chips.push({ text: currency, remove: () => setCurrency("") });
   if (activeCategory)
     chips.push({
       text: activeCategoryName || activeCategory,
@@ -726,79 +710,30 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
   const displayName =
     profile?.businessName ||
     `${profile?.user.firstName || ""} ${profile?.user.lastName || ""}`.trim();
-  const categoryButton = (category: Category | null, mobile = false) => {
-    const selected = category
-      ? activeCategory === category.slug || activeCategory === category.id
-      : activeCategory === null;
-    return (
-      <button
-        key={category?.id || "all"}
-        type="button"
-        aria-pressed={selected}
-        onClick={() => setActiveCategory(category ? (category.slug || category.id) : null)}
-        className={cn(
-          "flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-left text-xs font-medium transition",
-          mobile ? "shrink-0 border" : "w-full",
-          selected
-            ? "border-[#173E35] bg-[#173E35] text-white"
-            : "border-[var(--shop-line)] bg-white text-[#63745C] hover:bg-[#EAF0DF]",
-        )}
-      >
-        {category?.imageUrl ? (
-          <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-lg">
-            <Image
-              src={category.imageUrl}
-              alt=""
-              fill
-              sizes="28px"
-              className="object-cover"
-            />
-          </span>
-        ) : (
-          <Grid3X3 size={15} className="shrink-0" />
-        )}
-        <span className={cn("min-w-0", !mobile && "flex-1")}>
-          {category?.name || "All pieces"}
-        </span>
-        <span
-          className={cn(
-            "rounded-md px-1.5 py-0.5 text-[10px]",
-            selected
-              ? "bg-white/10 text-[#DCE99B]"
-              : "bg-[#EFF2E8] text-[#75836B]",
-          )}
-        >
-          {category?._count.products ?? products.length}
-        </span>
-      </button>
-    );
-  };
   return (
     <div
       style={theme}
-      className="seller-shop min-h-screen bg-[var(--shop-paper)] font-sans text-[var(--shop-ink)] selection:bg-[#DCE99B]"
+      className="seller-shop pt-[72px] sm:pt-[80px] min-h-screen bg-[var(--shop-paper)] font-sans text-[var(--shop-ink)] selection:bg-amber-100 selection:text-amber-900"
     >
-      <style>{`.seller-shop :is(a,button,input,select):focus-visible{outline:3px solid #8AA65A;outline-offset:3px}.seller-shop dialog::backdrop{background:rgba(14,36,29,.45);backdrop-filter:blur(4px)}`}</style>
+      <style>{`.seller-shop :is(a,button,input,select):focus-visible{outline:3px solid #1C1917;outline-offset:3px}.seller-shop dialog::backdrop{background:rgba(12,10,9,.5);backdrop-filter:blur(4px)}`}</style>
       <main className="mx-auto max-w-[1440px] px-3 pb-12 pt-4 sm:px-5 lg:px-8">
-        {loading ? (
-          <div role="status" aria-label="Loading shop" className="space-y-6">
+        {loading ? <><LoadingMarker /><div role="status" aria-label="Loading shop" className="space-y-6">
             <span className="sr-only">Loading the shop</span>
-            <div className="h-44 animate-pulse rounded-2xl bg-[#E6ECD9] motion-reduce:animate-none" />
-            <div className="h-11 animate-pulse rounded-xl bg-[#E6ECD9] motion-reduce:animate-none" />
+            <div className="h-44 animate-pulse rounded-2xl bg-[#E7E5E4] motion-reduce:animate-none" />
+            <div className="h-11 animate-pulse rounded-xl bg-[#E7E5E4] motion-reduce:animate-none" />
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: 8 }, (_, i) => (
                 <div
                   key={i}
-                  className="aspect-[3/4] animate-pulse rounded-2xl bg-[#E6ECD9] motion-reduce:animate-none"
+                  className="aspect-[3/4] animate-pulse rounded-2xl bg-[#E7E5E4] motion-reduce:animate-none"
                 />
               ))}
             </div>
-          </div>
-        ) : error || !profile ? (
+          </div></> : error || !profile ? (
           <div className="mx-auto flex min-h-[60vh] max-w-sm flex-col items-center justify-center text-center">
-            <Store size={32} className="mb-4 text-[#7B8E67]" />
+            <Store size={32} className="mb-4 text-stone-400" />
             <h1 className="font-serif text-2xl">The shop isn’t available</h1>
-            <p role="alert" className="mt-3 text-sm leading-6 text-[#75836B]">
+            <p role="alert" className="mt-3 text-sm leading-6 text-[#78716C]">
               {error || "We couldn’t find this seller’s shop."}
             </p>
             <div className="mt-5 flex gap-2">
@@ -818,23 +753,23 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
           <>
             <nav
               aria-label="Breadcrumb"
-              className="mb-3 flex items-center gap-2 text-[11px] text-[#75836B]"
+              className="mb-3 flex items-center gap-2 text-[11px] text-[#78716C]"
             >
               <Link
                 href={`/tz/${slug}`}
-                className="flex min-h-8 min-w-0 items-center gap-1.5 hover:text-[#173E35]"
+                className="flex min-h-8 min-w-0 items-center gap-1.5 hover:text-[#1C1917]"
               >
                 <ArrowLeft size={13} />
                 <span className="max-w-[180px] truncate">{displayName}</span>
               </Link>
               <span aria-hidden="true">/</span>
-              <span aria-current="page" className="text-[#173E35]">
+              <span aria-current="page" className="text-[#1C1917]">
                 Shop
               </span>
             </nav>
-            <header className="relative overflow-hidden rounded-[20px] border border-[#D8E1CD] bg-[#E8EEDB]">
-              <div className="grid sm:grid-cols-[1.4fr_0.6fr] lg:grid-cols-[1.6fr_0.65fr]">
-                <div className="flex items-center gap-3 p-4 sm:gap-4 sm:p-5 lg:p-6">
+            <header className={styles.hero}>
+              <div className={styles.heroLayout}>
+                <div className={styles.heroIdentity}>
                   <div className="relative h-12 w-12 shrink-0 self-start overflow-hidden rounded-xl border-2 border-white bg-white shadow-sm sm:h-14 sm:w-14">
                     <Image
                       src={
@@ -852,17 +787,17 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                   <div className="min-w-0 flex-1">
                     <p className={label}>
                       {profile.specialization?.name || "Independent studio"}{" "}
-                      <span className="mx-1 text-[#A0B18A]">/</span> The shop
+                      <span className="mx-1 text-stone-400">/</span> The shop
                     </p>
-                    <h1 className="mt-1.5 break-words font-serif text-2xl leading-tight tracking-tight sm:text-[30px]">
+                    <h1 className={styles.storeName}>
                       {displayName}
                     </h1>
                     {profile.bio && (
-                      <p className="mt-2 line-clamp-2 max-w-lg text-xs leading-5 text-[#64745A]">
+                      <p className="mt-2 line-clamp-2 max-w-lg text-xs leading-5 text-[#57534E]">
                         {profile.bio}
                       </p>
                     )}
-                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#64745A]">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#57534E]">
                       <span>
                         {products.length}{" "}
                         {products.length === 1 ? "piece" : "pieces"} to explore
@@ -870,21 +805,21 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                       {typeof profile.rating === "number" &&
                         (profile.totalReviews || 0) > 0 && (
                           <Link
-                            href={`/tz/${slug}/reviews`}
+                            href={`/tz/${slug}`}
                             className="flex items-center gap-1.5"
                           >
                             <Star
                               size={12}
-                              className="fill-[#829A4B] text-[#829A4B]"
+                              className="fill-amber-400 text-amber-400"
                             />
-                            <strong className="text-[#173E35]">
+                            <strong className="text-[#1C1917]">
                               {profile.rating.toFixed(1)}
                             </strong>
                             <span>({profile.totalReviews} reviews)</span>
                           </Link>
                         )}
                       <Link
-                        className="inline-flex min-h-8 items-center gap-1 font-semibold text-[#173E35]"
+                        className="inline-flex min-h-8 items-center gap-1 font-semibold text-[#1C1917]"
                         href={`/tz/${slug}`}
                       >
                         Meet the maker <ArrowUpRight size={13} />
@@ -892,10 +827,10 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                     </div>
                   </div>
                 </div>
-                <div className="relative hidden min-h-[180px] overflow-hidden bg-[#254D3D] sm:block">
-                  {profile.coverImage || profile.businessImage ? (
+                <div className={styles.cover}>
+                  {profile.coverImage || products[0]?.images[0] || profile.businessImage ? (
                     <Image
-                      src={profile.coverImage || profile.businessImage!}
+                      src={profile.coverImage || products[0]?.images[0] || profile.businessImage!}
                       alt={`${displayName} shop cover`}
                       fill
                       priority
@@ -907,67 +842,43 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                       className="absolute inset-0 flex items-center justify-center"
                       aria-hidden="true"
                     >
-                      <span className="absolute h-44 w-44 rounded-full border border-[#DCE99B]/20" />
-                      <span className="font-serif text-7xl italic text-[#DCE99B]">
+                      <span className="absolute h-44 w-44 rounded-full border border-amber-400/20" />
+                      <span className="font-serif text-7xl italic text-stone-300">
                         {displayName.charAt(0)}
                       </span>
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#102C23]/60 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-stone-950/70 to-transparent" />
                   <p className="absolute bottom-4 left-4 text-[10px] font-medium uppercase tracking-[0.2em] text-white">
                     The studio collection
                   </p>
                 </div>
               </div>
             </header>
-            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[185px_minmax(0,1fr)] xl:grid-cols-[205px_minmax(0,1fr)]">
-              <aside
-                className="sticky top-5 hidden space-y-5 lg:block"
-                aria-label="Shop categories"
-              >
-                <div>
-                  <h2 className={cn(label, "mb-3 px-3")}>
-                    Browse the collection
-                  </h2>
-                  <div className="space-y-1.5">
-                    {categoryButton(null)}
-                    {categories.map((category) => categoryButton(category))}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-[#D8E1CD] bg-[#EAF0DF] p-4">
-                  <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-white/70">
-                    <Store size={16} />
-                  </span>
-                  <h3 className="font-serif text-lg">Behind the pieces.</h3>
-                  <p className="mt-2 text-xs leading-5 text-[#697A5E]">
-                    Explore the portfolio and get to know the studio.
-                  </p>
-                  <Link
-                    className="mt-3 inline-flex min-h-9 items-center gap-1 text-xs font-semibold"
-                    href={`/tz/${slug}`}
-                  >
-                    Visit profile <ArrowUpRight size={14} />
-                  </Link>
-                </div>
-              </aside>
-              <section className="min-w-0" aria-label="Shop products">
-                <div
-                  className="mb-4 flex gap-2 overflow-x-auto pb-2 lg:hidden"
-                  aria-label="Categories"
-                >
-                  {categoryButton(null, true)}
-                  {categories.map((category) => categoryButton(category, true))}
-                </div>
-                <div className="rounded-2xl border border-[var(--shop-line)] bg-white p-3">
+            <div className={styles.storefront}>
+              {categories.length > 1 ? <section className={styles.categorySection} aria-label="Shop by category">
+                <div className={styles.sectionHeading}><div><span>CURATED BY {displayName}</span><h2>Find your kind of style.</h2></div><button type="button" onClick={() => setActiveCategory(null)} className={styles.allCategories} aria-pressed={!activeCategory}>All pieces <span>{products.length}</span><ArrowUpRight size={16}/></button></div>
+                <div className={styles.categoryGrid}>{categories.map(category => {
+                  const categoryProducts = products.filter(product => product.categories?.some(c => c.id === category.id || c.slug === category.slug));
+                  const image = categoryProducts.find(product => product.images?.length)?.images[0];
+                  const selected = activeCategory === (category.slug || category.id);
+                  return <button key={category.id} type="button" className={cn(styles.categoryCard, selected && styles.selectedCategory)} aria-pressed={selected} onClick={() => { setActiveCategory(selected ? null : category.slug || category.id); document.getElementById('seller-pieces')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }}>
+                    <div className={styles.categoryImage}>{image ? <Image src={image} alt="" fill sizes="(max-width: 640px) 45vw, 260px" className="object-cover"/> : <ShoppingBag size={32}/>}<span>{categoryProducts.length} {categoryProducts.length === 1 ? 'piece' : 'pieces'}</span></div>
+                    <div className={styles.categoryCaption}><h3>{category.name}</h3><span>{selected ? <Check size={18}/> : <ArrowUpRight size={18}/>}</span></div>
+                  </button>;
+                })}</div>
+              </section> : <div className={styles.signature}><div><span>THE SIGNATURE COLLECTION</span><h2>{categories[0]?.name || 'Made to be yours'}<em>.</em></h2></div><p>{categories.length === 1 ? 'One collection. Your own way to wear it.' : 'Explore every piece from ' + displayName + '.'}</p><span className={styles.pieceCount}>{products.length} {products.length === 1 ? 'piece' : 'pieces'}</span></div>}
+              <section id="seller-pieces" className={styles.products} aria-label="Shop products">
+                <div className={styles.toolbar}>
                   <div className="flex flex-wrap gap-2">
-                    <label className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg bg-[#F2F4ED] px-3 sm:w-auto sm:flex-1">
-                      <Search size={15} className="shrink-0 text-[#7C8B70]" />
+                    <label className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg bg-[#FAFAF9] px-3 sm:w-auto sm:flex-1">
+                      <Search size={15} className="shrink-0 text-stone-400" />
                       <span className="sr-only">Search products</span>
                       <input
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Find your next favourite…"
-                        className="min-w-0 flex-1 bg-transparent py-2.5 text-xs placeholder:text-[#7C8B70]"
+                        className="min-w-0 flex-1 bg-transparent py-2.5 text-xs placeholder:text-stone-400"
                       />
                       {searchQuery && (
                         <button
@@ -986,13 +897,13 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                       aria-haspopup="dialog"
                       className={cn(
                         button,
-                        activeCount > 0 && "border-[#9BAF7D] bg-[#EAF0DF]",
+                        activeCount > 0 && "border-stone-300 bg-[#F5F5F4]",
                       )}
                     >
                       <SlidersHorizontal size={14} />
                       Filters
                       {activeCount > 0 && (
-                        <span className="rounded bg-[#173E35] px-1.5 py-0.5 text-[10px] text-white">
+                        <span className="rounded bg-[#1C1917] px-1.5 py-0.5 text-[10px] text-white">
                           {activeCount}
                         </span>
                       )}
@@ -1001,10 +912,10 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                       <span className="sr-only">Sort products</span>
                       <select
                         value={sortOption}
-                        onChange={(e) => setSortOption(e.target.value)}
+                        onChange={(e) => { setSortOption(e.target.value); if (quickFilter === "trending") setQuickFilter("all"); }}
                         className="h-10 w-full appearance-none rounded-lg border border-[var(--shop-line)] bg-white pl-3 pr-8 text-xs"
                       >
-                        {sortOptions.map(([value, text]) => (
+                        {sortOptions.filter(([value]) => !value.startsWith("price-") || currencies.length <= 1 || !!currency).map(([value, text]) => (
                           <option key={value} value={value}>
                             {text}
                           </option>
@@ -1016,7 +927,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                       />
                     </label>
                   </div>
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#EDF0E6] pt-2">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E7E5E4] pt-2">
                     <div className="flex min-w-0 gap-1 overflow-x-auto">
                       {quickOptions.map(({ key, title, icon: Icon }) => (
                         <button
@@ -1027,8 +938,8 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                           className={cn(
                             "flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition sm:px-3",
                             quickFilter === key
-                              ? "bg-[#E7EDDA] text-[#173E35]"
-                              : "text-[#78846F] hover:bg-[#F2F4ED]",
+                              ? "bg-[#eedde5] text-[#1C1917]"
+                              : "text-stone-600 hover:bg-[#FAFAF9]",
                           )}
                         >
                           <Icon size={13} />
@@ -1037,7 +948,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                       ))}
                     </div>
                     <div
-                      className="hidden shrink-0 items-center gap-1 border-l border-[#E7ECDD] pl-2 sm:flex"
+                      className="hidden shrink-0 items-center gap-1 border-l border-[#E7E5E4] pl-2 sm:flex"
                       aria-label="Product density"
                     >
                       {(
@@ -1060,8 +971,8 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                           className={cn(
                             "flex h-9 w-9 items-center justify-center rounded-lg",
                             viewMode === key
-                              ? "bg-[#E7EDDA]"
-                              : "text-[#8C9683] hover:bg-[#F2F4ED]",
+                              ? "bg-[#eedde5]"
+                              : "text-stone-400 hover:bg-[#FAFAF9]",
                           )}
                         >
                           <Icon size={15} />
@@ -1078,7 +989,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                         type="button"
                         onClick={chip.remove}
                         aria-label={`Remove ${chip.text} filter`}
-                        className="flex min-h-8 max-w-full items-center gap-1.5 rounded-lg border border-[#DAE3CE] bg-[#EBF0E1] px-2.5 text-[11px]"
+                        className="flex min-h-8 max-w-full items-center gap-1.5 rounded-lg border border-[#E7E5E4] bg-[#F5F5F4] px-2.5 text-[11px]"
                       >
                         <span className="truncate">{chip.text}</span>
                         <X size={11} className="shrink-0" />
@@ -1093,15 +1004,16 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                     </button>
                   </div>
                 )}
+                {currencies.length > 1 && <label className={styles.currency}>Shop by currency<select aria-label="Currency" value={currency} onChange={e => { setCurrency(e.target.value); setSortOption("featured"); }}><option value="">All currencies</option>{currencies.map(value => <option key={value} value={value}>{value}</option>)}</select><span>Select a currency to compare prices.</span></label>}
                 <div className="mb-4 mt-5 flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-serif text-xl sm:text-2xl">
-                    {activeCategoryName || "The collection"}
-                    <span className="text-[#93AA65]">.</span>
+                    {activeCategoryName || (categories.length === 1 ? "Explore the collection" : "All the pieces") }
+                    <span className="text-[#a66c85]">.</span>
                   </h2>
                   <p
                     role="status"
                     aria-live="polite"
-                    className="text-[11px] text-[#7A8771]"
+                    className="text-[11px] text-[#78716C]"
                   >
                     {filteredProducts.length}{" "}
                     {filteredProducts.length === 1 ? "piece" : "pieces"}
@@ -1111,35 +1023,35 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                 {currencies.length > 1 &&
                   (sortOption === "price-low" ||
                     sortOption === "price-high") && (
-                    <p className="mb-3 text-xs text-[#75836B]">
+                    <p className="mb-3 text-xs text-[#78716C]">
                       Sorted by listed amounts; currencies are not converted.
                     </p>
                   )}
                 {filteredProducts.length ? (
                   <div
                     className={cn(
-                      "grid grid-cols-2 gap-x-3 gap-y-5",
+                      styles.productGrid,
                       viewMode === "grid"
-                        ? "sm:grid-cols-3 xl:grid-cols-4"
-                        : "sm:grid-cols-2 xl:grid-cols-3",
+                        ? styles.compactGrid
+                        : styles.editorialGrid,
                     )}
                   >
-                    {filteredProducts.map((product, index) => (
+                    {filteredProducts.slice(0, visibleCount).map((product, index) => (
                       <div
                         key={product.id}
-                        className="min-w-0 overflow-hidden rounded-2xl border border-[var(--shop-line)] bg-white p-1.5 transition-shadow hover:shadow-[0_8px_28px_-16px_rgba(23,62,53,0.35)] sm:p-2"
+                        className={styles.productFrame}
                       >
                         <ProductCard
                           item={product}
                           index={index}
-                          hrefOverride={`/tz/${slug}/shop/${product.slug}`}
+                          hrefOverride={`/tz/${slug}/shop/${product.slug || product.id}`}
                         />
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#CFDBC1] bg-white/50 p-6 text-center">
-                    <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8EEDC]">
+                  <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#D6D3D1] bg-white/50 p-6 text-center">
+                    <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5F5F4]">
                       {products.length ? (
                         <Search size={22} />
                       ) : (
@@ -1153,7 +1065,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                           : "No pieces match your selection."
                         : "This collection is coming soon."}
                     </h3>
-                    <p className="mt-2 max-w-xs text-xs leading-6 text-[#75836B]">
+                    <p className="mt-2 max-w-xs text-xs leading-6 text-[#78716C]">
                       {products.length
                         ? "Try adjusting your filters or search to explore more styles from this shop."
                         : "New pieces will appear here as soon as they are added to the shop."}
@@ -1173,9 +1085,10 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
                     )}
                   </div>
                 )}
+                {filteredProducts.length > visibleCount && <div className={styles.loadMore}><p>Showing {Math.min(visibleCount, filteredProducts.length)} of {filteredProducts.length} pieces</p><button type="button" className={button} onClick={() => setVisibleCount(n => n + 24)}>Discover more pieces <ChevronDown size={14}/></button></div>}
                 <footer className="mt-8 flex items-center justify-center border-t border-[var(--shop-line)] pt-5">
                   <Link
-                    className="inline-flex min-h-10 items-center gap-2 text-xs text-[#6C7D61] hover:text-[#173E35]"
+                    className="inline-flex min-h-10 items-center gap-2 text-xs text-[#78716C] hover:text-[#1C1917]"
                     href={`/tz/${slug}`}
                   >
                     <ArrowLeft size={13} />
@@ -1188,7 +1101,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
               <FilterPanel
                 filters={filters}
                 range={range}
-                currencies={currencies}
+                currencies={currency ? [currency] : currencies}
                 colors={colors}
                 sizes={sizes}
                 onApply={setFilters}

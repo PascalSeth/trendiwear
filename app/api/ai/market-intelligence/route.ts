@@ -1,3 +1,4 @@
+import { withAllowance } from '@/lib/seller-allowances'
 import { type NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -9,7 +10,7 @@ import { generateResearchSuggestions } from "@/lib/ai/market-suggestions";
 import { orchestrateMarketResearch } from "@/lib/ai/market-research-orchestrator";
 import { executeMarketRadar } from "@/lib/ai/market-radar/engine";
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const user = await requireAuth();
     if (!user) {
@@ -1270,7 +1271,7 @@ async function callReasoningAPI(
           Authorization: `Bearer ${deepseekKey.trim()}`,
         },
         body: JSON.stringify({
-          model: "deepseek-reasoner",
+          model: process.env.DEEPSEEK_TEXT_MODEL || "deepseek-flash",
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt },
@@ -1296,7 +1297,7 @@ async function callReasoningAPI(
             Authorization: `Bearer ${deepseekKey.trim()}`,
           },
           body: JSON.stringify({
-            model: "deepseek-chat",
+            model: process.env.DEEPSEEK_TEXT_MODEL || "deepseek-flash", thinking: { type: "disabled" },
             messages: [
               { role: "system", content: systemPrompt },
               { role: "user", content: userPrompt },
@@ -1348,4 +1349,10 @@ async function callReasoningAPI(
     text: generateBuiltInFashionIntelligence(fallbackContext || { action: "whats-selling-now" }),
     engineUsed: "Trendi Fashion Intelligence Engine"
   };
+}
+
+export async function POST(request: NextRequest) {
+  const body = await request.clone().json().catch(() => ({}))
+  const action = String(body.action || '').toLowerCase().replace(/_/g, '-')
+  return withAllowance(action === 'pricing-chat' ? 'messages' : 'reports', () => handlePost(request))
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -12,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 import { 
-  Camera, Loader2, ImageIcon, Link2, Clock, Globe, Bell, BellOff, CheckCircle2,
+  Camera,  ImageIcon, Link2, Clock, Globe, Bell, BellOff, CheckCircle2,
   Plus, Trash2, ChevronDown, ChevronUp, FolderPlus
 } from 'lucide-react'
 import { FaInstagram, FaFacebook, FaXTwitter, FaTiktok, FaYoutube, FaPinterest, FaLinkedin } from 'react-icons/fa6'
@@ -432,7 +433,7 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
                           <div className="absolute inset-0 bg-gradient-to-t from-stone-950/60 to-transparent opacity-60" />
                           <label className="absolute inset-0 bg-stone-950/20 opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center cursor-pointer backdrop-blur-[2px]">
                              <div className="w-16 h-16 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center mb-4 transition-transform duration-500 group-hover:scale-110">
-                               {uploadingImage === 'profile' ? <Loader2 className="animate-spin text-white" /> : <Camera className="text-white" size={24} />}
+                               {uploadingImage === 'profile' ? <LoadingMarker /> : <Camera className="text-white" size={24} />}
                              </div>
                              <span className="text-[10px] font-mono text-white uppercase tracking-[0.2em]">Upload Photo</span>
                              <input type="file" className="hidden" onChange={e => handleImageUpload(e, 'profile')} />
@@ -488,7 +489,7 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
                       <Button onClick={savePersonalInfo} disabled={saving} className="w-full h-20 bg-stone-950 text-white rounded-[2rem] text-xs font-mono uppercase tracking-[0.4em] hover:bg-black transition-all shadow-xl hover:shadow-2xl active:scale-[0.98]">
                          {saving ? (
                            <div className="flex items-center gap-3">
-                             <Loader2 className="animate-spin" size={16} />
+                             <LoadingMarker />
                              <span>Archiving...</span>
                            </div>
                          ) : "Save Changes"}
@@ -509,7 +510,7 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
                      <div className="relative h-64 rounded-3xl overflow-hidden group bg-stone-100 ring-1 ring-stone-900/5">
                         <Image src={businessForm.coverImage || "/default-cover.png"} alt="Cover" fill className="object-cover" />
                         <label className="absolute inset-0 bg-stone-950/40 opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center cursor-pointer">
-                           {uploadingImage === 'cover' ? <Loader2 className="animate-spin text-white mb-2" /> : <ImageIcon className="text-white mb-2" />}
+                           {uploadingImage === 'cover' ? <LoadingMarker /> : <ImageIcon className="text-white mb-2" />}
                            <span className="text-[10px] font-mono text-white uppercase tracking-[0.2em]">Upload Cover Photo</span>
                            <input type="file" className="hidden" onChange={e => handleImageUpload(e, 'cover')} />
                         </label>
@@ -695,7 +696,7 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
                                     ))}
                                     <div className="relative aspect-[3/4] rounded-xl border border-dashed border-stone-300 hover:border-stone-500 transition-colors flex flex-col items-center justify-center cursor-pointer bg-white">
                                       {uploadingImage === 'gallery' ? (
-                                        <Loader2 className="animate-spin text-stone-400" size={16}/>
+                                        <LoadingMarker />
                                       ) : (
                                         <>
                                           <Plus size={16} className="text-stone-300 mb-1"/>
@@ -907,7 +908,7 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
                       <Button onClick={saveBusinessInfo} disabled={saving} className="w-full h-20 bg-stone-950 text-white rounded-[2rem] text-xs font-mono uppercase tracking-[0.4em] hover:bg-black transition-all shadow-xl hover:shadow-2xl active:scale-[0.98]">
                          {saving ? (
                            <div className="flex items-center gap-3">
-                             <Loader2 className="animate-spin" size={16} />
+                             <LoadingMarker />
                              <span>Archiving Registry...</span>
                            </div>
                          ) : "Save Business Settings"}

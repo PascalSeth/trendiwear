@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from 'react'
 import { Minus, Plus, X, ShoppingCart, ArrowLeft, ArrowRight, Package } from 'lucide-react'
 import Link from 'next/link'
@@ -239,7 +240,7 @@ export default function CartPage() {
                   className="w-full h-14 bg-white text-black hover:bg-zinc-100 rounded-2xl text-lg font-bold transition-all hover:scale-[1.02] active:scale-[0.98]"
                   disabled={isProcessing}
                 >
-                  {isProcessing ? 'Processing...' : 'Proceed to Checkout'}
+                  {isProcessing ? <><LoadingMarker />Processing...</> : 'Proceed to Checkout'}
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
                 
