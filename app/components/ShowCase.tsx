@@ -88,6 +88,7 @@ export default function LuxuryShowcase({ initialProducts }: { initialProducts?: 
   const [focused, setFocused] = useState(false);
   const [request, setRequest] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
+  const touchStartX = useRef<number | null>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -181,6 +182,20 @@ export default function LuxuryShowcase({ initialProducts }: { initialProducts?: 
   const selectProduct = (i: number) => {
     setAutoplay(false);
     setCurrentIndex(i);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const diff = touchStartX.current - endX;
+    touchStartX.current = null;
+    if (Math.abs(diff) > 40) {
+      manualMove(diff > 0 ? 1 : -1);
+    }
   };
 
   return (
@@ -279,8 +294,229 @@ export default function LuxuryShowcase({ initialProducts }: { initialProducts?: 
           </div>
         </div>
 
-        {/* ── MAIN CONTENT GRID ── */}
-        <div className="relative z-10 grid min-w-0 grid-cols-1 lg:grid-cols-[auto_minmax(0,0.82fr)_minmax(0,1.08fr)_minmax(300px,0.92fr)] items-stretch">
+        {/* ── MOBILE COMPACT LUXURY HERO (< lg) ── */}
+        <div className="relative z-10 flex flex-col gap-3 p-3.5 sm:p-4 lg:hidden">
+          {/* Row 1: Compact Editorial Header */}
+          <div className="flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[9px] font-mono font-semibold uppercase tracking-[0.18em] text-rose-200/90">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-300 shadow-[0_0_8px_rgba(253,164,175,0.95)]" />
+                <span>Featured Drop</span>
+              </div>
+              <h2 className="mt-0.5 font-serif text-[22px] sm:text-2xl font-normal leading-tight tracking-tight text-white">
+                Styles for{' '}
+                <em className="italic text-transparent bg-clip-text bg-gradient-to-r from-rose-100 via-rose-200 to-white">
+                  Every
+                </em>{' '}
+                Vibe
+              </h2>
+            </div>
+            <Link
+              href="/shopping"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md transition-colors"
+            >
+              <span>Shop All</span>
+              <ArrowRight size={11} />
+            </Link>
+          </div>
+
+          {/* Row 2: Swipeable Spotlight Product Stage (~255px tall) */}
+          <div
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="relative h-[250px] sm:h-[290px] w-full overflow-hidden rounded-[20px] border border-white/20 bg-gradient-to-b from-[#6B1D2F]/55 via-[#2B0913]/85 to-[#120307] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.7)]"
+          >
+            {/* Soft Studio Overhead Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-8 left-1/2 h-[65%] w-[80%] -translate-x-1/2 opacity-70 blur-2xl"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 0%, rgba(255, 228, 232, 0.32) 0%, rgba(244, 114, 142, 0.14) 50%, transparent 80%)',
+              }}
+            />
+
+            {loading ? (
+              <Skeleton className="absolute inset-0 bg-white/10" />
+            ) : product ? (
+              <>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={`mobile-${product.id}`}
+                    initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.98 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative h-full w-full p-3 pb-16"
+                  >
+                    <Image
+                      src={product.image}
+                      alt={product.name}
+                      fill
+                      priority
+                      sizes="(max-width: 640px) 92vw, 600px"
+                      className="object-contain object-center drop-shadow-[0_18px_28px_rgba(0,0,0,0.7)]"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+
+                {/* Bottom Gradient Scrim for Crisp Text Legibility */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#0D0205] via-[#0D0205]/80 to-transparent"
+                />
+
+                {/* Top Overlay: Badge + Wishlist */}
+                <div className="absolute inset-x-2.5 top-2.5 z-20 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#1B060C]/75 px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-rose-100 backdrop-blur-md">
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-300" />
+                    <span className="max-w-[120px] truncate">{product.badge || product.category}</span>
+                  </span>
+                  <WishlistButton
+                    key={`m-wish-${product.id}`}
+                    productId={product.id}
+                    variant="inline"
+                    size="sm"
+                    className="!grid !h-8 !w-8 !shrink-0 !place-items-center !rounded-full !border !border-white/25 !bg-[#1B060C]/70 !text-white backdrop-blur-md hover:!bg-[#7F1D32]"
+                  />
+                </div>
+
+                {/* Left / Right Tap Chevrons */}
+                {products.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => manualMove(-1)}
+                      aria-label="Previous product"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md active:scale-95"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => manualMove(1)}
+                      aria-label="Next product"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md active:scale-95"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </>
+                )}
+
+                {/* Bottom Product Info Overlay */}
+                <div className="absolute inset-x-3 bottom-2.5 z-20 flex items-end justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[10px] text-rose-200/90">
+                      <span className="relative h-4 w-4 shrink-0 overflow-hidden rounded-full border border-white/30 bg-white/10">
+                        <Image src={product.sellerImage} alt="" fill sizes="16px" className="object-cover" />
+                      </span>
+                      <span className="truncate font-medium">{product.seller}</span>
+                      {product.rating > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-white/90 shrink-0">
+                          <Star size={9} className="fill-rose-300 text-rose-300" />
+                          {product.rating.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-0.5 truncate font-serif text-base sm:text-lg text-white">
+                      {product.name}
+                    </h3>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-lg sm:text-xl font-bold tracking-tight text-white tabular-nums leading-none">
+                      <span className="mr-0.5 text-[10px] font-medium text-rose-200">
+                        {product.currency}
+                      </span>
+                      {product.price.toFixed(0)}
+                    </div>
+                    <span className="text-[9px] font-mono text-white/55 tabular-nums">
+                      {formatCount(index + 1)}/{formatCount(products.length)}
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="grid h-full place-items-center px-6 text-center text-xs text-rose-100/75">
+                {error ? (
+                  <button
+                    type="button"
+                    onClick={() => setRequest((n) => n + 1)}
+                    className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#6B1D2F]"
+                  >
+                    Try again
+                  </button>
+                ) : (
+                  'Featured pieces will appear here.'
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Row 3: Compact Primary CTA + Thumbnail Rail */}
+          {product && !loading && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <AddToCartButton
+                    key={`m-cart-${product.id}`}
+                    productId={product.id}
+                    variant="primary"
+                    className="!flex !min-h-10 !w-full !items-center !justify-center !gap-2 !rounded-full !border-0 !bg-white !px-4 !py-2 !text-xs !font-bold !text-[#6B1D2F] !shadow-[0_10px_24px_-8px_rgba(255,255,255,0.4)]"
+                  />
+                </div>
+                {product.sellerUrl ? (
+                  <Link
+                    href={product.sellerUrl}
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full border border-white/20 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md"
+                  >
+                    <span>Store</span>
+                    <ArrowUpRight size={13} />
+                  </Link>
+                ) : (
+                  <Link
+                    href="/discover"
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full border border-white/20 bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-md"
+                  >
+                    <span>Discover</span>
+                  </Link>
+                )}
+              </div>
+
+              {/* Sleek Thumbnail Strip + Progress */}
+              {products.length > 1 && (
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto">
+                    {previews.map(({ item, i }) => (
+                      <button
+                        type="button"
+                        key={`m-thumb-${item.id}`}
+                        aria-label={`Show ${item.name}`}
+                        aria-current={i === index ? 'true' : undefined}
+                        onClick={() => selectProduct(i)}
+                        className={`relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border transition-all ${
+                          i === index
+                            ? 'border-rose-300 ring-1 ring-rose-300/60 scale-105 opacity-100'
+                            : 'border-white/15 opacity-55'
+                        }`}
+                      >
+                        <Image src={item.image} alt="" fill sizes="32px" className="object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                  <Link
+                    href="/discover"
+                    className="text-[11px] font-medium text-rose-200/85 hover:text-white shrink-0"
+                  >
+                    Explore looks →
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ── MAIN DESKTOP CONTENT GRID (lg+) ── */}
+        <div className="relative z-10 hidden lg:grid min-w-0 lg:grid-cols-[auto_minmax(0,0.82fr)_minmax(0,1.08fr)_minmax(300px,0.92fr)] items-stretch">
           {/* ── 1. LEFT VERTICAL THUMBNAIL RAIL + VERTICAL TITLE ── */}
           <div className="hidden lg:flex items-center gap-2.5 py-5 pl-4 pr-2">
             {products.length > 1 && !loading && (
