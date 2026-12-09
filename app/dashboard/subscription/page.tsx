@@ -1,30 +1,61 @@
 'use client'
 
-import { useLoadingOverlay } from '@/app/components/LoadingOverlay';
-import { useState } from 'react'
+import { useLoadingOverlay } from '@/app/components/LoadingOverlay'
+import { useCallback, useState } from 'react'
 import { SubscriptionTiers } from '@/components/subscription/SubscriptionTiers'
-import { CurrentSubscriptionStatus } from '@/components/subscription/CurrentSubscriptionStatus'
-import { AlertCircle, HelpCircle, ShieldCheck, CheckCircle2 } from 'lucide-react'
+import {
+  CurrentSubscriptionStatus,
+  type MembershipSummary,
+} from '@/components/subscription/CurrentSubscriptionStatus'
+import { AlertCircle, ShieldCheck, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
+
+const BILLING_FAQS = [
+  {
+    q: 'How do plan changes work?',
+    a: 'Paid plans are prepaid for 1 month or 12 months. When your current paid period ends, you can choose Free, Plus, or Ultra for your next period.',
+  },
+  {
+    q: 'What happens when a paid plan ends?',
+    a: 'Your shop automatically returns to the Free plan (15 active listings). You will not be auto-charged, and you can still take orders and bookings.',
+  },
+  {
+    q: 'How do AI allowances work?',
+    a: 'Trendibot messages and included Fashion Studio credits refill each month (even on annual plans). Free includes 1 one-time welcome market report; Plus and Ultra refill monthly.',
+  },
+  {
+    q: 'What payment methods are accepted?',
+    a: 'Paystack supports Mobile Money (MTN MoMo, Telecel Cash, AT Money), cards, and bank transfers.',
+  },
+]
 
 export default function SubscriptionPage() {
   const [loading, setLoading] = useState(false)
   useLoadingOverlay(loading)
   const [selectedTierId, setSelectedTierId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [membership, setMembership] = useState<MembershipSummary | null>(null)
 
-  const handleSelectTier = async (tierId: string, billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY', purchase?: 'photos') => {
+  const handleMembershipLoaded = useCallback((summary: MembershipSummary) => {
+    setMembership(summary)
+  }, [])
+
+  const handleSelectTier = async (
+    tierId: string,
+    billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY',
+    purchase?: 'photos'
+  ) => {
     setLoading(true)
     setSelectedTierId(tierId)
     setError(null)
 
     try {
-      // Directly initialize Paystack payment without setting status to INACTIVE beforehand
       const paymentResponse = await fetch('/api/subscriptions/pay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          tierId, purchase,
+          tierId,
+          purchase,
           billingCycle,
           callbackUrl: `${window.location.origin}/dashboard/subscription/payment-complete`,
         }),
@@ -53,41 +84,40 @@ export default function SubscriptionPage() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-6 p-4 sm:p-6 font-sans">
-      
-      {/* EXECUTIVE HEADER BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="flex h-2 w-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">Seller Membership &amp; Access</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Subscription &amp; Plans
-          </h1>
-          <p className="text-xs font-medium text-slate-500 mt-1">
-            Manage your store membership tier, active trial status, feature permissions, and billing cycles.
-          </p>
-        </div>
-      </div>
+    <div className="w-full max-w-6xl mx-auto space-y-6 p-4 sm:p-6 font-sans">
+      {/* Compact Header */}
+      <header className="space-y-1">
+        <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#2563EB] font-semibold">
+          Studio Membership
+        </p>
+        <h1 className="font-serif text-2xl sm:text-3xl font-normal text-stone-950 tracking-tight">
+          Subscription &amp; Plans
+        </h1>
+        <p className="text-xs text-stone-500 max-w-xl">
+          View your active plan allowances, buy extra Fashion Studio credits, or pay for a monthly
+          or annual plan via Paystack.
+        </p>
+      </header>
 
-      {/* Error Banner if any */}
+      {/* Error Banner */}
       {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 text-rose-800 text-xs font-medium">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+        <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2.5 text-red-800 text-xs font-medium">
+          <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Current Subscription & Trial Status */}
-      <CurrentSubscriptionStatus />
+      {/* Current Membership & Usage */}
+      <CurrentSubscriptionStatus onLoaded={handleMembershipLoaded} />
 
-      {/* Subscription Tiers Grid */}
-      <div className="space-y-4 pt-4">
-        <div className="text-center max-w-xl mx-auto space-y-1">
-          <h2 className="text-xl font-black text-slate-900 tracking-tight">Select Membership Plan</h2>
-          <p className="text-xs font-medium text-slate-500">
-            Choose a plan that suits your business scale. Monthly allowances also apply to annual plans.
+      {/* Plans Section */}
+      <section className="space-y-4 pt-2">
+        <div className="text-center max-w-lg mx-auto space-y-1">
+          <h2 className="font-serif text-xl sm:text-2xl font-normal text-stone-950">
+            Choose a plan for your studio
+          </h2>
+          <p className="text-xs text-stone-500">
+            Prepaid monthly or annual access — no surprise auto-renewals.
           </p>
         </div>
 
@@ -95,50 +125,43 @@ export default function SubscriptionPage() {
           onSelectTier={handleSelectTier}
           loading={loading}
           selectedTierId={selectedTierId}
+          currentPlanName={membership?.planName}
+          paidThroughDate={membership?.currentSubscription?.nextRenewalDate ?? null}
         />
-      </div>
+      </section>
 
-      {/* Billing FAQ Grid */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6 mt-8">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
-          <HelpCircle className="w-5 h-5 text-indigo-600" />
-          <h3 className="text-base font-bold text-slate-900">Frequently Asked Billing Questions</h3>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[
-            { q: "Can I switch plans anytime?", a: "Choose your next plan when your current paid period ends." },
-            { q: "What happens when a paid plan ends?", a: "Your shop returns to Free. You can keep taking orders and bookings." },
-            { q: "What payment methods are supported?", a: "We support Mobile Money (MTN MoMo, Telecel Cash, AT Money), Cards, and Bank Transfers via Paystack." },
-            { q: "Is my payment safe?", a: "All transactions are encrypted and processed securely by Paystack. No sensitive card or pin details are stored on our servers." }
-          ].map((item, i) => (
-            <div key={i} className="space-y-1 bg-slate-50 p-4 rounded-xl border border-slate-200/60">
-              <h4 className="text-xs font-bold text-slate-900">{item.q}</h4>
-              <p className="text-xs font-medium text-slate-500 leading-relaxed">{item.a}</p>
+      {/* Compact Billing FAQ */}
+      <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+        <h3 className="text-sm font-semibold text-stone-950">How billing works</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {BILLING_FAQS.map((item) => (
+            <div
+              key={item.q}
+              className="rounded-xl border border-stone-200/70 bg-[#F8FAFC] p-4 space-y-1"
+            >
+              <h4 className="text-xs font-semibold text-stone-900">{item.q}</h4>
+              <p className="text-xs text-stone-500 leading-relaxed">{item.a}</p>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* Protection Policy Banner */}
-      <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      {/* Velvet Wine Billing Policy Bar */}
+      <section className="rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#2563EB] p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-indigo-400 text-xs font-bold">
-            <ShieldCheck className="w-4 h-4" /> Transparent Billing Policy
+          <div className="flex items-center gap-1.5 text-sky-200 text-[11px] font-mono uppercase tracking-[0.16em]">
+            <ShieldCheck className="w-3.5 h-3.5" /> Prepaid &amp; transparent
           </div>
-          <h3 className="text-lg font-black text-white tracking-tight">Protected &amp; Encrypted Membership</h3>
-          <p className="text-xs text-slate-400 max-w-xl">
-            No hidden setup fees. Instant activation upon Paystack verification, and protected escrow.
+          <h3 className="font-serif text-lg font-normal">Pay once for the period you choose</h3>
+          <p className="text-xs text-sky-100/80 max-w-lg">
+            No hidden setup fees and no automatic card charges. Plans activate right after Paystack
+            confirmation.
           </p>
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Cancel Anytime
-          </span>
-        </div>
-      </div>
-
+        <span className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white shrink-0">
+          <CheckCircle2 className="w-3.5 h-3.5 text-sky-200" /> No auto-charges
+        </span>
+      </section>
     </div>
   )
 }

@@ -24,7 +24,7 @@ export async function fulfillOrder(orderId: string, charge: TransactionVerifyRes
       const product = await tx.product.findUniqueOrThrow({ where: { id: productId } })
       const available = product.stockQuantity + (product.isPreorder ? product.preorderLimit || 0 : 0)
       if (available < quantity) throw new UnfulfillablePaymentError('Stock is no longer available')
-      await tx.product.update({ where: { id: productId }, data: { stockQuantity: { decrement: quantity } } })
+      await tx.product.update({ where: { id: productId }, data: { stockQuantity: { decrement: quantity }, soldCount: { increment: quantity } } })
     }
     for (let index = 0; index < sellerIds.length; index++) {
       const professionalId = sellerIds[index]

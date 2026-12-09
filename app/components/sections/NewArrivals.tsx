@@ -36,7 +36,7 @@ type ClothingItem = {
     lastName: string;
     professionalProfile?: {
       businessName: string;
-      businessImage: string;
+      businessImage?: string;
       rating: number;
       totalReviews: number;
       isVerified?: boolean;
@@ -77,7 +77,7 @@ function NewArrivals() {
               lastName: string;
               professionalProfile?: {
                 businessName: string;
-                businessImage: string;
+                businessImage?: string;
                 rating: number;
                 totalReviews: number;
                 isVerified?: boolean;
@@ -111,7 +111,7 @@ function NewArrivals() {
             isNew: false, // Card will calculate based on createdAt
             createdAt: product.createdAt,
             sellerName,
-            sellerProfilePicUrl: product.professional.professionalProfile?.businessImage || '/placeholder-avatar.jpg',
+            sellerProfilePicUrl: (product.professional as { image?: string | null }).image || '/placeholder-avatar.jpg',
             isVerified: product.professional.professionalProfile?.isVerified || false,
             isTrendiZip: sellerName === 'TrendiZip',
             category: product.categories?.[0]?.name || "Fashion",

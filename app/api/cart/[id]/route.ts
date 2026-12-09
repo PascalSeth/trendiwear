@@ -10,10 +10,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json()
     const { quantity } = body
 
-    console.log(`[cart.[id].PUT] Attempting to update cart item: ${id} to quantity: ${quantity} for user: ${user.id}`)
-
-    if (quantity < 1) {
-      return NextResponse.json({ error: "Quantity must be at least 1" }, { status: 400 })
+    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      return NextResponse.json({ error: "Quantity must be an integer between 1 and 99" }, { status: 400 })
     }
 
     const cartItem = await prisma.cartItem.findUnique({
@@ -22,16 +20,18 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     })
 
     if (!cartItem) {
-      console.log(`[cart.[id].PUT] Cart item ${id} not found in DB.`)
       return NextResponse.json({ error: "Cart item not found" }, { status: 404 })
     }
 
     if (cartItem.userId !== user.id) {
-       console.log(`[cart.[id].PUT] Cart item ${id} belongs to user ${cartItem.userId}, but requested by user ${user.id}.`)
-       return NextResponse.json({ error: "Unauthorized access to cart item" }, { status: 403 })
+      return NextResponse.json({ error: "Unauthorized access to cart item" }, { status: 403 })
     }
 
-    if (cartItem.product.stockQuantity < quantity) {
+    if (!cartItem.product.isActive) {
+      return NextResponse.json({ error: "Product is no longer available" }, { status: 400 })
+    }
+
+    if (!cartItem.product.isPreorder && cartItem.product.stockQuantity < quantity) {
       return NextResponse.json({ error: "Insufficient stock" }, { status: 400 })
     }
 

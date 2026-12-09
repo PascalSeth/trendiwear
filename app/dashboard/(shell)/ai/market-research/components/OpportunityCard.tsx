@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import {
   Bookmark,
   ChevronRight,
@@ -71,12 +72,7 @@ export function OpportunityCard({
       <div>
         <div className="relative h-44 sm:h-48 w-full overflow-hidden bg-muted">
           {thumbnailUrl ? (
-            <img
-              src={thumbnailUrl}
-              alt={title}
-              className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
-              loading="lazy"
-            />
+            <Image src={thumbnailUrl} alt={title} fill unoptimized sizes="(min-width: 640px) 33vw, 100vw" className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out" />
           ) : (
             <div className="h-full w-full bg-gradient-to-br from-primary/15 via-muted to-primary/5 flex items-center justify-center">
               <span className="text-xs font-semibold text-muted-foreground">{category}</span>

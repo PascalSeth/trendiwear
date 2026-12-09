@@ -7,11 +7,11 @@ import Link from "next/link";
 import {
   Calendar, Video, 
   BarChart3, Users, PackageCheck, CheckSquare,
-  Target, Copy, MessageCircle, Sparkles,
+  Target, Copy, MessageCircle, Layers as StudioHighlightIcon,
   ShoppingBag, AlertTriangle, ShieldCheck,
   CheckCircle2, Circle,
   Smartphone, Volume2, Heart, Bookmark, Sliders,
-  Wand2, ChevronLeft, CheckCheck, Tag,
+  Aperture as StudioLensIcon, ChevronLeft, CheckCheck, Tag,
   ChevronDown, ChevronUp, Flame
 } from "lucide-react";
 import { toast } from "sonner";
@@ -603,13 +603,13 @@ export default function LaunchPlannerPage() {
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
                 Collection Launch Planner
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/10 text-amber-300 text-[10px] font-extrabold border border-amber-400/30 uppercase tracking-wider">
-                  <Sparkles size={11} className="text-amber-400" /> AI Co-Pilot
+                  <StudioHighlightIcon size={11} className="text-amber-400" /> AI Co-Pilot
                 </span>
               </h1>
 
               {/* TrendiBot Dialogue Assessment Bubble */}
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md text-xs text-slate-300 max-w-xl">
-                <Sparkles size={13} className="text-amber-400 shrink-0" />
+                <StudioHighlightIcon size={13} className="text-amber-400 shrink-0" />
                 <p className="truncate text-[11px] sm:text-xs">
                   <strong className="text-white font-bold">TrendiBot:</strong> Drop strategy calibrated for{" "}
                   <span className="text-amber-300 font-bold">{collectionName || "New Capsule"}</span> — targeting{" "}
@@ -667,7 +667,7 @@ export default function LaunchPlannerPage() {
                 </>
               ) : (
                 <>
-                  <Wand2 size={15} className="text-slate-950" />
+                  <StudioLensIcon size={15} className="text-slate-950" />
                   Recalculate AI Strategy
                 </>
               )}
@@ -1105,7 +1105,7 @@ export default function LaunchPlannerPage() {
         <div className="bg-white p-1 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-1 overflow-x-auto scrollbar-hide">
           {[
             { id: "simulator", label: "Social Content Simulator", icon: Smartphone },
-            { id: "runway", label: "Hero Products Runway", icon: Sparkles },
+            { id: "runway", label: "Hero Products Runway", icon: StudioHighlightIcon },
             { id: "calendar", label: "30-Day Launch Calendar", icon: Calendar },
             { id: "checklist", label: `Readiness Checklist (${readinessScore}%)`, icon: CheckSquare },
             { id: "telemetry", label: "Live Telemetry & Triggers", icon: BarChart3 },

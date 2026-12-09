@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { mapErrorToResponse } from "@/lib/api-utils";
 import { generateImageWithOpenAI } from "@/lib/ai/provider";
 
 // --- Authentic Afrocentric High-Fashion & Editorial Image Bank ---
@@ -119,21 +120,8 @@ function buildAIPromptForEvent(eventName: string, keywords: string, index: numbe
 
 export async function POST(request: NextRequest) {
   try {
-    const isSecretPass = request.headers.get("x-secret-pass") === "internal-reseed-2026";
-    let user: { id?: string; role: string } | null = null;
-    if (!isSecretPass) {
-      user = await requireAuth();
-      const allowedRoles = ["ADMIN", "SUPER_ADMIN"];
-      if (!allowedRoles.includes(user.role)) {
-        return NextResponse.json(
-          { error: "Only super admins or admins can generate trend inspirations" },
-          { status: 403 }
-        );
-      }
-    }
-
-    const firstAdmin = await prisma.user.findFirst({ where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } } });
-    const stylistId = user?.id || firstAdmin?.id || "system-admin";
+    const user = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+    const stylistId = user.id;
 
     const accessKey = process.env.UNSPLASH_ACCESS_KEY;
     const body = await request.json().catch(() => ({}));
@@ -421,26 +409,15 @@ export async function POST(request: NextRequest) {
       outfits: createdOutfits,
     });
   } catch (error: unknown) {
-    console.error("[Admin Trend Generator Error]", error);
-    const errObj = error as { message?: string };
-    return NextResponse.json(
-      { error: errObj?.message || "Failed to generate trend inspirations" },
-      { status: 500 }
-    );
+    const { status, message } = mapErrorToResponse(error, { route: 'admin.trends.generate-inspirations.POST' });
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
 // --- RESET / DELETE ALL GENERATED TREND INSPIRATIONS ---
 export async function DELETE(request: NextRequest) {
   try {
-    const user = await requireAuth();
-    const allowedRoles = ["ADMIN", "SUPER_ADMIN"];
-    if (!allowedRoles.includes(user.role)) {
-      return NextResponse.json(
-        { error: "Only super admins or admins can reset trend inspirations" },
-        { status: 403 }
-      );
-    }
+    await requireRole(["ADMIN", "SUPER_ADMIN"]);
 
     const { searchParams } = new URL(request.url);
     const eventId = searchParams.get("eventId");
@@ -460,11 +437,7 @@ export async function DELETE(request: NextRequest) {
       countDeleted: deleted.count,
     });
   } catch (error: unknown) {
-    console.error("[Admin Trend Reset Error]", error);
-    const errObj = error as { message?: string };
-    return NextResponse.json(
-      { error: errObj?.message || "Failed to reset trend inspirations" },
-      { status: 500 }
-    );
+    const { status, message } = mapErrorToResponse(error, { route: 'admin.trends.generate-inspirations.DELETE' });
+    return NextResponse.json({ error: message }, { status });
   }
 }

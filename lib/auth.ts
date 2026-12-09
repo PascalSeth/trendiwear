@@ -27,7 +27,6 @@ export async function getCurrentUser() {
         include: {
           socialMedia: true,
           documents: true,
-          store: true,
           deliveryZones: true,
           specialization: true,
           subscription: {
@@ -48,7 +47,10 @@ export async function getCurrentUser() {
     },
   })
 
-  return user
+  if (!user) return null
+  const { password: _password, ...safeUser } = user
+  void _password
+  return safeUser
 }
 
 import { headers, cookies } from "next/headers"

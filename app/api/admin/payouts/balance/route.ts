@@ -1,20 +1,17 @@
 import { NextResponse } from 'next/server'
-import { requireAuth } from '@/lib/auth'
+import { requireRole } from '@/lib/auth'
+import { mapErrorToResponse } from '@/lib/api-utils'
 import { checkBalance } from '@/lib/paystack'
 
 export async function GET() {
   try {
-    const user = await requireAuth()
-    if (!['ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-    }
+    await requireRole(['ADMIN', 'SUPER_ADMIN'])
 
     const balanceData = await checkBalance()
-    
-    return NextResponse.json(balanceData)
 
+    return NextResponse.json(balanceData)
   } catch (error: unknown) {
-    console.error('[Admin-Balance] GET Error:', error)
-    return NextResponse.json({ error: (error as Error).message || 'Internal Server Error' }, { status: 500 })
+    const { status, message } = mapErrorToResponse(error, { route: 'admin.payouts.balance.GET' })
+    return NextResponse.json({ error: message }, { status })
   }
 }

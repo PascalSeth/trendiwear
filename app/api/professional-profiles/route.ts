@@ -7,6 +7,7 @@ import { createTransferRecipient, validateGhanaPhone, PAYSTACK_CONFIG } from '@/
 import { mapErrorToResponse } from '@/lib/api-utils'
 import type { CreateTransferRecipientPayload } from '@/lib/paystack'
 import type { Prisma } from "@prisma/client"
+import bcrypt from "bcryptjs"
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,8 +27,10 @@ export async function GET(request: NextRequest) {
           id: true,
           userId: true,
           businessName: true,
-          businessImage: true,
+          coverImage: true,
           galleryImages: true,
+          interiorImages: true,
+          workingHours: true,
           portfolioCollections: true,
           experience: true,
           bio: true,
@@ -41,8 +44,7 @@ export async function GET(request: NextRequest) {
             select: {
               firstName: true,
               lastName: true,
-              profileImage: true,
-              email: true,
+              image: true,
               _count: {
                 select: {
                   products: true,
@@ -108,8 +110,10 @@ export async function GET(request: NextRequest) {
           id: true,
           userId: true,
           businessName: true,
-          businessImage: true,
+          coverImage: true,
           galleryImages: true,
+          interiorImages: true,
+          workingHours: true,
           portfolioCollections: true,
           specializationId: true,
           experience: true,
@@ -134,7 +138,7 @@ export async function GET(request: NextRequest) {
               id: true,
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
               email: true,
               role: true,
               products: {
@@ -179,7 +183,6 @@ export async function GET(request: NextRequest) {
             },
           },
           socialMedia: true,
-          store: true,
           deliveryZones: true,
         },
         orderBy: { createdAt: "desc" },
@@ -197,7 +200,7 @@ export async function GET(request: NextRequest) {
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             email: true,
             products: {
               where: { isActive: true },
@@ -219,7 +222,6 @@ export async function GET(request: NextRequest) {
           },
         },
         socialMedia: true,
-        store: true,
         deliveryZones: true,
         portfolioCollections: true,
       },
@@ -239,9 +241,44 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     console.log("[professional-profiles:POST] Registration started");
-    const user = await requireAuth()
-    console.log("[professional-profiles:POST] Authenticated user:", { id: user.id, email: user.email });
     const body = await request.json()
+    const session = await getServerSession(authOptions)
+
+    let user: { id: string; email: string; role: string }
+    if (session?.user?.id && session.user.email) {
+      user = { id: session.user.id, email: session.user.email, role: session.user.role }
+    } else if (body.email && body.password && body.name) {
+      // Direct professional signup: create the unified User account in one step
+      const normalizedEmail = String(body.email).trim().toLowerCase()
+      const existingEmailUser = await prisma.user.findUnique({ where: { email: normalizedEmail } })
+      if (existingEmailUser) {
+        return NextResponse.json(
+          { error: 'An account with this email already exists. Please sign in to open your studio.' },
+          { status: 409 }
+        )
+      }
+      const hashedPassword = await bcrypt.hash(String(body.password), 12)
+      const fullName = String(body.name).trim()
+      const parts = fullName.split(/\s+/)
+      const createdUser = await prisma.user.create({
+        data: {
+          email: normalizedEmail,
+          password: hashedPassword,
+          name: fullName,
+          firstName: parts[0] || fullName,
+          lastName: parts.slice(1).join(' '),
+          phone: body.phone ? String(body.phone).trim() : null,
+          image: body.image || body.businessImage || null,
+          role: 'PROFESSIONAL',
+          emailVerified: new Date(),
+        },
+        select: { id: true, email: true, role: true },
+      })
+      user = createdUser
+    } else {
+      user = await requireAuth()
+    }
+    console.log("[professional-profiles:POST] Active user:", { id: user.id, email: user.email });
 
     const existingProfile = await prisma.professionalProfile.findUnique({
       where: { userId: user.id },
@@ -249,6 +286,7 @@ export async function POST(request: NextRequest) {
 
     const {
       businessName,
+      image,
       businessImage,
       coverImage,
       specializationId,
@@ -256,6 +294,8 @@ export async function POST(request: NextRequest) {
       bio,
       portfolioUrl,
       galleryImages,
+      interiorImages,
+      workingHours,
       spotlightVideoUrl,
       latitude,
       longitude,
@@ -266,6 +306,7 @@ export async function POST(request: NextRequest) {
       isActive,
     }: {
       businessName: string
+      image?: string
       businessImage?: string
       coverImage?: string
       specializationId: string
@@ -273,6 +314,8 @@ export async function POST(request: NextRequest) {
       bio?: string
       portfolioUrl?: string
       galleryImages?: string[]
+      interiorImages?: string[]
+      workingHours?: string
       spotlightVideoUrl?: string
       latitude?: number
       longitude?: number
@@ -282,6 +325,8 @@ export async function POST(request: NextRequest) {
       socialMedia?: Prisma.SocialMediaCreateWithoutProfessionalInput[]
       isActive?: boolean
     } = body
+
+    const unifiedPhoto = image || businessImage || undefined
 
     const activeType = typeof specializationId === "string" && await prisma.professionalType.findFirst({
       where: { id: specializationId, isActive: true },
@@ -305,7 +350,6 @@ export async function POST(request: NextRequest) {
         where: { userId: user.id },
         data: {
           businessName,
-          businessImage,
           coverImage,
           // Generate slug if none exists
           ...(businessName && !existingProfile.slug && { slug: businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') }),
@@ -314,6 +358,8 @@ export async function POST(request: NextRequest) {
           bio,
           portfolioUrl,
           galleryImages,
+          ...(interiorImages !== undefined && { interiorImages }),
+          ...(workingHours !== undefined && { workingHours }),
           spotlightVideoUrl,
           ...(latitude != null && { latitude }),
           ...(longitude != null && { longitude }),
@@ -328,7 +374,7 @@ export async function POST(request: NextRequest) {
         },
         include: {
           user: {
-            select: { firstName: true, lastName: true, email: true },
+            select: { firstName: true, lastName: true, email: true, image: true },
           },
           socialMedia: true,
         },
@@ -341,13 +387,14 @@ export async function POST(request: NextRequest) {
           userId: user.id,
           businessName,
           slug: businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-          businessImage,
           coverImage,
           specializationId,
           experience,
           bio,
           portfolioUrl,
           galleryImages,
+          ...(interiorImages !== undefined && { interiorImages }),
+          ...(workingHours !== undefined && { workingHours }),
           spotlightVideoUrl,
           ...(latitude != null && { latitude }),
           ...(longitude != null && { longitude }),
@@ -358,21 +405,26 @@ export async function POST(request: NextRequest) {
         },
         include: {
           user: {
-            select: { firstName: true, lastName: true, email: true },
+            select: { firstName: true, lastName: true, email: true, image: true },
           },
           socialMedia: true,
         },
       })
       console.log("[professional-profiles:POST] Profile created successfully:", profile.id);
-
-
     }
 
-    // Only update user role if this is a new profile
-    if (!existingProfile) {
+    // Sync unified single profile photo (User.image) and upgrade CUSTOMER -> PROFESSIONAL
+    const userUpdates: { role?: 'PROFESSIONAL'; image?: string } = {}
+    if (!existingProfile && user.role === "CUSTOMER") {
+      userUpdates.role = "PROFESSIONAL"
+    }
+    if (unifiedPhoto) {
+      userUpdates.image = unifiedPhoto
+    }
+    if (Object.keys(userUpdates).length > 0) {
       await prisma.user.update({
         where: { id: user.id },
-        data: { role: "PROFESSIONAL" },
+        data: userUpdates,
       })
     }
 

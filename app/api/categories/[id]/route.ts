@@ -62,7 +62,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 totalReviews: true,
               },
@@ -121,7 +121,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 professionalProfile: {
                   select: {
                     businessName: true,
-                    businessImage: true,
+                    
                     rating: true,
                     totalReviews: true,
                   },

@@ -19,7 +19,7 @@ async function getBlog(slugOrId: string) {
         select: {
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           professionalProfile: {
             select: {
               businessName: true,
@@ -77,7 +77,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         select: {
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           professionalProfile: { select: { businessName: true } },
         },
       },

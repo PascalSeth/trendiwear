@@ -34,8 +34,38 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized or no items for this professional in this order" }, { status: 403 })
     }
 
+    if (order.paymentStatus !== "PAID") {
+      return NextResponse.json({ error: "Cannot dispatch an unpaid order" }, { status: 400 })
+    }
+
+    if (["CANCELLED", "REFUNDED", "DELIVERED"].includes(order.status)) {
+      return NextResponse.json({ error: `Cannot dispatch an order in ${order.status} state` }, { status: 400 })
+    }
+
+    const parsedFee =
+      manualDeliveryFee !== undefined && manualDeliveryFee !== null && manualDeliveryFee !== ""
+        ? Number(manualDeliveryFee)
+        : 0
+    if (!Number.isFinite(parsedFee) || parsedFee < 0) {
+      return NextResponse.json({ error: "Invalid manualDeliveryFee" }, { status: 400 })
+    }
+
     // 2. Perform Targeted Updates in a Transaction
     const result = await prisma.$transaction(async (tx) => {
+      const existingConfirmation = await tx.deliveryConfirmation.findUnique({
+        where: {
+          orderId_professionalId: {
+            orderId,
+            professionalId: user.id
+          }
+        },
+        select: { customerConfirmed: true }
+      })
+
+      if (existingConfirmation?.customerConfirmed) {
+        throw Object.assign(new Error("Delivery has already been confirmed by the customer"), { status: 409 })
+      }
+
       // A. Update specific OrderItems
       await tx.orderItem.updateMany({
         where: { 
@@ -44,7 +74,7 @@ export async function POST(
         },
         data: { 
           status: "READY_FOR_DELIVERY",
-          deliveryFee: manualDeliveryFee ? parseFloat(manualDeliveryFee.toString()) : 0
+          deliveryFee: parsedFee
         }
       })
 
@@ -71,9 +101,6 @@ export async function POST(
           riderPhone,
           trackingNumber,
           status: "PENDING",
-           // Reset customer confirmation if it was already confirmed but re-dispatched
-          customerConfirmed: false,
-          confirmedAt: null
         }
       })
 
@@ -103,7 +130,7 @@ export async function POST(
         orderId: order.id,
         riderName,
         riderPhone,
-        deliveryPrice: parseFloat(manualDeliveryFee?.toString() || "0"),
+        deliveryPrice: parsedFee,
         trackingNumber: trackingNumber || undefined,
         sellerName,
         items: order.items.map(item => ({ name: item.product.name, quantity: item.quantity })),

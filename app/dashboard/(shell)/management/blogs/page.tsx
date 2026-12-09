@@ -2,25 +2,22 @@
 
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState, useEffect, useRef } from 'react'
-import { 
-  Plus, 
-  Pencil, 
-  Trash2, 
-  Eye, 
-  EyeOff, 
-  Star, 
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Eye,
+  EyeOff,
+  Star,
   StarOff,
   Search,
   FileText,
   Image as ImageIcon,
   X,
   Save,
-  
-  Upload
+  Upload,
 } from 'lucide-react'
 import Image from 'next/image'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -68,7 +65,7 @@ interface Blog {
   author: {
     firstName: string
     lastName: string
-    profileImage: string | null
+    image: string | null
     professionalProfile?: {
       businessName: string | null
     }
@@ -150,27 +147,27 @@ export default function BlogsManagement() {
   }
 
   const handleTitleChange = (title: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       title,
-      slug: selectedBlog ? prev.slug : generateSlug(title)
+      slug: selectedBlog ? prev.slug : generateSlug(title),
     }))
   }
 
   const handleAddTag = () => {
     if (tagInput.trim() && !formData.tags.includes(tagInput.trim())) {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
-        tags: [...prev.tags, tagInput.trim()]
+        tags: [...prev.tags, tagInput.trim()],
       }))
       setTagInput('')
     }
   }
 
   const handleRemoveTag = (tagToRemove: string) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      tags: prev.tags.filter(tag => tag !== tagToRemove)
+      tags: prev.tags.filter((tag) => tag !== tagToRemove),
     }))
   }
 
@@ -208,12 +205,10 @@ export default function BlogsManagement() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      // Validate file type
       if (!file.type.startsWith('image/')) {
         toast.error('Please select an image file')
         return
       }
-      // Validate file size (max 5MB)
       if (file.size > 5 * 1024 * 1024) {
         toast.error('Image must be less than 5MB')
         return
@@ -224,14 +219,14 @@ export default function BlogsManagement() {
   }
 
   const uploadImage = async (file: File): Promise<string> => {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('bucket', 'images')
-    formData.append('folder', 'blogs')
+    const uploadForm = new FormData()
+    uploadForm.append('file', file)
+    uploadForm.append('bucket', 'images')
+    uploadForm.append('folder', 'blogs')
 
     const res = await fetch('/api/upload', {
       method: 'POST',
-      body: formData,
+      body: uploadForm,
     })
 
     if (!res.ok) {
@@ -251,10 +246,9 @@ export default function BlogsManagement() {
 
     try {
       setSaving(true)
-      
+
       let imageUrl = formData.imageUrl
-      
-      // Upload new image if selected
+
       if (imageFile) {
         setUploading(true)
         try {
@@ -266,7 +260,7 @@ export default function BlogsManagement() {
           setUploading(false)
         }
       }
-      
+
       const url = selectedBlog ? `/api/blogs/${selectedBlog.id}` : '/api/blogs'
       const method = selectedBlog ? 'PUT' : 'POST'
 
@@ -351,9 +345,10 @@ export default function BlogsManagement() {
     }
   }
 
-  const filteredBlogs = blogs.filter(blog =>
-    blog.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    blog.excerpt?.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredBlogs = blogs.filter(
+    (blog) =>
+      blog.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      blog.excerpt?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   const formatDate = (date: string) => {
@@ -366,249 +361,341 @@ export default function BlogsManagement() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-96">
+      <div className="w-full max-w-7xl mx-auto p-3.5 sm:p-6 space-y-5">
         <LoadingMarker />
+        <div className="h-28 rounded-3xl bg-white border border-slate-200/80 animate-pulse" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className={`h-28 rounded-3xl animate-pulse ${
+                i === 0 ? 'bg-slate-200/70' : 'bg-white border border-slate-200/80'
+              }`}
+            />
+          ))}
+        </div>
+        <div className="h-72 rounded-3xl bg-white border border-slate-200/80 animate-pulse" />
       </div>
     )
   }
 
+  const publishedCount = blogs.filter((b) => b.isPublished).length
+  const draftsCount = blogs.length - publishedCount
+  const featuredCount = blogs.filter((b) => b.isFeatured).length
+
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-5 p-3 sm:p-5 font-sans">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Official Blog</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Create and manage TrendiZip official blog posts
+    <div className="w-full max-w-7xl mx-auto p-3.5 sm:p-6 space-y-5 pb-8 font-sans">
+      {/* Header Banner */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_10px_32px_-18px_rgba(37,99,235,0.16)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#2563EB]/[0.07] blur-3xl"
+        />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#2563EB]">
+              Editorial Desk
+            </p>
+            <h1 className="font-serif text-xl sm:text-2xl text-slate-900 tracking-tight mt-0.5">
+              Official Blog
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Create, publish, and feature TrendiZip official fashion stories and editorial spotlights.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openCreateDialog}
+            className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_10px_24px_-8px_rgba(37,99,235,0.6)] transition-all self-start sm:self-center cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>New Blog Post</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Bento KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="relative overflow-hidden rounded-3xl border border-blue-500/25 bg-gradient-to-br from-[#081226] via-[#132C6E] to-[#2563EB] p-4 sm:p-5 text-white shadow-[0_18px_40px_-18px_rgba(37,99,235,0.55)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-sky-400/25 blur-2xl"
+          />
+          <div className="relative z-10 flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sky-200/90">
+              Total Posts
+            </span>
+            <FileText className="h-4 w-4 text-sky-200" />
+          </div>
+          <p className="relative z-10 mt-2 text-2xl sm:text-3xl font-bold tabular-nums">
+            {blogs.length}
+          </p>
+          <p className="relative z-10 text-[11px] text-sky-100/80 mt-1 tabular-nums">
+            {publishedCount} live · {draftsCount} draft
           </p>
         </div>
-        <Button onClick={openCreateDialog} className="h-8 sm:h-9 text-xs font-semibold px-3 sm:px-3.5 rounded-lg flex items-center gap-1.5 self-start sm:self-auto">
-          <Plus className="h-3.5 w-3.5" />
-          New Blog Post
-        </Button>
-      </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Total Posts</span>
-            <FileText className="h-3.5 w-3.5 text-slate-400" />
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Published
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <Eye className="h-4 w-4" />
+            </span>
           </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-slate-900">{blogs.length}</div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {publishedCount}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Visible to readers</p>
         </div>
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Published</span>
-            <Eye className="h-3.5 w-3.5 text-slate-400" />
+
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Drafts
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <EyeOff className="h-4 w-4" />
+            </span>
           </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-emerald-600">
-            {blogs.filter(b => b.isPublished).length}
-          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {draftsCount}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Unpublished drafts</p>
         </div>
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Drafts</span>
-            <EyeOff className="h-3.5 w-3.5 text-slate-400" />
+
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Featured
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <Star className="h-4 w-4" />
+            </span>
           </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-amber-600">
-            {blogs.filter(b => !b.isPublished).length}
-          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {featuredCount}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Highlighted stories</p>
         </div>
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Featured</span>
-            <Star className="h-3.5 w-3.5 text-slate-400" />
-          </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-indigo-600">
-            {blogs.filter(b => b.isFeatured).length}
-          </div>
-        </div>
-      </div>
+      </section>
 
       {/* Search and Table */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-3 sm:p-4 border-b border-slate-100">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input
-                placeholder="Search blogs..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 sm:h-9 pl-8 text-xs rounded-lg border-slate-200"
-              />
-            </div>
+      <section className="rounded-3xl border border-slate-200/80 bg-white shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              placeholder="Search blog posts..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9 pl-9 text-xs rounded-full border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
+            />
           </div>
+          <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+            {filteredBlogs.length} {filteredBlogs.length === 1 ? 'post' : 'posts'}
+          </span>
         </div>
-        <div>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="h-9 text-[10px] font-mono uppercase bg-slate-50/70 border-b border-slate-200">
-                  <TableHead className="w-[300px] text-[10px] py-2 px-3 sm:px-4">Title</TableHead>
-                  <TableHead className="text-[10px] py-2 px-3 sm:px-4">Category</TableHead>
-                  <TableHead className="text-[10px] py-2 px-3 sm:px-4">Status</TableHead>
-                  <TableHead className="text-[10px] py-2 px-3 sm:px-4">Views</TableHead>
-                  <TableHead className="text-[10px] py-2 px-3 sm:px-4">Created</TableHead>
-                  <TableHead className="text-right text-[10px] py-2 px-3 sm:px-4">Actions</TableHead>
+
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="text-[10px] font-mono uppercase tracking-wider bg-[#F8FAFC] border-b border-slate-200/80">
+                <TableHead className="w-[320px] text-[10px] py-3 px-4 text-slate-500 font-semibold">
+                  Title
+                </TableHead>
+                <TableHead className="text-[10px] py-3 px-4 text-slate-500 font-semibold">
+                  Category
+                </TableHead>
+                <TableHead className="text-[10px] py-3 px-4 text-slate-500 font-semibold">
+                  Status
+                </TableHead>
+                <TableHead className="text-[10px] py-3 px-4 text-slate-500 font-semibold">
+                  Views
+                </TableHead>
+                <TableHead className="text-[10px] py-3 px-4 text-slate-500 font-semibold">
+                  Created
+                </TableHead>
+                <TableHead className="text-right text-[10px] py-3 px-4 text-slate-500 font-semibold">
+                  Actions
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredBlogs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-12 text-xs text-slate-400">
+                    No blog posts found
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredBlogs.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-xs text-slate-400">
-                      No blog posts found
+              ) : (
+                filteredBlogs.map((blog) => (
+                  <TableRow key={blog.id} className="text-xs hover:bg-[#F8FAFC]/80 transition-colors">
+                    <TableCell className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        {blog.imageUrl ? (
+                          <Image
+                            src={blog.imageUrl}
+                            alt={blog.title}
+                            width={36}
+                            height={36}
+                            className="w-9 h-9 rounded-xl object-cover border border-slate-200/80 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-xl bg-[#F8FAFC] flex items-center justify-center border border-slate-200/80 shrink-0">
+                            <ImageIcon className="h-4 w-4 text-slate-400" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 line-clamp-1">{blog.title}</p>
+                          <p className="text-[11px] text-slate-400 line-clamp-1">
+                            {blog.excerpt || 'No excerpt'}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-3 px-4">
+                      {blog.category ? (
+                        <span className="inline-flex items-center rounded-full bg-[#EFF6FF] border border-blue-200/70 px-2.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+                          {BLOG_CATEGORIES.find((c) => c.value === blog.category)?.label ||
+                            blog.category}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-3 px-4">
+                      <div className="flex items-center gap-1.5">
+                        {blog.isPublished ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-semibold px-2.5 py-0.5">
+                            Published
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-[#F8FAFC] text-slate-600 border border-slate-200/80 text-[10px] font-semibold px-2.5 py-0.5">
+                            Draft
+                          </span>
+                        )}
+                        {blog.isFeatured && (
+                          <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-3 px-4 font-mono text-[11px] text-slate-700 tabular-nums">
+                      {blog.viewCount.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="py-3 px-4 text-[11px] font-mono text-slate-500 tabular-nums">
+                      {formatDate(blog.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-right py-3 px-4">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          className="h-8 w-8 rounded-full inline-flex items-center justify-center text-slate-500 hover:text-[#2563EB] hover:bg-[#EFF6FF] transition-colors cursor-pointer"
+                          onClick={() => togglePublish(blog)}
+                          title={blog.isPublished ? 'Unpublish' : 'Publish'}
+                        >
+                          {blog.isPublished ? (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="h-8 w-8 rounded-full inline-flex items-center justify-center text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                          onClick={() => toggleFeatured(blog)}
+                          title={blog.isFeatured ? 'Unfeature' : 'Feature'}
+                        >
+                          {blog.isFeatured ? (
+                            <StarOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <Star className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="h-8 w-8 rounded-full inline-flex items-center justify-center text-slate-500 hover:text-[#2563EB] hover:bg-[#EFF6FF] transition-colors cursor-pointer"
+                          onClick={() => openEditDialog(blog)}
+                          title="Edit"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openDeleteDialog(blog)}
+                          className="h-8 w-8 rounded-full inline-flex items-center justify-center text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  filteredBlogs.map((blog) => (
-                    <TableRow key={blog.id} className="text-xs hover:bg-slate-50/50">
-                      <TableCell className="py-2 sm:py-2.5 px-3 sm:px-4">
-                        <div className="flex items-center gap-2.5">
-                          {blog.imageUrl ? (
-                            <Image
-                              src={blog.imageUrl}
-                              alt={blog.title}
-                              width={32}
-                              height={32}
-                              className="w-8 h-8 rounded-md object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-8 h-8 rounded-md bg-slate-100 flex items-center justify-center border border-slate-200 shrink-0">
-                              <ImageIcon className="h-3.5 w-3.5 text-slate-400" />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-900 line-clamp-1">{blog.title}</p>
-                            <p className="text-[10px] text-slate-400 line-clamp-1">
-                              {blog.excerpt || 'No excerpt'}
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-2 sm:py-2.5 px-3 sm:px-4">
-                        {blog.category ? (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
-                            {BLOG_CATEGORIES.find(c => c.value === blog.category)?.label || blog.category}
-                          </Badge>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="py-2 sm:py-2.5 px-3 sm:px-4">
-                        <div className="flex items-center gap-1.5">
-                          {blog.isPublished ? (
-                            <Badge className="bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200 text-[10px] px-1.5 py-0">
-                              Published
-                            </Badge>
-                          ) : (
-                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Draft</Badge>
-                          )}
-                          {blog.isFeatured && (
-                            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-2 sm:py-2.5 px-3 sm:px-4 font-mono text-[11px]">{blog.viewCount.toLocaleString()}</TableCell>
-                      <TableCell className="py-2 sm:py-2.5 px-3 sm:px-4 text-[11px] text-slate-500">{formatDate(blog.createdAt)}</TableCell>
-                      <TableCell className="text-right py-2 sm:py-2.5 px-3 sm:px-4">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => togglePublish(blog)}
-                            title={blog.isPublished ? 'Unpublish' : 'Publish'}
-                          >
-                            {blog.isPublished ? (
-                              <EyeOff className="h-3.5 w-3.5" />
-                            ) : (
-                              <Eye className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => toggleFeatured(blog)}
-                            title={blog.isFeatured ? 'Unfeature' : 'Feature'}
-                          >
-                            {blog.isFeatured ? (
-                              <StarOff className="h-3.5 w-3.5" />
-                            ) : (
-                              <Star className="h-3.5 w-3.5" />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(blog)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDeleteDialog(blog)}
-                            className="text-red-600 hover:text-red-700"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </div>
-      </div>
+      </section>
 
-      {/* Create/Edit Dialog */}
+      {/* Sapphire-Header Create/Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {selectedBlog ? 'Edit Blog Post' : 'Create New Blog Post'}
-            </DialogTitle>
-            <DialogDescription>
-              {selectedBlog
-                ? 'Update your blog post details below.'
-                : 'Create a new official TrendiZip blog post.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-6 py-4">
-            {/* Title */}
-            <div className="grid gap-2">
-              <Label htmlFor="title">Title *</Label>
-              <Input
-                id="title"
-                value={formData.title}
-                onChange={(e) => handleTitleChange(e.target.value)}
-                placeholder="Enter blog title"
-              />
-            </div>
-
-            {/* Slug */}
-            <div className="grid gap-2">
-              <Label htmlFor="slug">Slug *</Label>
-              <Input
-                id="slug"
-                value={formData.slug}
-                onChange={(e) => setFormData(prev => ({ ...prev, slug: e.target.value }))}
-                placeholder="blog-post-url-slug"
-              />
-              <p className="text-xs text-muted-foreground">
-                URL: /blog/{formData.slug || 'your-slug'}
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col rounded-3xl border-slate-200 p-0 overflow-hidden bg-white [&>button]:text-white/80 [&>button]:hover:text-white">
+          <div className="bg-gradient-to-br from-[#081226] via-[#132C6E] to-[#2563EB] p-5 sm:p-6 text-white shrink-0">
+            <DialogHeader className="text-left space-y-1">
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sky-200">
+                Editorial Composer
               </p>
+              <DialogTitle className="font-serif text-xl font-normal text-white">
+                {selectedBlog ? 'Edit Blog Post' : 'Create New Blog Post'}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-sky-100/85">
+                {selectedBlog
+                  ? 'Update your blog post details below.'
+                  : 'Create a new official TrendiZip blog post.'}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <div className="overflow-y-auto p-5 sm:p-6 space-y-5">
+            {/* Title & Slug */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="title" className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                  Title *
+                </Label>
+                <Input
+                  id="title"
+                  value={formData.title}
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="Enter blog title"
+                  className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="slug" className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                  Slug *
+                </Label>
+                <Input
+                  id="slug"
+                  value={formData.slug}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, slug: e.target.value }))}
+                  placeholder="blog-post-url-slug"
+                  className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
+                />
+                <p className="text-[11px] font-mono text-slate-400">
+                  URL: /blog/{formData.slug || 'your-slug'}
+                </p>
+              </div>
             </div>
 
             {/* Cover Image */}
-            <div className="grid gap-2">
-              <Label>Cover Image</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                Cover Image
+              </Label>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -618,7 +705,7 @@ export default function BlogsManagement() {
               />
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/50 transition-colors"
+                className="border-2 border-dashed border-slate-200 rounded-2xl bg-[#F8FAFC] p-6 cursor-pointer hover:border-[#2563EB] hover:bg-[#EFF6FF]/40 transition-colors"
               >
                 {imagePreview ? (
                   <div className="relative">
@@ -627,7 +714,7 @@ export default function BlogsManagement() {
                       alt="Preview"
                       width={800}
                       height={400}
-                      className="w-full h-48 object-cover rounded-lg"
+                      className="w-full h-48 object-cover rounded-xl"
                     />
                     <button
                       type="button"
@@ -635,30 +722,26 @@ export default function BlogsManagement() {
                         e.stopPropagation()
                         setImageFile(null)
                         setImagePreview(null)
-                        setFormData(prev => ({ ...prev, imageUrl: '' }))
+                        setFormData((prev) => ({ ...prev, imageUrl: '' }))
                       }}
-                      className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+                      className="absolute top-2 right-2 p-1.5 bg-rose-600 text-white rounded-full hover:bg-rose-700 cursor-pointer"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
-                    <p className="text-center text-sm text-muted-foreground mt-2">
-                      Click to change image
-                    </p>
+                    <p className="text-center text-xs text-slate-500 mt-2">Click to change image</p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-2">
-                    <Upload className="h-10 w-10 text-gray-400" />
-                    <p className="text-sm text-muted-foreground">
-                      Click to upload cover image
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      PNG, JPG, WEBP up to 5MB
-                    </p>
+                    <div className="h-11 w-11 rounded-2xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+                      <Upload className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-700">Click to upload cover image</p>
+                    <p className="text-[11px] text-slate-400">PNG, JPG, WEBP up to 5MB</p>
                   </div>
                 )}
               </div>
               {uploading && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
                   <LoadingMarker />
                   Uploading image...
                 </div>
@@ -666,18 +749,20 @@ export default function BlogsManagement() {
             </div>
 
             {/* Category */}
-            <div className="grid gap-2">
-              <Label>Category</Label>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                Category
+              </Label>
               <Select
                 value={formData.category}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
+                onValueChange={(value) => setFormData((prev) => ({ ...prev, category: value }))}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white">
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
                   {BLOG_CATEGORIES.map((category) => (
-                    <SelectItem key={category.value} value={category.value}>
+                    <SelectItem key={category.value} value={category.value} className="text-xs">
                       {category.label}
                     </SelectItem>
                   ))}
@@ -686,131 +771,174 @@ export default function BlogsManagement() {
             </div>
 
             {/* Excerpt */}
-            <div className="grid gap-2">
-              <Label htmlFor="excerpt">Excerpt</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="excerpt" className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                Excerpt
+              </Label>
               <Textarea
                 id="excerpt"
                 value={formData.excerpt}
-                onChange={(e) => setFormData(prev => ({ ...prev, excerpt: e.target.value }))}
+                onChange={(e) => setFormData((prev) => ({ ...prev, excerpt: e.target.value }))}
                 placeholder="Brief summary of the blog post..."
                 rows={2}
+                className="text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
               />
             </div>
 
             {/* Content */}
-            <div className="grid gap-2">
-              <Label htmlFor="content">Content *</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="content" className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                Content *
+              </Label>
               <Textarea
                 id="content"
                 value={formData.content}
-                onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
+                onChange={(e) => setFormData((prev) => ({ ...prev, content: e.target.value }))}
                 placeholder="Write your blog content here..."
-                rows={10}
+                rows={8}
+                className="text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
               />
             </div>
 
             {/* Tags */}
-            <div className="grid gap-2">
-              <Label>Tags</Label>
+            <div className="space-y-2">
+              <Label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                Tags
+              </Label>
               <div className="flex gap-2">
                 <Input
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
                   placeholder="Add a tag"
+                  className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
                 />
-                <Button type="button" variant="outline" onClick={handleAddTag}>
+                <button
+                  type="button"
+                  onClick={handleAddTag}
+                  className="h-9 px-4 rounded-full border border-slate-200 bg-white hover:bg-[#EFF6FF] hover:text-[#2563EB] hover:border-blue-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                >
                   Add
-                </Button>
+                </button>
               </div>
               {formData.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-2">
+                <div className="flex flex-wrap gap-1.5 pt-1">
                   {formData.tags.map((tag) => (
-                    <Badge key={tag} variant="secondary" className="flex items-center gap-1">
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] border border-blue-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]"
+                    >
                       {tag}
                       <button
                         type="button"
                         onClick={() => handleRemoveTag(tag)}
-                        className="hover:text-red-600"
+                        className="hover:text-rose-600 cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                       </button>
-                    </Badge>
+                    </span>
                   ))}
                 </div>
               )}
             </div>
 
             {/* Publish & Feature Toggles */}
-            <div className="flex items-center justify-between gap-4 border-t pt-4">
-              <div className="flex items-center gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-[#F8FAFC] px-4 py-3">
+                <Label htmlFor="isPublished" className="text-xs font-semibold text-slate-800">
+                  Publish immediately
+                </Label>
                 <Switch
                   id="isPublished"
                   checked={formData.isPublished}
                   onCheckedChange={(checked) =>
-                    setFormData(prev => ({ ...prev, isPublished: checked }))
+                    setFormData((prev) => ({ ...prev, isPublished: checked }))
                   }
                 />
-                <Label htmlFor="isPublished">Publish immediately</Label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-[#F8FAFC] px-4 py-3">
+                <Label htmlFor="isFeatured" className="text-xs font-semibold text-slate-800">
+                  Featured post
+                </Label>
                 <Switch
                   id="isFeatured"
                   checked={formData.isFeatured}
                   onCheckedChange={(checked) =>
-                    setFormData(prev => ({ ...prev, isFeatured: checked }))
+                    setFormData((prev) => ({ ...prev, isFeatured: checked }))
                   }
                 />
-                <Label htmlFor="isFeatured">Featured post</Label>
               </div>
             </div>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+          <DialogFooter className="p-5 sm:px-6 border-t border-slate-100 bg-white shrink-0 flex gap-2 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setIsDialogOpen(false)}
+              className="h-10 px-5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+            >
               Cancel
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="h-10 px-6 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
               {saving ? (
                 <>
                   <LoadingMarker />
-                  Saving...
+                  <span>Saving...</span>
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4 mr-2" />
-                  {selectedBlog ? 'Update' : 'Create'} Post
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{selectedBlog ? 'Update' : 'Create'} Post</span>
                 </>
               )}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Blog Post</DialogTitle>
-            <DialogDescription>
+        <DialogContent className="sm:max-w-sm rounded-3xl border-slate-200 p-6 bg-white">
+          <DialogHeader className="text-left space-y-2">
+            <div className="h-10 w-10 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center">
+              <Trash2 className="h-4 w-4" />
+            </div>
+            <DialogTitle className="font-serif text-xl font-normal text-slate-900">
+              Delete Blog Post
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 leading-relaxed">
               Are you sure you want to delete &quot;{selectedBlog?.title}&quot;? This action cannot
               be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+          <DialogFooter className="gap-2 sm:gap-2 pt-3">
+            <button
+              type="button"
+              onClick={() => setIsDeleteDialogOpen(false)}
+              className="flex-1 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+            >
               Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={saving}>
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={saving}
+              className="flex-1 h-10 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
               {saving ? (
                 <>
                   <LoadingMarker />
-                  Deleting...
+                  <span>Deleting...</span>
                 </>
               ) : (
                 'Delete'
               )}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

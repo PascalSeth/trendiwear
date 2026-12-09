@@ -122,6 +122,9 @@ export async function POST(request: NextRequest) {
     }
 
     const bookingDateTime = new Date(bookingDate)
+    if (!bookingDate || Number.isNaN(bookingDateTime.getTime())) {
+      return NextResponse.json({ error: "Invalid booking date." }, { status: 400 })
+    }
     const tomorrow = startOfDay(addDays(new Date(), 1))
 
     // 1. Enforce "No same-day bookings"

@@ -2,7 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldAlert, CheckCircle2, ChevronDown, ChevronUp, CreditCard, Package, ArrowRight, X, BadgeCheck, Check } from 'lucide-react';
+import {
+  ShieldCheck,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
+  Package,
+  ArrowRight,
+  X,
+  Check,
+} from 'lucide-react';
 import Link from 'next/link';
 
 interface SetupGuideProps {
@@ -19,31 +28,30 @@ export default function SetupGuide({
   const steps = [
     {
       id: 'store',
-      title: 'Add Your First Item',
-      description: 'Upload a product or create a service to start building your catalogue.',
-      icon: <Package className="w-5 h-5" />,
+      title: 'Add your first item',
+      description: 'List a product or service so buyers can shop your studio.',
+      icon: Package,
       isCompleted: hasProductsOrServices,
-      actionText: 'Add Product/Service',
-      actionUrl: '/dashboard/catalogue/products',
+      actionText: 'Add product',
+      actionUrl: '/dashboard/catalogue/products/add-product',
     },
     {
       id: 'payment',
-      title: 'Configure Payouts',
-      description: 'Set up your mobile money credentials so you can receive earnings directly.',
-      icon: <CreditCard className="w-5 h-5" />,
+      title: 'Set up MoMo payouts',
+      description: 'Connect Mobile Money to withdraw earnings directly.',
+      icon: CreditCard,
       isCompleted: paymentSetupComplete,
-      actionText: 'Setup Payments',
-      actionUrl: '/dashboard/settings', // Will prompt user to switch to Payments tab
+      actionText: 'Configure payouts',
+      actionUrl: '/settings',
     },
     {
       id: 'verification',
-      title: 'Get Verified',
-      description: 'Request a verified badge to increase trust and gain 40% more visibility in search.',
-      icon: <ShieldAlert className="w-5 h-5" />,
+      title: 'Verify your studio',
+      description: 'Earn a verified badge to build buyer trust.',
+      icon: ShieldCheck,
       isCompleted: isVerified,
-      actionText: 'Verify Now',
+      actionText: 'Verify now',
       actionUrl: '/dashboard/settings?tab=verification',
-      isExternal: false,
     },
   ];
 
@@ -51,153 +59,148 @@ export default function SetupGuide({
   const progressPercentage = Math.round((completedCount / steps.length) * 100);
   const isAllComplete = completedCount === steps.length;
 
-  // By default, expand if there are remaining steps, collapse if 100% complete.
   const [isExpanded, setIsExpanded] = useState(!isAllComplete);
-  // Optional: let user dismiss it completely if they want
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {
-    // If they just completed the last step while on this page
     if (isAllComplete && isExpanded) {
-      setTimeout(() => setIsExpanded(false), 3000);
+      const t = setTimeout(() => setIsExpanded(false), 3000);
+      return () => clearTimeout(t);
     }
   }, [isAllComplete, isExpanded]);
 
-  if (isDismissed) return null;
+  if (isDismissed || isAllComplete) return null;
 
   return (
-    <div className="animate-in fade-in slide-in-from-top-4 duration-700 w-full mb-8">
-      <div className="relative overflow-hidden rounded-3xl bg-white/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300">
-        
-        {/* Background Decorative Gradients */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-indigo-500/5 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 rounded-full bg-cyan-500/5 blur-3xl pointer-events-none"></div>
-
-        {/* Header Section */}
-        <div 
-          className="p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 cursor-pointer hover:bg-white/40 transition-colors"
-          onClick={() => setIsExpanded(!isExpanded)}
+    <div className="w-full">
+      <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-2xs">
+        {/* Compact Header Bar */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setIsExpanded((v) => !v)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsExpanded((v) => !v);
+            }
+          }}
+          className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 cursor-pointer hover:bg-[#F8FAFC] transition-colors"
         >
-          <div className="flex items-center gap-5 w-full md:w-auto">
-            <div className="relative">
-              <svg className="w-14 h-14 transform -rotate-90">
-                <circle cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="4" fill="transparent" className="text-slate-100" />
-                <circle
-                  cx="28" cy="28" r="24" stroke="currentColor" strokeWidth="4" fill="transparent"
-                  strokeDasharray={150.8} // 2 * pi * r
-                  strokeDashoffset={150.8 - (150.8 * progressPercentage) / 100}
-                  className={`${isAllComplete ? 'text-emerald-500' : 'text-indigo-600'} transition-all duration-1000 ease-out`}
-                />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                {isAllComplete ? (
-                   <Check className="w-6 h-6 text-emerald-500" />
-                ) : (
-                   <span className="text-sm font-bold text-slate-800">{progressPercentage}%</span>
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div
+              className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
+                isAllComplete
+                  ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                  : 'bg-[#2563EB]/10 text-[#2563EB]'
+              }`}
+            >
+              {isAllComplete ? <Check className="h-4 w-4" /> : `${completedCount}/${steps.length}`}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                <h3 className="text-xs sm:text-sm font-semibold text-stone-900 truncate">
+                  {isAllComplete ? "You're all set — studio ready" : 'Finish setting up your studio'}
+                </h3>
+                {!isAllComplete && (
+                  <span className="text-[11px] text-stone-400">
+                    {completedCount} of {steps.length} done
+                  </span>
                 )}
               </div>
-            </div>
-            
-            <div className="flex-1">
-              <h3 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                {isAllComplete ? "You're All Set!" : "Setup Your Virtual Store"}
-                {isAllComplete && <BadgeCheck className="w-5 h-5 text-amber-500" />}
-              </h3>
-              <p className="text-slate-500 text-sm mt-1">
-                {isAllComplete 
-                  ? "Your business profile is fully optimized." 
-                  : `${completedCount} of ${steps.length} onboarding tasks completed.`}
-              </p>
+
+              {!isAllComplete && (
+                <div className="mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-stone-100">
+                  <div
+                    className="h-full rounded-full bg-[#2563EB] transition-all duration-500"
+                    style={{ width: `${progressPercentage}%` }}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-end md:self-auto">
-             {isAllComplete && !isExpanded && (
-               <button 
-                 onClick={(e) => { e.stopPropagation(); setIsDismissed(true); }}
-                 className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors mr-2"
-                 title="Dismiss"
-               >
-                 <X className="w-5 h-5" />
-               </button>
-             )}
-             <div className="p-2 bg-slate-50 rounded-full text-slate-400">
-               {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-             </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isAllComplete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDismissed(true);
+                }}
+                aria-label="Dismiss setup banner"
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <span className="p-1.5 rounded-lg text-stone-400">
+              {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </span>
           </div>
         </div>
 
-        {/* Expandable Checklist */}
-        <AnimatePresence>
+        {/* Expandable 3-Step Checklist */}
+        <AnimatePresence initial={false}>
           {isExpanded && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.3, ease: 'easeInOut' }}
-              className="overflow-hidden"
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden border-t border-stone-100"
             >
-              <div className="px-6 pb-6 md:px-8 md:pb-8 pt-2">
-                <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-200 to-transparent mb-6"></div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {steps.map((step) => (
-                    <div 
-                      key={step.id} 
-                      className={`relative flex flex-col p-5 rounded-2xl border transition-all duration-300 ${
-                        step.isCompleted 
-                          ? 'bg-emerald-50/50 border-emerald-100 shadow-sm' 
-                          : 'bg-white border-slate-200 shadow-[0_2px_10px_rgb(0,0,0,0.02)] hover:border-indigo-200 hover:shadow-md'
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 sm:p-5 bg-[#F8FAFC]">
+                {steps.map((step) => {
+                  const Icon = step.icon;
+                  return (
+                    <div
+                      key={step.id}
+                      className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors ${
+                        step.isCompleted
+                          ? 'bg-emerald-50/40 border-emerald-200/70'
+                          : 'bg-white border-stone-200/80 hover:border-[#2563EB]/35'
                       }`}
                     >
-                      {step.isCompleted && (
-                        <div className="absolute -top-3 -right-3 w-8 h-8 bg-emerald-500 text-white rounded-full flex items-center justify-center border-4 border-white shadow-sm z-10 animate-in zoom-in">
-                          <CheckCircle2 className="w-4 h-4" />
-                        </div>
-                      )}
-                      
-                      <div className="flex items-start gap-4 mb-4">
-                        <div className={`p-3 rounded-xl flex-shrink-0 ${
-                          step.isCompleted ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          {step.icon}
-                        </div>
-                        <div>
-                          <h4 className={`font-bold ${step.isCompleted ? 'text-emerald-900' : 'text-slate-900'}`}>
-                            {step.title}
-                          </h4>
-                        </div>
-                      </div>
-                      
-                      <p className={`text-sm mb-6 flex-1 ${step.isCompleted ? 'text-emerald-700/80' : 'text-slate-500'}`}>
-                        {step.description}
-                      </p>
-                      
-                      <div className="mt-auto">
-                        {!step.isCompleted ? (
-                          step.isExternal ? (
-                            <a 
-                              href={step.actionUrl}
-                              className="w-full inline-flex items-center justify-center px-4 py-2.5 bg-slate-900 hover:bg-indigo-600 text-white text-sm font-semibold rounded-xl shadow-md transition-colors group"
-                            >
-                              {step.actionText} <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                            </a>
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            step.isCompleted
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-[#2563EB]/10 text-[#2563EB]'
+                          }`}
+                        >
+                          {step.isCompleted ? (
+                            <Check className="h-4 w-4" />
                           ) : (
-                            <Link 
-                              href={step.actionUrl}
-                              className="w-full inline-flex items-center justify-center px-4 py-2.5 bg-slate-900 hover:bg-indigo-600 text-white text-sm font-semibold rounded-xl shadow-md transition-colors group"
-                            >
-                              {step.actionText} <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                            </Link>
-                          )
-                        ) : (
-                          <div className="w-full inline-flex items-center justify-center px-4 py-2.5 bg-emerald-100/50 text-emerald-700 text-sm font-semibold rounded-xl">
-                            Completed
-                          </div>
-                        )}
+                            <Icon className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-semibold text-stone-900">{step.title}</h4>
+                          <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">
+                            {step.description}
+                          </p>
+                        </div>
                       </div>
+
+                      {step.isCompleted ? (
+                        <span className="text-[11px] font-semibold text-emerald-700">
+                          Completed
+                        </span>
+                      ) : (
+                        <Link
+                          href={step.actionUrl}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+                        >
+                          <span>{step.actionText}</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </motion.div>
           )}

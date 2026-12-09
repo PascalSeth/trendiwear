@@ -58,10 +58,10 @@ export default async function Page() {
           select: {
             firstName: true,
             lastName: true,
+            image: true,
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
                 rating: true,
                 isVerified: true
               }
@@ -86,10 +86,10 @@ export default async function Page() {
           select: {
             firstName: true,
             lastName: true,
+            image: true,
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
                 rating: true,
                 isVerified: true
               }

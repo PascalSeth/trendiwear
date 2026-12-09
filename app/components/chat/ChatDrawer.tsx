@@ -35,7 +35,7 @@ interface Message {
     id: string;
     firstName: string;
     lastName: string;
-    profileImage?: string;
+    image?: string;
     professionalProfile?: {
       businessName?: string;
     };

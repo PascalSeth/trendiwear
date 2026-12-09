@@ -38,7 +38,7 @@ export async function GET(
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             professionalProfile: {
               select: {
                 businessName: true,
@@ -108,7 +108,7 @@ export async function POST(
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             professionalProfile: {
               select: {
                 businessName: true,

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -94,13 +95,7 @@ function StyleReference({ src, title }: { src?: string | null; title: string }) 
       <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 rotate-[4deg] rounded-[16px] bg-[#E8DEEC]" aria-hidden="true" />
       <div className="relative rounded-[16px] border border-[#E6DDCF] bg-[#FFFFFF] p-1.5 shadow-[0_5px_16px_-12px_rgba(77,55,31,0.4)]">
         {src && !failed ? (
-          <img
-            src={src}
-            alt={`Style reference for ${title}`}
-            className="aspect-[3/4] w-full rounded-[11px] bg-[#F3EEE5] object-cover"
-            referrerPolicy="no-referrer"
-            onError={() => setFailed(true)}
-          />
+          <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[11px] bg-[#F3EEE5]"><Image src={src} alt={`Style reference for ${title}`} fill unoptimized sizes="154px" className="object-cover" referrerPolicy="no-referrer" onError={() => setFailed(true)} /></div>
         ) : (
           <div className="flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-[11px] bg-[#F3EEE5] text-[#8D785E]">
             <Shirt className="h-9 w-9 sm:h-12 sm:w-12" strokeWidth={1} aria-hidden="true" />

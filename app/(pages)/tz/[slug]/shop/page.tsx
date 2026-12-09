@@ -2,6 +2,7 @@
 
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useMemo, useRef, useId } from "react";
+import ProfileViewTracker from '@/components/tracking/ProfileViewTracker';
 import {
   Star,
   Store,
@@ -717,6 +718,7 @@ const ShopPage = ({ params }: { params: Promise<{ slug: string }> }) => {
     >
       <style>{`.seller-shop :is(a,button,input,select):focus-visible{outline:3px solid #1C1917;outline-offset:3px}.seller-shop dialog::backdrop{background:rgba(12,10,9,.5);backdrop-filter:blur(4px)}`}</style>
       <main className="mx-auto max-w-[1440px] px-3 pb-12 pt-4 sm:px-5 lg:px-8">
+        {profile?.user?.id && <ProfileViewTracker professionalId={profile.user.id} />}
         {loading ? <><LoadingMarker /><div role="status" aria-label="Loading shop" className="space-y-6">
             <span className="sr-only">Loading the shop</span>
             <div className="h-44 animate-pulse rounded-2xl bg-[#E7E5E4] motion-reduce:animate-none" />

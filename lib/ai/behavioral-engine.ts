@@ -64,14 +64,6 @@ export async function getCustomerBehaviorMetrics(
     orderItemsByProduct.set(item.productId, existing);
   }
 
-  // 3. Fetch product analytics counters
-  const analyticsRecords = await prisma.productAnalytics.findMany({
-    where: {
-      productId: { in: productIds },
-    },
-  });
-  const analyticsByProduct = new Map(analyticsRecords.map((a) => [a.productId, a]));
-
   // 4. Fetch User Movements for these products
   let movements: MovementRecord[] = [];
   if (productIds.length > 0) {
@@ -149,11 +141,17 @@ export async function getCustomerBehaviorMetrics(
 
   for (const prod of products) {
     const prodMovements = movementsByProduct.get(prod.id) || [];
-    const prodAnalytics = analyticsByProduct.get(prod.id);
     const prodSales = orderItemsByProduct.get(prod.id) || { count: 0, revenue: 0 };
     
-    // Movement telemetry counts
-    const viewMovements = prodMovements.filter((m) => m.action === "VIEW_PRODUCT");
+    // Movement telemetry counts (views are de-duplicated; engagement rows never count as views)
+    const isLegacyEngagement = (m: MovementRecord) => {
+      const meta = m.metadata as Record<string, unknown> | null;
+      return Boolean(meta?.isDwell || meta?.isSizeGuideOpened || meta?.isBespokeToggled || meta?.isGallerySwipe);
+    };
+    const viewMovements = prodMovements.filter((m) => m.action === "VIEW_PRODUCT" && !isLegacyEngagement(m));
+    const engagementMovements = prodMovements.filter(
+      (m) => m.action === "ENGAGE_PRODUCT" || (m.action === "VIEW_PRODUCT" && isLegacyEngagement(m))
+    );
     const cartMovements = prodMovements.filter((m) => m.action === "ADD_TO_CART");
 
     // Extract dwell times and sizing opens from metadata
@@ -162,7 +160,7 @@ export async function getCustomerBehaviorMetrics(
     let sizeGuideOpens = 0;
     let bespokeToggles = 0;
 
-    for (const vm of viewMovements) {
+    for (const vm of engagementMovements) {
       const meta = vm.metadata as Record<string, unknown> | null;
       if (meta?.dwellSeconds && typeof meta.dwellSeconds === "number") {
         totalDwell += meta.dwellSeconds;
@@ -177,9 +175,9 @@ export async function getCustomerBehaviorMetrics(
       }
     }
 
-    const uniqueInspectors = new Set(prodMovements.map((m) => m.userId || m.sessionId || "guest")).size;
-    const views = Math.max(prodAnalytics?.totalViews || 0, prod.viewCount || 0, viewMovements.length, uniqueInspectors);
-    const cartAdds = Math.max(prodAnalytics?.totalCartAdds || 0, cartMovements.length);
+    const uniqueInspectors = new Set(viewMovements.map((m) => m.userId || m.sessionId || "guest")).size;
+    const views = viewMovements.length;
+    const cartAdds = cartMovements.length;
     const orders = prodSales.count;
     const revenueGhs = prodSales.revenue;
 

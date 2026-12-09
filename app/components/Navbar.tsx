@@ -18,7 +18,7 @@ import styles from './Navbar.module.css';
 
 const CartSheetTrigger = dynamic(() => import('@/components/ui/cart-sheet-trigger').then(mod => ({ default: mod.CartSheetTrigger })), { ssr: false, loading: () => <div className="h-9 w-9" /> });
 const fetcher = (url: string) => fetch(url).then(response => response.json());
-type UserType = { id?: string; name?: string | null; email?: string | null; image?: string | null; profileImage?: string | null };
+type UserType = { id?: string; name?: string | null; email?: string | null; image?: string | null };
 type NavbarProps = { role: Role; user: UserType | null; profileSlug?: string };
 const navLinks = [
   { href: '/shopping', label: 'Shop' },
@@ -41,7 +41,7 @@ export default function Navbar({ role, user, profileSlug }: NavbarProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const { mutate } = useSWRConfig();
   useSWR(user ? '/api/batch' : null, fetcher, { refreshInterval: 10000 });
-  const avatarUrl = user?.profileImage || user?.image;
+  const avatarUrl = user?.image;
   const displayName = user?.name?.trim() || 'Your account';
   const initials = user?.name?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'TZ';
   const hasDashboard = ['PROFESSIONAL', 'SUPER_ADMIN', 'ADMIN'].includes(role);

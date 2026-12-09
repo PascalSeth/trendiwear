@@ -128,7 +128,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, query, results, selectedIndex, onClose]);
+  }, [isOpen, query, results, selectedIndex, onClose, router]);
 
   if (!isOpen) return null;
 

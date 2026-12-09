@@ -2,10 +2,13 @@
 
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  X, Wallet, ArrowUpRight,  
-  AlertCircle, Award, CheckCircle2, ShieldCheck,
-  Sparkles
+import {
+  X,
+  ArrowUpRight,
+  AlertCircle,
+  Check,
+  ShieldCheck,
+  Info,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ProviderLogo } from './ProviderLogos';
@@ -15,7 +18,10 @@ interface PayoutLimits {
   minThreshold: number;
   isFreePayout: boolean;
   payoutFee: number;
+  standardFee?: number;
+  isUnlimitedFree?: boolean;
   recentCountThisWeek: number;
+  nextFreePayoutAt?: string | null;
 }
 
 interface PayoutRequestModalProps {
@@ -26,6 +32,19 @@ interface PayoutRequestModalProps {
   defaultMomoNumber?: string;
   defaultMomoProvider?: string;
   onSuccess: (newBalance?: number) => void;
+}
+
+const PROVIDERS = [
+  { id: 'MTN', name: 'MTN MoMo', hint: '024 · 054 · 055 · 059' },
+  { id: 'TELECEL', name: 'Telecel Cash', hint: '020 · 050' },
+  { id: 'AT', name: 'AT Money', hint: '026 · 027 · 056 · 057' },
+];
+
+function normalizeProvider(raw?: string): string {
+  const upper = (raw || 'MTN').toUpperCase();
+  if (upper === 'VOD' || upper === 'VODAFONE' || upper === 'TELECEL') return 'TELECEL';
+  if (upper === 'ATL' || upper === 'AIRTELTIGO' || upper === 'AT') return 'AT';
+  return 'MTN';
 }
 
 export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
@@ -41,46 +60,51 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
   const [amount, setAmount] = useState<string>('');
   const [accountNumber, setAccountNumber] = useState<string>(defaultMomoNumber);
   const [accountName, setAccountName] = useState<string>('');
-  const [provider, setProvider] = useState<string>(defaultMomoProvider || 'MTN');
+  const [provider, setProvider] = useState<string>(normalizeProvider(defaultMomoProvider));
   const [loading, setLoading] = useState<boolean>(false);
-  const [, setLoadingLimits] = useState<boolean>(false);
   const [limits, setLimits] = useState<PayoutLimits | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setLoadingLimits(true);
-      fetch('/api/payouts/request', {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' },
+    if (!isOpen) return;
+    fetch('/api/payouts/request', {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.limits) setLimits(data.limits);
+        if (data.momoNumber) setAccountNumber((prev) => prev || data.momoNumber);
+        if (data.momoProvider) setProvider(normalizeProvider(data.momoProvider));
       })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.limits) setLimits(data.limits);
-          if (data.momoNumber) setAccountNumber((prev) => prev || data.momoNumber);
-          if (data.momoProvider) setProvider(data.momoProvider);
-        })
-        .catch((err) => console.error('Error fetching payout limits:', err))
-        .finally(() => setLoadingLimits(false));
-    }
+      .catch((err) => console.error('Error fetching payout limits:', err));
   }, [isOpen]);
 
-  // Lock body scroll when modal is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isOpen) return;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const minThreshold = limits?.minThreshold ?? 50.0;
   const isFreePayout = limits?.isFreePayout ?? true;
   const payoutFee = limits?.payoutFee ?? 0.0;
+  const standardFee = limits?.standardFee ?? 1.0;
+  const isUnlimitedFree = Boolean(limits?.isUnlimitedFree);
+  const nextFreeLabel = limits?.nextFreePayoutAt
+    ? new Date(limits.nextFreePayoutAt).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      })
+    : null;
 
   const numericAmount = parseFloat(amount) || 0;
   const totalRequired = numericAmount + (numericAmount > 0 ? payoutFee : 0);
@@ -88,20 +112,14 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
   const isBelowMin = numericAmount > 0 && numericAmount < minThreshold;
   const isOverBalance = totalRequired > availableBalance;
 
-  const handlePresetAmount = (preset: number) => {
-    const val = Math.min(preset, availableBalance);
-    setAmount(val > 0 ? val.toFixed(2) : '');
-  };
-
   const handlePercentageAmount = (pct: number) => {
+    if (pct === 100) {
+      const maxWithdrawable = Math.max(0, availableBalance - (isFreePayout ? 0 : payoutFee));
+      setAmount(maxWithdrawable > 0 ? maxWithdrawable.toFixed(2) : '');
+      return;
+    }
     const val = (availableBalance * pct) / 100;
     setAmount(val > 0 ? val.toFixed(2) : '');
-  };
-
-  const handleMaxAmount = () => {
-    // If payout fee applies, maximum withdrawable is availableBalance - payoutFee
-    const maxWithdrawable = Math.max(0, availableBalance - (isFreePayout ? 0 : payoutFee));
-    setAmount(maxWithdrawable.toFixed(2));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,36 +128,45 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
 
     if (isNaN(numericAmount) || numericAmount < minThreshold) {
       toast.error(
-        `Minimum cashout threshold for your ${limits?.tierName || 'plan'} is ${currencySymbol} ${minThreshold.toFixed(2)}`
+        `Minimum withdrawal for your ${limits?.tierName || 'Free'} plan is ${currencySymbol} ${minThreshold.toFixed(2)}.`
       );
       return;
     }
 
     if (totalRequired > availableBalance) {
       toast.error(
-        `Insufficient balance. Total required is ${currencySymbol} ${totalRequired.toFixed(2)} (Withdrawal: ${currencySymbol} ${numericAmount.toFixed(2)} + Fee: ${currencySymbol} ${payoutFee.toFixed(2)})`
+        `Insufficient balance. Total required is ${currencySymbol} ${totalRequired.toFixed(2)}.`
       );
       return;
     }
 
     if (!accountNumber.trim()) {
-      toast.error('Please enter a valid Mobile Money or Bank account number');
+      toast.error('Please enter a valid Ghana Mobile Money number.');
       return;
     }
 
     if (!accountName.trim()) {
-      toast.error('Please enter the registered account holder name');
+      toast.error('Please enter the registered Mobile Money account holder name.');
       return;
     }
 
     setLoading(true);
-
     try {
-      const details = JSON.stringify([numericAmount, accountNumber.trim(), accountName.trim(), provider]);
-      if (payoutAttempt.current?.details !== details) payoutAttempt.current = { details, key: crypto.randomUUID() };
+      const details = JSON.stringify([
+        numericAmount,
+        accountNumber.trim(),
+        accountName.trim(),
+        provider,
+      ]);
+      if (payoutAttempt.current?.details !== details) {
+        payoutAttempt.current = { details, key: crypto.randomUUID() };
+      }
       const res = await fetch('/api/payouts/request', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': payoutAttempt.current.key },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': payoutAttempt.current.key,
+        },
         body: JSON.stringify({
           amount: numericAmount,
           accountNumber: accountNumber.trim(),
@@ -149,7 +176,6 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
       });
 
       const data = await res.json();
-
       if (!res.ok) {
         throw new Error(data.error || 'Failed to submit payout request');
       }
@@ -168,378 +194,335 @@ export const PayoutRequestModal: React.FC<PayoutRequestModalProps> = ({
     }
   };
 
-  const providers = [
-    {
-      id: 'MTN',
-      name: 'MTN MoMo',
-      code: 'MTN',
-      accent: 'border-amber-400 bg-amber-50 text-amber-950',
-      badge: 'bg-amber-400 text-stone-950',
-      hint: '024 / 054 / 055 / 059 / 025',
-    },
-    {
-      id: 'TELECEL',
-      name: 'Telecel Cash',
-      code: 'VOD',
-      accent: 'border-red-400 bg-red-50 text-red-950',
-      badge: 'bg-red-500 text-white',
-      hint: '020 / 050',
-    },
-    {
-      id: 'AT',
-      name: 'AT Money',
-      code: 'ATL',
-      accent: 'border-blue-400 bg-blue-50 text-blue-950',
-      badge: 'bg-blue-600 text-white',
-      hint: '027 / 057 / 026 / 056',
-    },
-    {
-      id: 'BANK',
-      name: 'Bank Transfer',
-      code: 'BANK',
-      accent: 'border-indigo-400 bg-indigo-50 text-indigo-950',
-      badge: 'bg-indigo-600 text-white',
-      hint: 'Ghana Bank Account',
-    },
-  ];
+  const activeProvider = PROVIDERS.find((p) => p.id === provider) || PROVIDERS[0];
+  const canSubmit =
+    !loading &&
+    availableBalance >= minThreshold &&
+    !isOverBalance &&
+    !isBelowMin &&
+    numericAmount > 0;
 
   return (
-    <div 
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
       aria-modal="true"
       role="dialog"
+      aria-labelledby="withdraw-modal-title"
     >
       <div
-        className="w-full max-w-lg bg-white rounded-t-[28px] sm:rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col max-h-[92dvh] sm:max-h-[90vh] overflow-hidden animate-in fade-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200"
+        className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 flex flex-col max-h-[92dvh] sm:max-h-[88vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Mobile Drag Indicator */}
-        <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto mt-2.5 mb-1 shrink-0" />
+        {/* Mobile Sheet Handle */}
+        <div className="sm:hidden w-10 h-1 bg-slate-200 rounded-full mx-auto mt-2.5 shrink-0" />
 
-        {/* Modal Header */}
-        <div className="px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white/90 backdrop-blur-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2 sm:p-2.5 bg-gradient-to-br from-amber-400 to-amber-500 text-stone-950 rounded-xl shadow-xs">
-              <Wallet className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight flex items-center gap-1.5">
-                Withdraw Earnings
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Instant
-                </span>
-              </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
-                Mobile Money or Bank account payout
-              </p>
-            </div>
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div>
+            <h3
+              id="withdraw-modal-title"
+              className="font-serif text-lg font-normal text-slate-950 leading-tight"
+            >
+              Withdraw earnings
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Send funds directly to your Ghana Mobile Money wallet
+            </p>
           </div>
-
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition-colors"
-            aria-label="Close modal"
+            aria-label="Close withdrawal modal"
+            className="h-8 w-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
           >
-            <X className="w-4 h-4 sm:w-5 sm:h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4 sm:space-y-5">
-          
-          {/* Executive Obsidian Balance & Tier Card */}
-          <div className="rounded-2xl bg-gradient-to-br from-stone-950 via-slate-900 to-stone-900 text-white p-4 sm:p-5 border border-amber-500/20 shadow-lg relative overflow-hidden space-y-3">
-            {/* Ambient Background Glow */}
-            <div className="absolute -right-8 -top-8 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-            <div className="absolute -left-8 -bottom-8 w-28 h-28 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-
-            <div className="flex items-center justify-between text-xs relative z-10">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Available Wallet Balance
+        {/* Scrollable Body */}
+        <form
+          id="payout-request-form"
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4"
+        >
+          {/* Compact Blue Glow Balance Card */}
+          <div className="rounded-xl bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#2563EB] text-white p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-mono uppercase tracking-[0.16em] text-sky-200">
+                Available balance
               </span>
-
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-stone-800/90 px-2.5 py-0.5 rounded-full text-amber-300 border border-stone-700">
-                <Award className="w-3 h-3 text-amber-400" />
-                {limits?.tierName || 'Seller Tier'}
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">
+                {limits?.tierName || 'Free'} plan
               </span>
             </div>
 
-            <div className="flex items-baseline gap-1 relative z-10">
-              <span className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
-                {currencySymbol} {availableBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </span>
-            </div>
+            <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums leading-none">
+              {currencySymbol}{' '}
+              {availableBalance.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </p>
 
-            {/* Limits & Fee Badges */}
-            <div className="pt-2 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-400 font-medium relative z-10">
-              <div className="flex items-center gap-1.5">
-                <span>Min Cashout:</span>
-                <strong className="text-white font-bold">
+            <div className="pt-2 border-t border-white/15 flex items-center justify-between text-[11px] text-sky-100/90">
+              <span>
+                Min:{' '}
+                <strong className="text-white font-semibold">
                   {currencySymbol} {minThreshold.toFixed(2)}
                 </strong>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span>Transfer Fee:</span>
-                <span className={`font-bold px-2 py-0.5 rounded-md ${
-                  isFreePayout 
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
-                    : 'bg-stone-800 text-stone-200'
-                }`}>
-                  {isFreePayout ? 'FREE (GH₵ 0.00)' : `${currencySymbol} ${payoutFee.toFixed(2)}`}
-                </span>
-              </div>
+              </span>
+              <span>
+                This withdrawal:{' '}
+                <strong className="text-white font-semibold">
+                  {isFreePayout ? 'Free' : `${currencySymbol} ${payoutFee.toFixed(2)} fee`}
+                </strong>
+              </span>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-            
-            {/* Amount Section */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
-                  Withdrawal Amount
-                  <span className="text-red-500">*</span>
-                </label>
+          {/* Transparent 7-Day Fee Rule Notice */}
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 text-[11.5px] leading-relaxed flex items-start gap-2.5 ${
+              isFreePayout
+                ? 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900'
+                : 'bg-[#EFF6FF] border-blue-200/80 text-slate-700'
+            }`}
+          >
+            <Info
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                isFreePayout ? 'text-emerald-600' : 'text-[#2563EB]'
+              }`}
+            />
+            <div>
+              {isUnlimitedFree ? (
+                <p>
+                  <strong>Ultra plan perk:</strong> All Mobile Money withdrawals are free (min{' '}
+                  {currencySymbol} {minThreshold.toFixed(0)}).
+                </p>
+              ) : isFreePayout ? (
+                <p>
+                  <strong>Free withdrawal ready:</strong> Your 1st withdrawal every 7 days is free.
+                  Extra withdrawals within 7 days carry Paystack&apos;s {currencySymbol}{' '}
+                  {standardFee.toFixed(2)} MoMo fee.
+                </p>
+              ) : (
+                <p>
+                  <strong>
+                    {currencySymbol} {payoutFee.toFixed(2)} MoMo fee applies:
+                  </strong>{' '}
+                  You already used your free withdrawal for this 7-day window.
+                  {nextFreeLabel ? ` Your next free withdrawal unlocks on ${nextFreeLabel}.` : ''}
+                </p>
+              )}
+            </div>
+          </div>
 
-                {availableBalance > 0 && (
+          {/* Amount Input + Quick Percentage Row */}
+          <div className="space-y-2">
+            <label htmlFor="payout-amount" className="block text-xs font-semibold text-slate-800">
+              Amount to withdraw
+            </label>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 select-none">
+                {currencySymbol}
+              </span>
+              <input
+                id="payout-amount"
+                type="number"
+                step="0.01"
+                min={minThreshold}
+                max={availableBalance}
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                className={`w-full h-11 pl-11 pr-4 rounded-xl border bg-[#F8FAFC] text-base font-bold text-slate-950 tabular-nums placeholder:text-slate-300 focus:bg-white focus:outline-none transition-colors ${
+                  isOverBalance
+                    ? 'border-red-400 ring-2 ring-red-100'
+                    : isBelowMin
+                      ? 'border-amber-400 ring-2 ring-amber-100'
+                      : 'border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15'
+                }`}
+              />
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {[25, 50, 75, 100].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => handlePercentageAmount(pct)}
+                  disabled={availableBalance <= 0}
+                  className="py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] disabled:opacity-40 text-[11px] font-semibold text-slate-600 transition-colors cursor-pointer"
+                >
+                  {pct === 100 ? 'Max' : `${pct}%`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 3-Column Mobile Money Provider Selector */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-800">
+              Mobile Money network
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {PROVIDERS.map((prov) => {
+                const selected = provider === prov.id;
+                return (
                   <button
+                    key={prov.id}
                     type="button"
-                    onClick={handleMaxAmount}
-                    className="text-[11px] font-black text-amber-900 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 px-2.5 py-0.5 rounded-full transition-colors flex items-center gap-1 cursor-pointer"
+                    onClick={() => setProvider(prov.id)}
+                    className={`relative flex flex-col items-start gap-2 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
+                      selected
+                        ? 'border-[#2563EB] bg-[#EFF6FF]'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
                   >
-                    <Sparkles className="w-3 h-3 text-amber-600" />
-                    Withdraw MAX
+                    <div className="flex items-center justify-between w-full">
+                      <ProviderLogo provider={prov.id} className="w-7 h-7 shrink-0" />
+                      {selected && (
+                        <span className="h-4 w-4 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 w-full">
+                      <p className="text-[11.5px] font-semibold text-slate-900 truncate leading-tight">
+                        {prov.name}
+                      </p>
+                      <p className="text-[9.5px] text-slate-400 truncate mt-0.5">{prov.hint}</p>
+                    </div>
                   </button>
-                )}
-              </div>
-
-              {/* Amount Input with Currency prefix */}
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-black text-slate-400 text-sm sm:text-base pointer-events-none select-none">
-                  {currencySymbol}
-                </span>
-
-                <input
-                  type="number"
-                  step="0.01"
-                  min={minThreshold}
-                  max={availableBalance}
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className={`w-full pl-12 pr-4 py-3 sm:py-3.5 bg-slate-50 border rounded-2xl font-black text-base sm:text-lg text-slate-900 transition-all placeholder:text-slate-300 focus:bg-white focus:outline-hidden ${
-                    isOverBalance 
-                      ? 'border-red-400 ring-2 ring-red-400/20' 
-                      : isBelowMin 
-                      ? 'border-amber-400 ring-2 ring-amber-400/20' 
-                      : 'border-slate-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20'
-                  }`}
-                  required
-                />
-              </div>
-
-              {/* Quick Percentage & Addition Chips */}
-              <div className="space-y-1.5 pt-1">
-                {/* Percentage Chips */}
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                  {[25, 50, 75, 100].map((pct) => (
-                    <button
-                      key={pct}
-                      type="button"
-                      onClick={() => handlePercentageAmount(pct)}
-                      disabled={availableBalance <= 0}
-                      className="py-1.5 px-2 text-[11px] font-bold rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 disabled:opacity-40 text-slate-700 transition-all text-center cursor-pointer"
-                    >
-                      {pct}%
-                    </button>
-                  ))}
-                </div>
-
-                {/* Addition Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                  {[50, 100, 200, 500].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => handlePresetAmount(preset)}
-                      disabled={preset > availableBalance}
-                      className="shrink-0 py-1 px-2.5 text-[10px] font-bold rounded-lg bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-900 border border-amber-200/60 transition-all cursor-pointer"
-                    >
-                      +{currencySymbol} {preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                );
+              })}
             </div>
+          </div>
 
-            {/* Provider Selector */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                Destination Account Type
+          {/* MoMo Number & Holder Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label htmlFor="payout-account" className="block text-xs font-medium text-slate-700">
+                MoMo phone number
               </label>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
-                {providers.map((prov) => {
-                  const isSelected = provider === prov.id;
-                  return (
-                    <button
-                      key={prov.id}
-                      type="button"
-                      onClick={() => setProvider(prov.id)}
-                      className={`relative p-2.5 sm:p-3 rounded-2xl border text-left transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[98px] cursor-pointer group ${
-                        isSelected
-                          ? `${prov.accent} ring-2 ring-amber-500/40 border-current shadow-xs`
-                          : 'border-slate-200/90 bg-white hover:bg-slate-50/80 text-slate-700 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-full mb-1.5">
-                        <ProviderLogo provider={prov.id} className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 transition-transform group-hover:scale-105" />
-
-                        {isSelected ? (
-                          <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                            <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
-                          </div>
-                        ) : (
-                          <div className="w-4 h-4 rounded-full border-2 border-slate-300 shrink-0" />
-                        )}
-                      </div>
-
-                      <div>
-                        <p className="font-extrabold text-[11px] sm:text-xs text-slate-900 leading-tight">
-                          {prov.name}
-                        </p>
-                        <p className="text-[9px] text-slate-400 font-medium truncate mt-0.5">
-                          {prov.hint}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <input
+                id="payout-account"
+                type="tel"
+                placeholder="e.g. 0244123456"
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                required
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-medium text-slate-900 focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none transition-colors"
+              />
             </div>
 
-            {/* Account Number & Account Name */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                  <ProviderLogo provider={provider} className="w-4 h-4 p-0 rounded-sm border-0 shrink-0 inline-flex items-center justify-center" />
-                  <span>
-                    {provider === 'BANK' ? 'Bank Account Number' : 'MoMo Phone Number'}
-                  </span>
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder={provider === 'BANK' ? 'e.g. 1029384756' : 'e.g. 0244123456'}
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs text-slate-900 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:outline-hidden transition-all"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                  Account Holder Name
-                  <span className="text-red-500">*</span>
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="e.g. Kwame Mensah"
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs text-slate-900 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:outline-hidden transition-all"
-                  required
-                />
-              </div>
+            <div className="space-y-1">
+              <label htmlFor="payout-holder" className="block text-xs font-medium text-slate-700">
+                Registered MoMo name
+              </label>
+              <input
+                id="payout-holder"
+                type="text"
+                placeholder="e.g. Kwame Mensah"
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                required
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-medium text-slate-900 focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:outline-none transition-colors"
+              />
             </div>
+          </div>
 
-            {/* Live Transparent Cashout Receipt Breakdown */}
-            {numericAmount > 0 && (
-              <div className="bg-slate-50 rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 space-y-2 text-xs">
-                <div className="flex items-center justify-between text-slate-600 font-medium text-[11px]">
-                  <span>Withdrawal Amount:</span>
-                  <span className="font-bold text-slate-900">{currencySymbol} {numericAmount.toFixed(2)}</span>
-                </div>
-
-                <div className="flex items-center justify-between text-slate-600 font-medium text-[11px]">
-                  <span>Network / Gateway Fee:</span>
-                  <span className={`font-bold ${isFreePayout ? 'text-emerald-600' : 'text-slate-900'}`}>
-                    {isFreePayout ? 'FREE (0.00)' : `${currencySymbol} ${payoutFee.toFixed(2)}`}
-                  </span>
-                </div>
-
-                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-black">
-                  <span className="text-slate-900">Total Deducted from Wallet:</span>
-                  <span className="text-amber-900 font-extrabold">{currencySymbol} {totalRequired.toFixed(2)}</span>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
-                  <span>Remaining Wallet Balance:</span>
-                  <span className="font-bold text-slate-700">{currencySymbol} {remainingBalance.toFixed(2)}</span>
-                </div>
-              </div>
-            )}
-
-            {/* Validation Alerts */}
-            {isOverBalance && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[11px] font-bold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>
-                  Insufficient funds. You need {currencySymbol} {totalRequired.toFixed(2)} but only have {currencySymbol} {availableBalance.toFixed(2)} available.
+          {/* Live Receipt Breakdown */}
+          {numericAmount > 0 && (
+            <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-slate-600">
+                <span>You receive</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  {currencySymbol} {numericAmount.toFixed(2)}
                 </span>
               </div>
-            )}
-
-            {isBelowMin && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>
-                  Amount is below your plan threshold of {currencySymbol} {minThreshold.toFixed(2)}.
+              <div className="flex items-center justify-between text-slate-600">
+                <span>Paystack MoMo fee</span>
+                <span
+                  className={`font-semibold tabular-nums ${
+                    isFreePayout ? 'text-emerald-700' : 'text-slate-900'
+                  }`}
+                >
+                  {isFreePayout ? 'Free (GH₵ 0.00)' : `${currencySymbol} ${payoutFee.toFixed(2)}`}
                 </span>
               </div>
+              <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between font-semibold text-slate-950">
+                <span>Total deducted from wallet</span>
+                <span className="tabular-nums text-[#2563EB]">
+                  {currencySymbol} {totalRequired.toFixed(2)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>Remaining balance</span>
+                <span className="tabular-nums">
+                  {currencySymbol} {remainingBalance.toFixed(2)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Validation Alerts */}
+          {isOverBalance && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>
+                Insufficient balance. You need {currencySymbol} {totalRequired.toFixed(2)} but have{' '}
+                {currencySymbol} {availableBalance.toFixed(2)}.
+              </span>
+            </div>
+          )}
+
+          {isBelowMin && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Minimum withdrawal on your {limits?.tierName || 'Free'} plan is {currencySymbol}{' '}
+                {minThreshold.toFixed(2)}.
+              </span>
+            </div>
+          )}
+        </form>
+
+        {/* Pinned Footer */}
+        <div className="px-5 py-4 border-t border-slate-100 bg-[#F8FAFC] shrink-0 space-y-2.5">
+          <button
+            type="submit"
+            form="payout-request-form"
+            disabled={!canSubmit}
+            className="w-full h-11 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <LoadingMarker />
+                <span>Processing payout...</span>
+              </>
+            ) : availableBalance < minThreshold ? (
+              <span>
+                Minimum balance: {currencySymbol} {minThreshold.toFixed(2)}
+              </span>
+            ) : (
+              <>
+                <span>
+                  Withdraw{' '}
+                  {numericAmount > 0 ? `${currencySymbol} ${numericAmount.toFixed(2)}` : ''} to{' '}
+                  {activeProvider.name}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </>
             )}
+          </button>
 
-            {/* Submit Button */}
-            <div className="pt-1">
-              <button
-                type="submit"
-                disabled={loading || availableBalance < minThreshold || isOverBalance || isBelowMin || !numericAmount}
-                className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-[0.99] disabled:from-slate-200 disabled:to-slate-300 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed text-stone-950 font-black text-xs sm:text-sm rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {loading ? (
-                  <>
-                    <LoadingMarker />
-                    <span>Processing Instant Payout...</span>
-                  </>
-                ) : availableBalance < minThreshold ? (
-                  <span>Minimum Threshold: {currencySymbol} {minThreshold.toFixed(2)}</span>
-                ) : (
-                  <>
-                    <ProviderLogo provider={provider} className="w-5 h-5 p-0.5 rounded-md border-0 shrink-0 inline-flex items-center justify-center shadow-2xs" />
-                    <span>
-                      Withdraw {numericAmount > 0 ? `${currencySymbol} ${numericAmount.toFixed(2)}` : 'Cash'} to {providers.find(p => p.id === provider)?.name || provider}
-                    </span>
-                    <ArrowUpRight className="w-4 h-4 stroke-[3]" />
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Trust Footer */}
-            <div className="pt-1 flex items-center justify-center gap-1.5 text-[10px] text-slate-400 font-medium text-center">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span>Direct MoMo Clearing via Paystack Transfer Engine • 256-bit SSL</span>
-            </div>
-
-          </form>
-
+          <p className="flex items-center justify-center gap-1.5 text-[10.5px] text-slate-400">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>Processed securely via Paystack Transfers</span>
+          </p>
         </div>
       </div>
     </div>

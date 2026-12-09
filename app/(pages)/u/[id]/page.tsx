@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     openGraph: {
       title: displayName,
       description: `${displayName}'s profile on TrendiZip`,
-      images: user.profileImage ? [user.profileImage] : [],
+      images: user.image ? [user.image] : [],
     },
   }
 }
@@ -34,7 +34,7 @@ async function getUserById(id: string) {
       firstName: true,
       lastName: true,
       email: true,
-      profileImage: true,
+      image: true,
       createdAt: true,
       role: true,
       _count: {
@@ -163,7 +163,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
     id: user.id,
     firstName: user.firstName,
     lastName: user.lastName,
-    profileImage: user.profileImage,
+    profileImage: user.image,
     memberSince: user.createdAt.toISOString(),
     role: user.role,
     stats: {

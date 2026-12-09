@@ -2,7 +2,7 @@
 
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React from "react";
-import { RefreshCw, Bookmark, Sparkles, Clock } from "lucide-react";
+import { RefreshCw, Bookmark, Layers as StudioHighlightIcon, Clock } from "lucide-react";
 import { MarketRadarContext } from "@/lib/ai/market-radar/types";
 
 interface MarketRadarHeaderProps {
@@ -27,7 +27,7 @@ export function MarketRadarHeader({
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             Market Radar
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-              <Sparkles className="w-3 h-3" />
+              <StudioHighlightIcon className="w-3 h-3" />
               Live Discovery
             </span>
           </h1>

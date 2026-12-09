@@ -1,14 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { requireAuth } from "@/lib/auth"
+import { getAuthSession, requireAuth } from "@/lib/auth"
 import { mapErrorToResponse } from '@/lib/api-utils'
 import type { Prisma } from "@prisma/client"
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const page = Number.parseInt(searchParams.get("page") || "1")
-    const limit = Number.parseInt(searchParams.get("limit") || "10")
+    const rawPage = Number.parseInt(searchParams.get("page") || "1", 10)
+    const rawLimit = Number.parseInt(searchParams.get("limit") || "10", 10)
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 10
     const authorId = searchParams.get("authorId")
     const featured = searchParams.get("featured") === "true"
     const published = searchParams.get("published") !== "false"
@@ -17,8 +19,12 @@ export async function GET(request: NextRequest) {
     const tags = searchParams.get("tags")?.split(",")
 
     const where: Prisma.BlogWhereInput = {}
-    // For dashboard, show all blogs; for public, only published
-    if (!dashboard && published) where.isPublished = true
+    let canViewUnpublished = false
+    if (dashboard || !published) {
+      const session = await getAuthSession()
+      canViewUnpublished = ["ADMIN", "SUPER_ADMIN"].includes(session?.user?.role || "")
+    }
+    if (!canViewUnpublished) where.isPublished = true
     if (authorId) where.authorId = authorId
     if (featured) where.isFeatured = true
 
@@ -42,7 +48,7 @@ export async function GET(request: NextRequest) {
             select: {
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
               professionalProfile: {
                 select: { businessName: true },
               },
@@ -88,8 +94,8 @@ export async function POST(request: NextRequest) {
         tags: tags || [],
         authorId: user.id,
         category,
-        isPublished: Boolean(isPublished),
-        isFeatured: Boolean(isFeatured),
+        isPublished: ["ADMIN", "SUPER_ADMIN"].includes(user.role) ? Boolean(isPublished) : false,
+        isFeatured: ["ADMIN", "SUPER_ADMIN"].includes(user.role) ? Boolean(isFeatured) : false,
       },
       include: {
         author: {

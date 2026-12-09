@@ -6,10 +6,10 @@ import Link from "next/link";
 import {
   BarChart3, RefreshCw, ShoppingBag,
   UserCheck, Users, Banknote,
-  ArrowUpRight, Wand2 as Wand2Icon,
+  ArrowUpRight, Aperture as Wand2Icon,
   ShieldCheck, CheckCircle2,
   ArrowRight, Search, Star, ExternalLink,
-  Layers, Settings, Sparkles
+  Layers, Settings, Layers as StudioHighlightIcon
 } from "lucide-react";
 import PayoutRecovery from "./PayoutRecovery";
 import TrendGeneratorCard from "./TrendGeneratorCard";
@@ -501,7 +501,7 @@ export function SuperAdminDashboard() {
                     className="w-full group flex items-center p-3 rounded-xl bg-slate-50 hover:bg-amber-50/60 border border-slate-200/70 hover:border-amber-200 transition-all text-left"
                   >
                     <div className="p-2 rounded-lg bg-white text-amber-600 shrink-0 border border-slate-200/60 group-hover:scale-105 transition-transform">
-                      <Sparkles className="w-4 h-4" />
+                      <StudioHighlightIcon className="w-4 h-4" />
                     </div>
                     <div className="ml-3 flex-1 min-w-0">
                       <h4 className="font-bold text-xs text-slate-900 group-hover:text-amber-900">AI Trend Generator</h4>

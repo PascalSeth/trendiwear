@@ -60,7 +60,7 @@ export default async function BoutiqueProductPage({ params }: Props) {
     prisma.professionalProfile.findUnique({
       where: { slug },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true, profileImage: true, email: true } },
+        user: { select: { id: true, firstName: true, lastName: true, image: true, email: true } },
         specialization: { select: { name: true } }
       }
     }),
@@ -93,7 +93,7 @@ export default async function BoutiqueProductPage({ params }: Props) {
               select: {
                 slug: true,
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 totalReviews: true,
                 isVerified: true,
@@ -115,8 +115,8 @@ export default async function BoutiqueProductPage({ params }: Props) {
     prisma.review.findMany({
       where: { targetId: productId, targetType: 'PRODUCT' },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
-        replies: { include: { user: { select: { id: true, firstName: true, lastName: true, profileImage: true } } } }
+        user: { select: { id: true, firstName: true, lastName: true, image: true } },
+        replies: { include: { user: { select: { id: true, firstName: true, lastName: true, image: true } } } }
       },
       orderBy: { createdAt: 'desc' },
       take: 10
@@ -144,7 +144,7 @@ export default async function BoutiqueProductPage({ params }: Props) {
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 isVerified: true,
               },
@@ -179,7 +179,7 @@ export default async function BoutiqueProductPage({ params }: Props) {
           <Link href={`/tz/${slug}`}>
             <div className="w-10 h-10 rounded-full overflow-hidden border border-stone-200">
                <Image 
-                 src={profile.businessImage || '/placeholder-avatar.jpg'} 
+                 src={profile.user?.image || '/placeholder-avatar.jpg'} 
                  alt={profile.businessName} 
                  width={40} 
                  height={40} 

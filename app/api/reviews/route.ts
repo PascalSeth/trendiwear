@@ -26,18 +26,18 @@ export async function GET(request: NextRequest) {
             select: {
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
             },
           },
           replyUser: {
             select: {
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
             },
           },
           replies: {
-            include: { user: { select: { id: true, firstName: true, lastName: true, profileImage: true } } },
+            include: { user: { select: { id: true, firstName: true, lastName: true, image: true } } },
             orderBy: { createdAt: 'asc' },
           },
         },
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
           },
         },
       },

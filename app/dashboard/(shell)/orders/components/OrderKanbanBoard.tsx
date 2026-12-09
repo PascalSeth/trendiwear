@@ -43,7 +43,7 @@ export interface OrderType {
     lastName: string;
     email: string;
     phone?: string;
-    profileImage?: string;
+    image?: string;
   };
   address?: {
     street: string;

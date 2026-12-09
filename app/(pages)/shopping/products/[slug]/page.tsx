@@ -4,8 +4,6 @@ import { notFound } from 'next/navigation';
 import { getAuthSession } from '@/lib/auth';
 import { Metadata } from 'next';
 import { JsonLd } from '@/components/seo';
-import { AnalyticsTracker } from '@/lib/analytics';
-import { headers } from 'next/headers';
 import { getProductPricing } from '@/lib/product-presentation';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -85,7 +83,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
               select: {
                 slug: true,
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 totalReviews: true,
                 isVerified: true,
@@ -115,7 +113,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
           },
         },
         replyUser: {
@@ -123,7 +121,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
           },
         },
         replies: {
@@ -133,7 +131,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
                 id: true,
                 firstName: true,
                 lastName: true,
-                profileImage: true,
+                image: true,
               },
             },
           },
@@ -177,7 +175,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 isVerified: true,
               },
@@ -199,23 +197,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     return notFound();
   }
 
-  // Track view realistically (Server-side)
-  const headerList = await headers();
-  const ip = headerList.get('x-forwarded-for')?.split(',')[0] || '127.0.0.1';
-  const userAgent = headerList.get('user-agent') || 'unknown';
-  const referrer = headerList.get('referer') || undefined;
-
-  // Fire and forget (optional: await if you want to be absolute)
-  AnalyticsTracker.trackMovement(
-    session?.user?.id || null,
-    'VIEW_PRODUCT',
-    'PRODUCT',
-    product.id,
-    referrer,
-    undefined, // sessionId could be added if available from cookies
-    ip,
-    userAgent
-  );
+  // Views are tracked client-side (bot-filtered, de-duplicated) via useFashionTelemetry.
+  // Server render must not count: prefetches, crawlers and refreshes would inflate numbers.
 
   // Hydrate with clean, serialized data
   const pricing = getProductPricing(product);

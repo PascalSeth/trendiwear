@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-// import { requireRole } from "@/lib/auth"
+import { requireRole } from "@/lib/auth"
+import { mapErrorToResponse } from "@/lib/api-utils"
 import type { Prisma } from "@prisma/client"
 import { createSlug } from "@/lib/utils"
 
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    // await requireRole(["ADMIN", "SUPER_ADMIN"])
+    await requireRole(["ADMIN", "SUPER_ADMIN"])
     const body = await request.json()
 
     const {
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(category, { status: 201 })
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred"
-    return NextResponse.json({ error: errorMessage }, { status: 500 })
+    const { status, message } = mapErrorToResponse(error, { route: 'categories.POST' })
+    return NextResponse.json({ error: message }, { status })
   }
 }

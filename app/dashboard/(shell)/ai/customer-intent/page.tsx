@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  Sparkles,
+  Layers as StudioHighlightIcon,
   ArrowLeft,
   ArrowUpRight,
   RefreshCw,
@@ -185,7 +185,7 @@ export default function CustomerIntentPage() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                  <Sparkles size={16} />
+                  <StudioHighlightIcon size={16} />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">AI Diagnostic Briefing</h3>

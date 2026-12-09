@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
+import { mapErrorToResponse } from "@/lib/api-utils"
 
 /**
  * Consolidate common authenticated data points into a single request.
@@ -19,7 +20,7 @@ export async function GET() {
         select: {
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           email: true,
           role: true,
           professionalProfile: {
@@ -83,13 +84,13 @@ export async function GET() {
         unread: notifications,
         unreadMessagesCount,
         hasProfessionalActivity,
-        hasMore: notifications.length >= 50
+        hasMore: notifications.length >= 10
       },
       timestamp: new Date().toISOString()
     });
 
   } catch (error) {
-    console.error('Batch Retrieval Error:', error);
-    return NextResponse.json({ error: 'Identity Archive currently unavailable' }, { status: 401 });
+    const { status, message } = mapErrorToResponse(error, { route: 'batch.GET' });
+    return NextResponse.json({ error: message }, { status });
   }
 }

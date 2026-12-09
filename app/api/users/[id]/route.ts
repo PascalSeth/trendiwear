@@ -20,7 +20,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           include: {
             socialMedia: true,
             documents: true,
-            store: true,
             deliveryZones: true,
           },
         },
@@ -41,7 +40,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    return NextResponse.json(user)
+    const { password: _password, ...safeUser } = user
+    void _password
+    return NextResponse.json(safeUser)
   } catch (error) {
     const { status, message } = mapErrorToResponse(error, { route: 'users.[id].GET' })
     if (status === 401) return NextResponse.json({ error: message, toast: 'You must be logged in to continue.' }, { status })
@@ -59,13 +60,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
-    const { firstName, lastName, phone, profileImage, isActive, role } = body
-    const updateData: Prisma.UserUpdateInput = { 
-      firstName, 
-      lastName, 
-      phone, 
-      profileImage,
-      image: profileImage // Keep NextAuth image field in sync with custom profileImage
+    const { firstName, lastName, phone, image, profileImage, isActive, role } = body
+    const resolvedImage = image !== undefined ? image : profileImage
+    const updateData: Prisma.UserUpdateInput = {
+      firstName,
+      lastName,
+      phone,
+      ...(resolvedImage !== undefined && { image: resolvedImage }),
     }
 
     if (["ADMIN", "SUPER_ADMIN"].includes(currentUser.role)) {
@@ -82,7 +83,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       },
     })
 
-    return NextResponse.json(user)
+    const { password: _password, ...safeUser } = user
+    void _password
+    return NextResponse.json(safeUser)
   } catch (error) {
     const { status, message } = mapErrorToResponse(error, { route: 'users.[id].PUT' })
     if (status === 401) return NextResponse.json({ error: message, toast: 'You must be logged in to continue.' }, { status })

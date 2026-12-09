@@ -21,7 +21,7 @@ export default async function BookingPage({ params }: BookingPageProps) {
           id: true,
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
         },
       },
     },
@@ -65,7 +65,7 @@ export default async function BookingPage({ params }: BookingPageProps) {
         professional={{
           userId: profile.userId,
           businessName: profile.businessName || undefined,
-          businessImage: profile.businessImage || undefined,
+          businessImage: profile.user.image || undefined,
           user: {
             firstName: profile.user.firstName,
             lastName: profile.user.lastName,

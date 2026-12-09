@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 
 interface ProviderImageProps {
   className?: string;
@@ -54,13 +55,7 @@ export const ProviderLogo: React.FC<{
     <div
       className={`relative flex items-center justify-center overflow-hidden rounded-xl bg-white border border-slate-200/80 p-1 shadow-2xs ${className}`}
     >
-      <img
-        src={imgError && data.fallbackSrc ? data.fallbackSrc : data.src}
-        alt={data.name}
-        onError={() => setImgError(true)}
-        className="w-full h-full object-contain select-none"
-        loading="eager"
-      />
+      <Image src={imgError && data.fallbackSrc ? data.fallbackSrc : data.src} alt={data.name} width={64} height={64} unoptimized onError={() => setImgError(true)} className="w-full h-full object-contain select-none" loading="eager" />
     </div>
   );
 };

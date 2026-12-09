@@ -1,6 +1,7 @@
 "use client";
 import { useLoadingOverlay } from '@/app/components/LoadingOverlay';
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 export interface FitCheckOutfit {
   id: string;
@@ -124,7 +125,7 @@ function FittingRoom({ outfit }: { outfit: FitCheckOutfit }) {
         [result ? "Your try-on" : "Your full-body photo", result || photo]].map(([label, image], index) =>
         <figure key={index} className="min-w-0 bg-white p-2 shadow-sm">
           <div className="relative h-[clamp(128px,32dvh,280px)] overflow-hidden rounded-sm bg-[#f4f0ea]">
-            {image ? <img src={image} alt={label} className="absolute inset-0 block h-full w-full object-contain"/> :
+            {image ? <Image src={image} alt={label} fill unoptimized sizes="50vw" className="object-contain"/> :
               <button type="button" disabled={preparing} onClick={() => fileInput.current?.click()}
                 className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-[#b499a5] p-2 text-center text-sm font-medium text-[#663e52] focus-visible:ring-2 focus-visible:ring-inset">
                 <span aria-hidden="true" className="text-2xl font-light">+</span>

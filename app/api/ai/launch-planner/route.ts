@@ -162,11 +162,11 @@ export async function GET() {
           name: true,
           firstName: true,
           lastName: true,
+          image: true,
           role: true,
           professionalProfile: {
             select: {
               businessName: true,
-              businessImage: true,
               location: true,
             },
           },

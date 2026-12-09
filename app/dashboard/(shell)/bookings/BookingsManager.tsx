@@ -1,18 +1,28 @@
 'use client';
 
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { 
-  Calendar, Clock, MapPin, Check, X, 
-   AlertCircle, 
-  User, Smartphone, Mail,
-  CalendarCheck, Hourglass,
-  BadgeCheck, Coins, Ruler, Activity
+import {
+  Activity,
+  AlertCircle,
+  BadgeCheck,
+  Calendar,
+  CalendarCheck,
+  Check,
+  Clock,
+  Coins,
+  Hourglass,
+  Mail,
+  MapPin,
+  RefreshCw,
+  Ruler,
+  Search,
+  Smartphone,
+  User,
+  X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format, differenceInMinutes, isAfter } from 'date-fns';
 import { toast } from 'sonner';
@@ -47,14 +57,51 @@ interface Booking {
   customer: Customer;
 }
 
+type BookingTab = 'ALL' | 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED';
+
+const formatCurrency = (amount?: number) => {
+  const safe = Number.isFinite(amount) ? (amount as number) : 0;
+  return `GH₵ ${safe.toLocaleString('en-GH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
+
+const SkeletonLoader = () => (
+  <div className="space-y-5">
+    <div className="h-28 rounded-3xl bg-white border border-slate-200/80 animate-pulse" />
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className={`h-28 rounded-3xl animate-pulse ${
+            i === 0 ? 'bg-slate-200/70' : 'bg-white border border-slate-200/80'
+          }`}
+        />
+      ))}
+    </div>
+    <div className="space-y-3.5">
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className="h-44 rounded-3xl bg-white border border-slate-200/80 animate-pulse"
+        />
+      ))}
+    </div>
+  </div>
+);
+
 export function BookingsManager() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED'>('ALL');
+  const [activeTab, setActiveTab] = useState<BookingTab>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchBookings = async () => {
+  const fetchBookings = async (isRefresh = false) => {
     try {
+      if (isRefresh) setRefreshing(true);
       const res = await fetch('/api/bookings');
       const data = await res.json();
       if (data.bookings) {
@@ -65,16 +112,21 @@ export function BookingsManager() {
       toast.error('Could not load appointment requests');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    fetchBookings();
-    const interval = setInterval(fetchBookings, 60000); // Refresh every minute for timers
+    fetchBookings(false);
+    const interval = setInterval(() => fetchBookings(false), 60000); // Refresh every minute for timers
     return () => clearInterval(interval);
   }, []);
 
-  const handleUpdateStatus = async (id: string, status: Booking['status'], extra?: Record<string, unknown>) => {
+  const handleUpdateStatus = async (
+    id: string,
+    status: Booking['status'],
+    extra?: Record<string, unknown>
+  ) => {
     setUpdatingId(id);
     try {
       const res = await fetch(`/api/bookings/${id}`, {
@@ -88,131 +140,303 @@ export function BookingsManager() {
         throw new Error(error.error || 'Update failed');
       }
 
-      toast.success(`Booking status updated successfully`);
-      await fetchBookings();
+      toast.success('Booking status updated successfully');
+      await fetchBookings(false);
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to update booking status';
+      const errorMessage =
+        err instanceof Error ? err.message : 'Failed to update booking status';
       toast.error(errorMessage);
     } finally {
       setUpdatingId(null);
     }
   };
 
-  // const handleRequestBalance = async (id: string) => {
-  //   setUpdatingId(id);
-  //   try {
-  //     const res = await fetch(`/api/bookings/${id}/invoice`, {
-  //       method: 'POST',
-  //     });
-  //
-  //     if (!res.ok) {
-  //       const error = await res.json();
-  //       throw new Error(error.error || 'Invoice generation failed');
-  //     }
-  //
-  //     await res.json();
-  //     toast.success('Final Balance invoice sent to customer!');
-  //     // Refresh to update UI if needed
-  //     await fetchBookings();
-  //   } catch (err: unknown) {
-  //     const errorMessage = err instanceof Error ? err.message : 'Failed to request balance';
-  //     toast.error(errorMessage);
-  //   } finally {
-  //     setUpdatingId(null);
-  //   }
-  // };
-
   const getStatusColor = (status: Booking['status']) => {
     switch (status) {
-      case 'PENDING': return 'bg-amber-50 text-amber-600 border-amber-100';
-      case 'CONFIRMED': return 'bg-blue-50 text-blue-600 border-blue-100';
-      case 'IN_PROGRESS': return 'bg-violet-50 text-violet-600 border-violet-100';
-      case 'COMPLETED': return 'bg-emerald-50 text-emerald-600 border-emerald-100';
-      case 'CANCELLED': return 'bg-red-50 text-red-600 border-red-100';
-      case 'NO_SHOW': return 'bg-slate-50 text-slate-500 border-slate-100';
+      case 'PENDING':
+        return 'bg-amber-50 text-amber-700 border-amber-200/80';
+      case 'CONFIRMED':
+        return 'bg-[#EFF6FF] text-[#1D4ED8] border-blue-200/80';
+      case 'IN_PROGRESS':
+        return 'bg-sky-50 text-sky-700 border-sky-200/80';
+      case 'COMPLETED':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+      case 'CANCELLED':
+        return 'bg-rose-50 text-rose-700 border-rose-200/80';
+      case 'NO_SHOW':
+        return 'bg-slate-100 text-slate-600 border-slate-200/80';
     }
   };
 
-  const filteredBookings = bookings.filter(b => {
-    if (activeTab === 'ALL') return true;
-    return b.status === activeTab;
-  });
+  const stats = useMemo(
+    () => ({
+      total: bookings.length,
+      pending: bookings.filter((b) => b.status === 'PENDING').length,
+      upcoming: bookings.filter((b) => b.status === 'CONFIRMED').length,
+      active: bookings.filter((b) => b.status === 'IN_PROGRESS').length,
+      completed: bookings.filter((b) => b.status === 'COMPLETED').length,
+    }),
+    [bookings]
+  );
 
-  const stats = {
-    pending: bookings.filter(b => b.status === 'PENDING').length,
-    upcoming: bookings.filter(b => b.status === 'CONFIRMED').length,
-    active: bookings.filter(b => b.status === 'IN_PROGRESS').length,
-  };
+  const filteredBookings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return bookings.filter((b) => {
+      if (activeTab !== 'ALL' && b.status !== activeTab) return false;
+      if (!q) return true;
+      const fullName = `${b.customer.firstName} ${b.customer.lastName}`.toLowerCase();
+      return (
+        fullName.includes(q) ||
+        b.service.name.toLowerCase().includes(q) ||
+        b.id.toLowerCase().includes(q) ||
+        (b.location && b.location.toLowerCase().includes(q))
+      );
+    });
+  }, [bookings, activeTab, searchQuery]);
 
   const getExpiryLabel = (expiresAt?: string) => {
     if (!expiresAt) return null;
     const expiryDate = new Date(expiresAt);
-    if (!isAfter(expiryDate, new Date())) return <span className="text-red-500 font-black tracking-[0.2em]">EXPIRED</span>;
-    
+    if (!isAfter(expiryDate, new Date())) {
+      return <span className="text-rose-600 font-bold tracking-wider uppercase">Expired</span>;
+    }
+
     const minutesLeft = differenceInMinutes(expiryDate, new Date());
     if (minutesLeft < 60) return `${minutesLeft}m left to confirm`;
     return `${Math.floor(minutesLeft / 60)}h ${minutesLeft % 60}m left`;
   };
 
+  if (loading) {
+    return (
+      <>
+        <LoadingMarker />
+        <SkeletonLoader />
+      </>
+    );
+  }
+
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="flex h-2 w-2 rounded-full bg-violet-600 animate-pulse" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-violet-600">Appointments &amp; Bookings</span>
-          </div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Booking Management</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Manage requested sessions, appointments, and client fittings.</p>
-        </div>
-        <div className="flex items-center gap-3 px-3.5 py-2 bg-slate-50/80 rounded-xl border border-slate-200/80">
-          <CalendarCheck className="text-violet-600 shrink-0" size={20} strokeWidth={2.5} />
+    <div className="w-full space-y-5 pb-8">
+      {/* Studio Appointments Header */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_10px_32px_-18px_rgba(37,99,235,0.16)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#2563EB]/[0.07] blur-3xl"
+        />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Next Session</p>
-            <p className="text-sm sm:text-base font-bold text-slate-900 leading-tight">{stats.upcoming} Upcoming</p>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#2563EB]">
+              Appointments &amp; Fittings
+            </p>
+            <h1 className="font-serif text-xl sm:text-2xl text-slate-900 tracking-tight mt-0.5">
+              Booking Management
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Review client fitting requests, confirm upcoming sessions, and track active appointments.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={() => fetchBookings(true)}
+              disabled={refreshing}
+              aria-label="Refresh bookings"
+              title="Refresh bookings"
+              className="inline-flex items-center justify-center h-10 w-10 rounded-full border border-slate-200/90 bg-white hover:bg-[#EFF6FF] hover:border-blue-200 text-slate-600 hover:text-[#2563EB] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? 'animate-spin text-[#2563EB]' : ''}`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab(activeTab === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_10px_24px_-8px_rgba(37,99,235,0.6)] transition-all cursor-pointer"
+            >
+              <CalendarCheck className="h-4 w-4" />
+              <span className="tabular-nums">{stats.upcoming} Upcoming</span>
+            </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/90 rounded-xl w-fit">
-        {[
-          { id: 'ALL', label: 'All', count: bookings.length },
-          { id: 'PENDING', label: 'Requests', count: stats.pending },
-          { id: 'CONFIRMED', label: 'Upcoming', count: stats.upcoming },
-          { id: 'IN_PROGRESS', label: 'Ongoing', count: stats.active },
-          { id: 'COMPLETED', label: 'Completed', count: bookings.filter(b => b.status === 'COMPLETED').length },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as 'ALL' | 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED')}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
-              activeTab === tab.id 
-                ? "bg-white text-slate-900 shadow-xs" 
-                : "text-slate-500 hover:text-slate-800"
+      {/* Bento KPI Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Deep Sapphire Blue-Glow Hero Card */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('ALL')}
+          className={`text-left relative overflow-hidden rounded-3xl border border-blue-500/25 bg-gradient-to-br from-[#081226] via-[#132C6E] to-[#2563EB] p-4 sm:p-5 text-white shadow-[0_18px_40px_-18px_rgba(37,99,235,0.55)] transition-transform hover:-translate-y-0.5 cursor-pointer ${
+            activeTab === 'ALL' ? 'ring-2 ring-blue-400/50 ring-offset-2' : ''
+          }`}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-sky-400/25 blur-2xl"
+          />
+          <div className="relative z-10 flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sky-200/90">
+              Total Bookings
+            </span>
+            <Calendar className="h-4 w-4 text-sky-200" />
+          </div>
+          <p className="relative z-10 mt-2 text-2xl sm:text-3xl font-bold tabular-nums">
+            {stats.total}
+          </p>
+          <p className="relative z-10 text-[11px] text-sky-100/80 mt-1 tabular-nums">
+            {stats.upcoming} confirmed · {stats.completed} done
+          </p>
+        </button>
+
+        {/* Pending Requests */}
+        <button
+          type="button"
+          onClick={() => setActiveTab(activeTab === 'PENDING' ? 'ALL' : 'PENDING')}
+          className={`text-left rounded-3xl border bg-white p-4 sm:p-5 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.08)] transition-all hover:border-blue-200 cursor-pointer ${
+            activeTab === 'PENDING'
+              ? 'border-[#2563EB] ring-2 ring-[#2563EB]/15'
+              : 'border-slate-200/80'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Pending Requests
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <Hourglass className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {stats.pending}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Awaiting confirmation</p>
+        </button>
+
+        {/* Upcoming Sessions */}
+        <button
+          type="button"
+          onClick={() => setActiveTab(activeTab === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
+          className={`text-left rounded-3xl border bg-white p-4 sm:p-5 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.08)] transition-all hover:border-blue-200 cursor-pointer ${
+            activeTab === 'CONFIRMED'
+              ? 'border-[#2563EB] ring-2 ring-[#2563EB]/15'
+              : 'border-slate-200/80'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Upcoming
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <CalendarCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {stats.upcoming}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Scheduled appointments</p>
+        </button>
+
+        {/* Ongoing Sessions */}
+        <button
+          type="button"
+          onClick={() => setActiveTab(activeTab === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS')}
+          className={`text-left rounded-3xl border bg-white p-4 sm:p-5 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.08)] transition-all hover:border-blue-200 cursor-pointer ${
+            activeTab === 'IN_PROGRESS'
+              ? 'border-[#2563EB] ring-2 ring-[#2563EB]/15'
+              : 'border-slate-200/80'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              In Progress
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <Activity className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {stats.active}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+            {stats.completed} completed sessions
+          </p>
+        </button>
+      </section>
+
+      {/* Filter Pills & Search Toolbar */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative w-full lg:max-w-sm">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search client, service, or ref..."
+              className="w-full h-10 pl-10 pr-9 rounded-full bg-[#F8FAFC] border border-slate-200/90 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
-          >
-            {tab.label}
-            {tab.count > 0 && <span className="ml-1.5 opacity-60 text-[11px]">({tab.count})</span>}
-          </button>
-        ))}
-      </div>
+          </div>
 
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 space-y-3 bg-white rounded-xl border border-slate-200/80">
-          <LoadingMarker />
-          <p className="text-xs font-semibold text-slate-400">Loading appointments...</p>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {(
+              [
+                { id: 'ALL', label: 'All', count: stats.total },
+                { id: 'PENDING', label: 'Requests', count: stats.pending },
+                { id: 'CONFIRMED', label: 'Upcoming', count: stats.upcoming },
+                { id: 'IN_PROGRESS', label: 'Ongoing', count: stats.active },
+                { id: 'COMPLETED', label: 'Completed', count: stats.completed },
+              ] as Array<{ id: BookingTab; label: string; count: number }>
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#2563EB] text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.55)]'
+                      : 'bg-[#F8FAFC] border border-slate-200/80 text-slate-600 hover:border-blue-200 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] tabular-nums ${
+                      active ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      ) : filteredBookings.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:gap-4">
+      </section>
+
+      {/* Bookings List */}
+      {filteredBookings.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4">
           <AnimatePresence mode="popLayout">
             {filteredBookings.map((booking) => {
               const timelineSteps = ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'];
               const currentStepIdx = timelineSteps.indexOf(booking.status);
-              
-              const isExpired = booking.status === 'PENDING' && booking.requestExpiresAt && !isAfter(new Date(booking.requestExpiresAt), new Date());
+
+              const isExpired =
+                booking.status === 'PENDING' &&
+                booking.requestExpiresAt &&
+                !isAfter(new Date(booking.requestExpiresAt), new Date());
               const isPaid = booking.paymentStatus === 'PAID';
 
               return (
@@ -222,78 +446,109 @@ export function BookingsManager() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   className={cn(
-                    "bg-white rounded-xl border border-slate-200/80 shadow-xs hover:border-violet-200 transition-all p-4 sm:p-5",
-                    isExpired && "opacity-60 grayscale bg-slate-50/50"
+                    'rounded-3xl border border-slate-200/80 bg-white shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] hover:border-blue-200/80 transition-all p-5',
+                    isExpired && 'opacity-65 bg-[#F8FAFC]'
                   )}
                 >
-                  <div className="flex flex-col lg:flex-row gap-4 sm:gap-5 items-start">
+                  <div className="flex flex-col lg:flex-row gap-5 items-start">
                     {/* Left: Customer Info */}
-                    <div className="w-full lg:w-56 shrink-0 p-3 sm:p-3.5 bg-slate-50/70 rounded-xl border border-slate-100 space-y-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-slate-400 border border-slate-200 shrink-0">
-                          <User size={18} strokeWidth={1.5} />
+                    <div className="w-full lg:w-60 shrink-0 p-4 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] space-y-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-[#EFF6FF] border border-blue-100 flex items-center justify-center text-[#2563EB] shrink-0">
+                          <User className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-slate-900 leading-tight truncate">{booking.customer.firstName} {booking.customer.lastName}</p>
-                          <Badge variant="outline" className={cn("mt-1 px-2 py-0.2 text-[9px] font-bold rounded-md", getStatusColor(booking.status))}>
-                            {booking.status}
-                          </Badge>
+                          <p className="text-xs font-semibold text-slate-900 leading-tight truncate">
+                            {booking.customer.firstName} {booking.customer.lastName}
+                          </p>
+                          <span
+                            className={cn(
+                              'inline-flex items-center mt-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full border',
+                              getStatusColor(booking.status)
+                            )}
+                          >
+                            {booking.status.replace(/_/g, ' ')}
+                          </span>
                         </div>
                       </div>
-                      <div className="space-y-1.5 pt-2 border-t border-slate-200/70 text-xs">
+                      <div className="space-y-1.5 pt-2.5 border-t border-slate-200/70 text-xs">
                         <div className="flex items-center gap-2 text-[11px] text-slate-600 truncate">
-                          <Mail size={12} className="text-slate-400 shrink-0" /> <span className="truncate">{booking.customer.email}</span>
+                          <Mail className="h-3.5 w-3.5 text-[#2563EB] shrink-0" />
+                          <span className="truncate">{booking.customer.email}</span>
                         </div>
                         {booking.customer.phone && (
-                          <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                            <Smartphone size={12} className="text-slate-400 shrink-0" /> {booking.customer.phone}
+                          <div className="flex items-center gap-2 text-[11px] text-slate-600 font-mono">
+                            <Smartphone className="h-3.5 w-3.5 text-[#2563EB] shrink-0" />
+                            <span>{booking.customer.phone}</span>
                           </div>
                         )}
                       </div>
                     </div>
 
                     {/* Center: Service & Details */}
-                    <div className="flex-1 min-w-0 space-y-3.5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div className="flex gap-3 items-center">
-                          <div className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border border-slate-200">
-                            <Image 
-                              src={booking.service.imageUrl || "https://img.freepik.com/free-photo/tailor-measuring-man_23-2148412497.jpg"} 
-                              alt={booking.service.name} 
-                              fill 
-                              className="object-cover" 
+                    <div className="flex-1 min-w-0 w-full space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex gap-3 items-center min-w-0">
+                          <div className="relative h-12 w-12 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 bg-[#F8FAFC]">
+                            <Image
+                              src={
+                                booking.service.imageUrl ||
+                                'https://img.freepik.com/free-photo/tailor-measuring-man_23-2148412497.jpg'
+                              }
+                              alt={booking.service.name}
+                              fill
+                              className="object-cover"
                             />
                           </div>
                           <div className="min-w-0">
-                            <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate leading-snug">{booking.service.name}</h3>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[11px] text-slate-400">Ref: #{booking.id.slice(-6).toUpperCase()}</span>
+                            <h3 className="font-serif text-base sm:text-lg text-slate-900 truncate leading-snug">
+                              {booking.service.name}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                              <span className="font-mono text-[11px] text-slate-400">
+                                Ref: #{booking.id.slice(-6).toUpperCase()}
+                              </span>
                               {isPaid && (
-                                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 rounded-md flex items-center gap-1 px-1.5 py-0 text-[10px] font-semibold">
-                                  <BadgeCheck size={11} /> Paid
-                                </Badge>
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 text-[10px] font-semibold">
+                                  <BadgeCheck className="h-3 w-3" /> Paid
+                                </span>
                               )}
                             </div>
                           </div>
                         </div>
 
-                        {booking.status === 'PENDING' && (<div className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center gap-2 text-xs self-start sm:self-auto">
-                            <Hourglass className={cn("text-amber-500 shrink-0", !isExpired && "animate-pulse")} size={14} />
-                            <div>
-                              <span className={cn("text-[11px] font-bold", isExpired ? "text-red-600" : "text-amber-800")}>
-                                {getExpiryLabel(booking.requestExpiresAt)}
-                              </span>
-                            </div>
-                          </div>)}
+                        {booking.status === 'PENDING' && booking.requestExpiresAt && (
+                          <div className="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200/80 flex items-center gap-1.5 text-xs self-start sm:self-auto">
+                            <Hourglass
+                              className={cn(
+                                'text-amber-600 shrink-0 h-3.5 w-3.5',
+                                !isExpired && 'animate-pulse'
+                              )}
+                            />
+                            <span
+                              className={cn(
+                                'text-[11px] font-semibold tabular-nums',
+                                isExpired ? 'text-rose-600' : 'text-amber-800'
+                              )}
+                            >
+                              {getExpiryLabel(booking.requestExpiresAt)}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Fulfillment Map */}
-                      <div className="relative px-3 py-4 bg-slate-50/70 rounded-xl border border-slate-100 overflow-hidden">
-                        <div className="absolute top-1/2 left-6 right-6 h-0.5 bg-slate-200 -translate-y-1/2" />
+                      <div className="relative px-4 py-4 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] overflow-hidden">
+                        <div className="absolute top-[27px] left-8 right-8 h-0.5 bg-slate-200" />
                         {currentStepIdx >= 0 && (
-                          <div 
-                            className="absolute top-1/2 left-6 h-0.5 bg-violet-600 -translate-y-1/2 transition-all duration-700"
-                            style={{ width: `calc(${(currentStepIdx / (timelineSteps.length - 1)) * 100}% - 12px)`, maxWidth: 'calc(100% - 48px)' }}
+                          <div
+                            className="absolute top-[27px] left-8 h-0.5 bg-[#2563EB] transition-all duration-700"
+                            style={{
+                              width: `calc(${
+                                (currentStepIdx / (timelineSteps.length - 1)) * 100
+                              }% - 16px)`,
+                              maxWidth: 'calc(100% - 64px)',
+                            }}
                           />
                         )}
                         <div className="flex justify-between items-center relative z-10">
@@ -303,17 +558,29 @@ export function BookingsManager() {
                             const label = step.replace('_', ' ');
                             return (
                               <div key={step} className="flex flex-col items-center gap-1.5">
-                                <div className={cn(
-                                  "w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all",
-                                  isDone ? "bg-slate-900 border-slate-900 text-white shadow-xs" : "bg-white border-slate-200 text-slate-300",
-                                  isCurrent && "ring-4 ring-slate-900/10"
-                                )}>
-                                  {isDone ? <Check size={11} strokeWidth={3} /> : <div className="w-1 h-1 rounded-full bg-current" />}
+                                <div
+                                  className={cn(
+                                    'h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all',
+                                    isDone
+                                      ? 'bg-[#2563EB] border-[#2563EB] text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.6)]'
+                                      : 'bg-white border-slate-200 text-slate-300',
+                                    isCurrent && 'ring-4 ring-[#2563EB]/15'
+                                  )}
+                                >
+                                  {isDone ? (
+                                    <Check className="h-3 w-3" strokeWidth={3} />
+                                  ) : (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                                  )}
                                 </div>
-                                <span className={cn(
-                                  "text-[9px] font-semibold uppercase tracking-wider",
-                                  isDone ? "text-slate-900" : "text-slate-400"
-                                )}>{label}</span>
+                                <span
+                                  className={cn(
+                                    'font-mono text-[9px] font-semibold uppercase tracking-wider text-center',
+                                    isDone ? 'text-slate-900' : 'text-slate-400'
+                                  )}
+                                >
+                                  {label}
+                                </span>
                               </div>
                             );
                           })}
@@ -321,60 +588,89 @@ export function BookingsManager() {
                       </div>
 
                       {/* Appointment Info Pills */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50/50 border border-slate-100 text-xs">
-                        <div className="flex items-center gap-2">
-                          <Calendar size={13} className="text-slate-500 shrink-0" />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl border border-slate-200/80 bg-[#F8FAFC] text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+                            <Calendar className="h-3.5 w-3.5" />
+                          </span>
                           <div>
-                            <p className="text-[9px] text-slate-400 uppercase font-semibold">Date</p>
-                            <p className="font-semibold text-slate-800">{format(new Date(booking.bookingDate), 'MMM dd, yyyy')}</p>
+                            <p className="font-mono text-[9px] text-slate-400 uppercase font-semibold">
+                              Date
+                            </p>
+                            <p className="font-semibold text-slate-900 tabular-nums">
+                              {format(new Date(booking.bookingDate), 'MMM dd, yyyy')}
+                            </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Clock size={13} className="text-slate-500 shrink-0" />
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+                            <Clock className="h-3.5 w-3.5" />
+                          </span>
                           <div>
-                            <p className="text-[9px] text-slate-400 uppercase font-semibold">Time</p>
-                            <p className="font-semibold text-slate-800">{format(new Date(booking.bookingDate), 'hh:mm a')}</p>
+                            <p className="font-mono text-[9px] text-slate-400 uppercase font-semibold">
+                              Time
+                            </p>
+                            <p className="font-semibold text-slate-900 tabular-nums">
+                              {format(new Date(booking.bookingDate), 'hh:mm a')}
+                            </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <MapPin size={13} className="text-slate-500 shrink-0" />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+                            <MapPin className="h-3.5 w-3.5" />
+                          </span>
                           <div className="min-w-0">
-                            <p className="text-[9px] text-slate-400 uppercase font-semibold">Location</p>
-                            <p className="font-semibold text-slate-800 truncate">{booking.location || 'In-Studio'}</p>
+                            <p className="font-mono text-[9px] text-slate-400 uppercase font-semibold">
+                              Location
+                            </p>
+                            <p className="font-semibold text-slate-900 truncate">
+                              {booking.location || 'In-Studio'}
+                            </p>
                           </div>
                         </div>
                       </div>
 
                       {/* Notes & Measurements */}
                       {(booking.notes || booking.snapshotMeasurements) && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                           {booking.notes && (
-                            <div className="p-2.5 rounded-lg border border-slate-100 bg-slate-50/50">
-                              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                                <AlertCircle size={11} /> Special Request
+                            <div className="p-3.5 rounded-2xl border border-slate-200/80 bg-[#F8FAFC]">
+                              <p className="font-mono text-[9px] font-semibold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                                <AlertCircle className="h-3 w-3 text-[#2563EB]" /> Special Request
                               </p>
-                              <p className="text-slate-600 text-[11px] leading-relaxed italic">{booking.notes}</p>
+                              <p className="text-slate-600 text-[11px] leading-relaxed italic">
+                                {booking.notes}
+                              </p>
                             </div>
                           )}
                           {booking.snapshotMeasurements && (
-                            <div className="p-2.5 rounded-lg border border-blue-100 bg-blue-50/30 space-y-1.5">
-                              <div className="flex justify-between items-center">
-                                <p className="text-[9px] font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
-                                  <Ruler size={11} /> Measurements ({String(booking.snapshotMeasurements?.unit || 'in')})
-                                </p>
-                              </div>
-                              <div className="grid grid-cols-4 gap-1 text-center">
+                            <div className="p-3.5 rounded-2xl border border-blue-200/70 bg-[#EFF6FF]/60 space-y-2">
+                              <p className="font-mono text-[9px] font-semibold text-[#1D4ED8] uppercase tracking-wider flex items-center gap-1.5">
+                                <Ruler className="h-3 w-3" /> Measurements (
+                                {String(booking.snapshotMeasurements?.unit || 'in')})
+                              </p>
+                              <div className="grid grid-cols-4 gap-1.5 text-center">
                                 {[
                                   { label: 'Chest', key: 'bust' },
                                   { label: 'Waist', key: 'waist' },
                                   { label: 'Hips', key: 'hips' },
                                   { label: 'Height', key: 'height' },
-                                ].map(m => booking.snapshotMeasurements?.[m.key] && (
-                                  <div key={m.key} className="bg-white/80 rounded p-1 border border-blue-100/60">
-                                    <p className="text-[8px] text-slate-400 uppercase">{m.label}</p>
-                                    <p className="text-[11px] font-bold text-slate-800">{String(booking.snapshotMeasurements?.[m.key])}</p>
-                                  </div>
-                                ))}
+                                ].map(
+                                  (m) =>
+                                    booking.snapshotMeasurements?.[m.key] && (
+                                      <div
+                                        key={m.key}
+                                        className="bg-white rounded-xl p-1.5 border border-blue-100"
+                                      >
+                                        <p className="font-mono text-[8px] text-slate-400 uppercase">
+                                          {m.label}
+                                        </p>
+                                        <p className="text-[11px] font-bold text-slate-900 tabular-nums">
+                                          {String(booking.snapshotMeasurements?.[m.key])}
+                                        </p>
+                                      </div>
+                                    )
+                                )}
                               </div>
                             </div>
                           )}
@@ -383,70 +679,103 @@ export function BookingsManager() {
                     </div>
 
                     {/* Right: Actions & Pricing */}
-                    <div className="w-full lg:w-48 shrink-0 flex flex-col justify-between pt-3 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-100 lg:pl-4 space-y-3">
+                    <div className="w-full lg:w-52 shrink-0 flex flex-col justify-between pt-4 lg:pt-0 border-t lg:border-t-0 lg:border-l border-slate-100 lg:pl-5 space-y-4">
                       <div>
-                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Service Fee</p>
-                        <div className="flex items-baseline gap-1 mt-0.5">
-                          <p className="text-base sm:text-lg font-bold text-slate-900">GH₵ {booking.totalPrice?.toFixed(2) || '0.00'}</p>
-                          {booking.paymentMethod === 'IN_PERSON' && <Coins size={12} className="text-blue-500" />}
+                        <p className="font-mono text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                          Service Fee
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <p className="text-lg font-bold text-slate-900 tabular-nums">
+                            {formatCurrency(booking.totalPrice)}
+                          </p>
+                          {booking.paymentMethod === 'IN_PERSON' && (
+                            <Coins className="h-3.5 w-3.5 text-[#2563EB]" />
+                          )}
                         </div>
-                        <Badge className={cn(
-                          "mt-1 text-[9px] font-semibold rounded px-1.5 py-0 border",
-                          booking.paymentStatus === 'PAID' ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"
-                        )}>
+                        <span
+                          className={cn(
+                            'inline-flex items-center mt-1.5 text-[10px] font-semibold rounded-full px-2.5 py-0.5 border',
+                            booking.paymentStatus === 'PAID'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                              : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                          )}
+                        >
                           {booking.paymentStatus === 'PAID' ? 'Paid' : 'Pending Payment'}
-                        </Badge>
+                        </span>
                       </div>
 
                       {/* Status Actions */}
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         {booking.status === 'PENDING' && !isExpired && !booking.isQuoteBased && (
                           <>
-                            <Button 
+                            <button
+                              type="button"
                               disabled={updatingId === booking.id}
                               onClick={() => handleUpdateStatus(booking.id, 'CONFIRMED')}
-                              className="w-full h-8 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-all"
+                              className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-all cursor-pointer disabled:opacity-60"
                             >
-                              {updatingId === booking.id ? <LoadingMarker /> : <><Check size={13} className="mr-1" strokeWidth={2.5} /> Accept</>}
-                            </Button>
-                            <Button 
+                              {updatingId === booking.id ? (
+                                <LoadingMarker />
+                              ) : (
+                                <>
+                                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                                  <span>Accept</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
                               disabled={updatingId === booking.id}
-                              variant="outline"
                               onClick={() => handleUpdateStatus(booking.id, 'CANCELLED')}
-                              className="w-full h-7 border-slate-200 hover:border-red-400 hover:text-red-600 rounded-lg text-xs font-medium"
+                              className="w-full inline-flex items-center justify-center gap-1.5 h-8 px-4 rounded-full border border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60"
                             >
-                              <X size={12} className="mr-1" /> Decline
-                            </Button>
+                              <X className="h-3.5 w-3.5" />
+                              <span>Decline</span>
+                            </button>
                           </>
                         )}
 
                         {booking.status === 'CONFIRMED' && (
                           <>
-                            <Button 
+                            <button
+                              type="button"
                               disabled={updatingId === booking.id}
                               onClick={() => handleUpdateStatus(booking.id, 'IN_PROGRESS')}
-                              className="w-full h-8 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-semibold"
+                              className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-all cursor-pointer disabled:opacity-60"
                             >
-                              {updatingId === booking.id ? <LoadingMarker /> : <><Activity size={13} className="mr-1" /> Start Session</>}
-                            </Button>
-                            <Button 
+                              {updatingId === booking.id ? (
+                                <LoadingMarker />
+                              ) : (
+                                <>
+                                  <Activity className="h-3.5 w-3.5" />
+                                  <span>Start Session</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
                               disabled={updatingId === booking.id}
-                              variant="ghost"
                               onClick={() => handleUpdateStatus(booking.id, 'NO_SHOW')}
-                              className="w-full h-7 text-slate-500 hover:text-red-600 text-xs"
+                              className="w-full inline-flex items-center justify-center h-8 px-4 rounded-full text-slate-500 hover:text-rose-600 hover:bg-rose-50 text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
                             >
                               Mark No Show
-                            </Button>
+                            </button>
                           </>
                         )}
 
                         {booking.status === 'IN_PROGRESS' && (
-                          <p className="text-xs text-slate-500">Awaiting the customer&apos;s completion confirmation.</p>
+                          <div className="p-3 rounded-2xl bg-[#EFF6FF] border border-blue-200/70">
+                            <p className="text-[11px] font-medium text-[#1D4ED8] leading-relaxed">
+                              Awaiting the customer&apos;s completion confirmation.
+                            </p>
+                          </div>
                         )}
 
                         {isExpired && (
-                          <div className="bg-red-50 p-2 rounded-lg border border-red-100 text-center">
-                            <p className="text-[10px] font-bold text-red-600">Expired</p>
+                          <div className="bg-rose-50 p-2.5 rounded-2xl border border-rose-200/80 text-center">
+                            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-600">
+                              Request Expired
+                            </p>
                           </div>
                         )}
                       </div>
@@ -458,17 +787,19 @@ export function BookingsManager() {
           </AnimatePresence>
         </div>
       ) : (
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="flex flex-col items-center justify-center py-16 bg-white rounded-xl border border-slate-200/80 shadow-xs space-y-3"
+          className="flex flex-col items-center justify-center py-16 rounded-3xl border border-slate-200/80 bg-white shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] space-y-3"
         >
-          <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-400 border border-slate-200">
-            <Calendar size={24} strokeWidth={1.5} />
+          <div className="h-12 w-12 rounded-2xl bg-[#EFF6FF] border border-blue-100 flex items-center justify-center text-[#2563EB]">
+            <Calendar className="h-5 w-5" />
           </div>
           <div className="text-center space-y-1">
-            <h3 className="text-sm font-bold text-slate-900">No Appointments</h3>
-            <p className="text-xs text-slate-500 max-w-xs mx-auto">No appointments found matching the current filter.</p>
+            <h3 className="font-serif text-lg text-slate-900">No Appointments Found</h3>
+            <p className="text-xs text-slate-500 max-w-xs mx-auto">
+              No appointments match your current filter or search query.
+            </p>
           </div>
         </motion.div>
       )}

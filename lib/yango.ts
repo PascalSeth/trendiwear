@@ -51,6 +51,17 @@ export interface YangoClaimPayload {
   };
 }
 
+async function parseYangoError(response: Response, fallback: string): Promise<string> {
+  const text = await response.text().catch(() => '')
+  if (!text) return `${fallback} (HTTP ${response.status})`
+  try {
+    const parsed = JSON.parse(text) as { message?: string }
+    return parsed.message || `${fallback} (HTTP ${response.status})`
+  } catch {
+    return `${fallback} (HTTP ${response.status})`
+  }
+}
+
 export async function getYangoQuote(payload: YangoQuotePayload): Promise<YangoQuoteResponse> {
   const response = await fetch(`${YANGO_CONFIG.baseUrl}/v1/offers/calculate`, {
     method: 'POST',
@@ -60,11 +71,11 @@ export async function getYangoQuote(payload: YangoQuotePayload): Promise<YangoQu
       'Accept-Language': 'en-US,en;q=0.9',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Yango Quote Error');
+    throw new Error(await parseYangoError(response, 'Yango Quote Error'));
   }
 
   return response.json();
@@ -78,24 +89,25 @@ export async function createYangoClaim(payload: YangoClaimPayload) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || 'Yango Claim Error');
+    throw new Error(await parseYangoError(response, 'Yango Claim Error'));
   }
 
   return response.json();
 }
 
 export async function acceptYangoClaim(claimId: string) {
-  const response = await fetch(`${YANGO_CONFIG.baseUrl}/v1/claims/accept?claim_id=${claimId}`, {
+  const response = await fetch(`${YANGO_CONFIG.baseUrl}/v1/claims/accept?claim_id=${encodeURIComponent(claimId)}`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${YANGO_CONFIG.apiToken}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ version: 1 }), // Version check might be needed
+    body: JSON.stringify({ version: 1 }),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {

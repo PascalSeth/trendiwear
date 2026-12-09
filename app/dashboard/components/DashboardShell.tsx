@@ -37,28 +37,30 @@ const DashboardShell: React.FC<DashboardShellProps> = ({ children, role, userInf
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-50 text-slate-900 selection:bg-violet-100 selection:text-violet-900">
-      {/* Dynamic Background Art */}
+    <div className="relative min-h-screen overflow-hidden bg-[#F8FAFC] text-slate-900 selection:bg-blue-600/15 selection:text-blue-700">
+      {/* Subtle Blue Studio Glow Wash */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        {/* Animated Blobs with Gradient Masks */}
-        <div className="absolute -top-[10%] -left-[5%] h-[40%] w-[40%] animate-blob rounded-full bg-gradient-to-br from-violet-400/20 to-indigo-500/5 blur-[100px]" />
-        <div className="absolute top-[20%] -right-[10%] h-[50%] w-[50%] animate-blob rounded-full bg-gradient-to-tr from-cyan-300/15 to-blue-400/5 blur-[120px] [animation-delay:3s]" />
-        <div className="absolute -bottom-[10%] left-[20%] h-[40%] w-[40%] animate-blob rounded-full bg-gradient-to-bl from-rose-300/10 to-violet-400/5 blur-[100px] [animation-delay:7s]" />
-        
-        {/* Subtle Mesh Grid */}
-        <div className="absolute inset-0 opacity-[0.015] [mask-image:radial-gradient(ellipse_at_center,black,transparent_80%)]">
-            <div className="h-full w-full bg-[size:32px_32px] bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)]" />
-        </div>
-
-        {/* Floating "Orbs" of Light */}
-        <div className="absolute top-1/4 left-1/3 h-2 w-2 animate-float-slow rounded-full bg-violet-400/30 shadow-[0_0_40px_rgba(139,92,246,0.4)]" />
-        <div className="absolute top-3/4 right-1/3 h-1.5 w-1.5 animate-pulse-slow rounded-full bg-cyan-400/30 shadow-[0_0_30px_rgba(34,211,238,0.3)] [animation-delay:2s]" />
+        <div
+          className="absolute -top-28 right-0 h-[420px] w-[580px] rounded-full blur-[120px] opacity-60"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(59, 130, 246, 0.22) 0%, rgba(147, 197, 253, 0.16) 45%, transparent 75%)',
+          }}
+        />
+        <div
+          className="absolute bottom-0 left-[15%] h-[320px] w-[420px] rounded-full blur-[110px] opacity-40"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(37, 99, 235, 0.12) 0%, transparent 72%)',
+          }}
+        />
       </div>
 
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
         <DashboardSidebar 
           role={role} 
+          userInfo={userInfo}
           collapsed={isSidebarCollapsed} 
           onToggle={() => setIsSidebarCollapsed(prev => !prev)}
         />
@@ -79,7 +81,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({ children, role, userInf
                 >
                 <X className="h-5 w-5" />
                 </button>
-                <DashboardSidebar role={role} />
+                <DashboardSidebar role={role} userInfo={userInfo} />
             </div>
           </div>
         </div>

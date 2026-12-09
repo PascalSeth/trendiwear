@@ -75,7 +75,7 @@ export async function cancelAndRefundOrder(orderId: string, { bypassWindow = fal
       await tx.paymentEscrow.updateMany({ where: { orderId, status: 'HELD' }, data: { status: 'DISPUTED', failureReason: 'Refund pending' } })
     }
     if (order.fulfilledAt) {
-      for (const item of [...order.items].sort((a, b) => a.productId.localeCompare(b.productId))) await tx.product.update({ where: { id: item.productId }, data: { stockQuantity: { increment: item.quantity } } })
+      for (const item of [...order.items].sort((a, b) => a.productId.localeCompare(b.productId))) await tx.product.update({ where: { id: item.productId }, data: { stockQuantity: { increment: item.quantity }, soldCount: { decrement: item.quantity } } })
     }
     await tx.orderItem.updateMany({ where: { orderId }, data: { status: 'CANCELLED' } })
     await tx.order.update({ where: { id: orderId }, data: { status: 'CANCELLED' } })

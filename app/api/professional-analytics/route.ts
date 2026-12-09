@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth-config';
 import { prisma } from '@/lib/prisma';
+import { startOfUtcDay } from '@/lib/tracking';
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     // Get user from database using email
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
-      select: { id: true, role: true, firstName: true, lastName: true, profileImage: true, image: true }
+      select: { id: true, role: true, firstName: true, lastName: true, image: true }
     });
 
     if (!user) {
@@ -57,7 +58,6 @@ export async function GET(request: NextRequest) {
       select: { 
         id: true, 
         businessName: true,
-        businessImage: true,
         rating: true,
         specialization: {
           select: { name: true }
@@ -65,13 +65,15 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    const effectiveProfile = professionalProfile || {
-      id: user.id,
-      businessName: user.role === 'SUPER_ADMIN' ? 'TrendiZip Executive Intelligence' : (user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Platform Store'),
-      businessImage: user.profileImage || user.image || '/logo3d.jpg',
-      rating: 5.0,
-      specialization: { name: 'Operations & Analytics' }
-    };
+    const effectiveProfile = professionalProfile
+      ? { ...professionalProfile, image: user.image || '/logo3d.jpg' }
+      : {
+          id: user.id,
+          businessName: user.role === 'SUPER_ADMIN' ? 'TrendiZip Executive Intelligence' : (user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Platform Store'),
+          image: user.image || '/logo3d.jpg',
+          rating: 5.0,
+          specialization: { name: 'Operations & Analytics' }
+        };
 
     // Get products owned by this professional (or all platform active products for super admin/admin)
     const productWhere: Record<string, unknown> = { isActive: true };
@@ -113,34 +115,20 @@ export async function GET(request: NextRequest) {
       take: 10
     });
 
-    // Get product performance data
-    const productPerformance = await prisma.productPerformance.findMany({
-      where: {
-        productId: {
-          in: productIds
-        },
-        date: {
-          gte: startDate
-        }
-      },
-      include: {
-        product: {
-          select: {
-            name: true,
-            price: true
-          }
-        }
-      },
-      orderBy: {
-        revenue: 'desc'
-      },
-      take: 10
-    });
+    // Daily rollups (one row per product per UTC day) summed for the selected period
+    const perfGroups = productIds.length > 0
+      ? await prisma.productPerformance.groupBy({
+          by: ['productId'],
+          where: { productId: { in: productIds }, date: { gte: startOfUtcDay(startDate) } },
+          _sum: { views: true, searches: true, wishlists: true, cartAdds: true }
+        })
+      : [];
 
     // Get user movements for this professional's products
     const userMovements = await prisma.userMovement.groupBy({
       by: ['action', 'targetType'],
       where: {
+        action: { in: ['VIEW_PRODUCT', 'ADD_TO_WISHLIST', 'ADD_TO_CART'] },
         targetId: {
           in: productIds
         },
@@ -155,7 +143,10 @@ export async function GET(request: NextRequest) {
 
     // Get order analytics
     const orderWhere: Record<string, unknown> = {
+      // Only real, paid sales: unpaid, cancelled and refunded items never count as revenue
+      status: { notIn: ['CANCELLED', 'REFUNDED'] },
       order: {
+        paymentStatus: 'PAID',
         createdAt: {
           gte: startDate
         }
@@ -170,6 +161,7 @@ export async function GET(request: NextRequest) {
       include: {
         order: {
           select: {
+            customerId: true,
             createdAt: true,
             totalPrice: true,
             status: true
@@ -212,10 +204,43 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5);
 
-    // Calculate conversion rates
-    const totalViews = products.reduce((sum, p) => sum + p.viewCount, 0);
-    const totalPurchases = products.reduce((sum, p) => sum + p.soldCount, 0);
-    const conversionRate = totalViews > 0 ? (totalPurchases / totalViews) * 100 : 0;
+    // Funnel per product: rolled-up views/wishlists/carts + authoritative purchases from real orders
+    const perfByProduct = new Map(perfGroups.map(g => [g.productId, g._sum]));
+    const salesByProduct = new Map<string, { units: number; revenue: number; name: string; price: number }>();
+    for (const item of orders) {
+      const existing = salesByProduct.get(item.productId) || { units: 0, revenue: 0, name: item.product.name, price: item.product.price };
+      existing.units += item.quantity;
+      existing.revenue += item.price * item.quantity;
+      salesByProduct.set(item.productId, existing);
+    }
+    const productById = new Map(products.map(p => [p.id, p]));
+    const funnelIds = new Set([...perfByProduct.keys(), ...salesByProduct.keys()]);
+    const allFunnel = [...funnelIds].map(id => {
+      const perf = perfByProduct.get(id);
+      const sales = salesByProduct.get(id);
+      const info = productById.get(id);
+      const views = perf?.views || 0;
+      const purchases = sales?.units || 0;
+      return {
+        product: { name: info?.name || sales?.name || 'Unknown piece', price: info?.price ?? sales?.price ?? 0 },
+        views,
+        searches: perf?.searches || 0,
+        wishlists: perf?.wishlists || 0,
+        cartAdds: perf?.cartAdds || 0,
+        purchases,
+        revenue: sales?.revenue || 0,
+        conversionRate: views > 0 ? Math.min((purchases / views) * 100, 100) : 0
+      };
+    });
+    const productPerformance = [...allFunnel]
+      .sort((a, b) => b.revenue - a.revenue || b.views - a.views)
+      .slice(0, 10);
+
+    // Period-based conversion: units sold in the window / de-duplicated product views in the window
+    const totalViews = allFunnel.reduce((sum, row) => sum + row.views, 0);
+    const totalCartAdds = allFunnel.reduce((sum, row) => sum + row.cartAdds, 0);
+    const totalPurchases = orders.reduce((sum, item) => sum + item.quantity, 0);
+    const conversionRate = totalViews > 0 ? Math.min((totalPurchases / totalViews) * 100, 100) : 0;
 
     // Get trending searches that might relate to this professional's products
     const trendingSearches = await prisma.trendingSearch.findMany({
@@ -230,16 +255,17 @@ export async function GET(request: NextRequest) {
       take: 10
     });
 
-    // Get most clicked products (based on actual view counts)
-    const mostClickedProducts = products
-      .filter(p => p.viewCount > 0)
-      .sort((a, b) => b.viewCount - a.viewCount)
+    // Most viewed pieces in the period (real de-duplicated views; no estimated click numbers)
+    const mostClickedProducts = allFunnel
+      .filter(row => row.views > 0)
+      .sort((a, b) => b.views - a.views)
       .slice(0, 5)
-      .map(product => ({
-        name: product.name,
-        views: product.viewCount,
-        clicks: Math.floor(product.viewCount * 0.3), // Estimated clicks based on industry average CTR
-        ctr: product.viewCount > 0 ? Math.min((product.soldCount / product.viewCount) * 100, 100) : 0
+      .map(row => ({
+        name: row.product.name,
+        views: row.views,
+        cartAdds: row.cartAdds,
+        purchases: row.purchases,
+        ctr: row.views > 0 ? Math.min((row.purchases / row.views) * 100, 100) : 0
       }));
 
     // Calculate actual peak shopping hours from order data
@@ -311,28 +337,30 @@ export async function GET(request: NextRequest) {
 
       if (period === '7d') {
         prevStartDate.setDate(prevStartDate.getDate() - 7);
-        prevEndDate.setDate(prevEndDate.getDate() - 7);
       } else if (period === '30d') {
-        prevStartDate.setMonth(prevStartDate.getMonth() - 1);
-        prevEndDate.setMonth(prevEndDate.getMonth() - 1);
+        prevStartDate.setDate(prevStartDate.getDate() - 30);
       } else if (period === '90d') {
-        prevStartDate.setMonth(prevStartDate.getMonth() - 3);
-        prevEndDate.setMonth(prevEndDate.getMonth() - 3);
+        prevStartDate.setDate(prevStartDate.getDate() - 90);
       } else if (period === '1y') {
         prevStartDate.setFullYear(prevStartDate.getFullYear() - 1);
-        prevEndDate.setFullYear(prevEndDate.getFullYear() - 1);
+      }
+
+      const prevOrderWhere: Record<string, unknown> = {
+        status: { notIn: ['CANCELLED', 'REFUNDED'] },
+        order: {
+          paymentStatus: 'PAID',
+          createdAt: {
+            gte: prevStartDate,
+            lt: prevEndDate
+          }
+        }
+      };
+      if (professionalProfile) {
+        prevOrderWhere.professionalId = user.id;
       }
 
       const prevOrders = await prisma.orderItem.count({
-        where: {
-          professionalId: user.id,
-          order: {
-            createdAt: {
-              gte: prevStartDate,
-              lt: prevEndDate
-            }
-          }
-        }
+        where: prevOrderWhere
       });
 
       const currentOrders = orders.length;
@@ -370,7 +398,7 @@ export async function GET(request: NextRequest) {
     const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
     if (currentQuarter === 4 || Object.keys(monthlyRevenue).length > 0) {
       const q4Months = Object.keys(monthlyRevenue).filter(month => {
-        const monthNum = parseInt(month.split('/')[0]);
+        const monthNum = parseInt(month.split('-')[1], 10);
         return monthNum >= 10 && monthNum <= 12; // Oct, Nov, Dec
       });
 
@@ -429,42 +457,68 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Calculate Customer Loyalty / Retention
+    // Calculate Customer Loyalty / Retention by actual customerId & distinct orders
     const customerStats = orders.reduce((acc, item) => {
-      const customerId = item.orderId; // Note: item.order.customerId would be better but let's see
-      if (!acc[customerId]) acc[customerId] = { revenue: 0, orders: 0 };
-      const itemRevenue = item.price * item.quantity;
-      acc[customerId].revenue += itemRevenue;
-      acc[customerId].orders += 1;
+      const customerId = item.order.customerId;
+      if (!acc[customerId]) acc[customerId] = { revenue: 0, orderIds: new Set<string>() };
+      acc[customerId].revenue += item.price * item.quantity;
+      acc[customerId].orderIds.add(item.orderId);
       return acc;
-    }, {} as Record<string, { revenue: number; orders: number }>);
+    }, {} as Record<string, { revenue: number; orderIds: Set<string> }>);
 
     const totalCustomers = Object.keys(customerStats).length;
-    const repeatCustomers = Object.values(customerStats).filter(c => c.orders > 1).length;
+    const repeatCustomers = Object.values(customerStats).filter(c => c.orderIds.size > 1).length;
     const repeatCustomerRate = totalCustomers > 0 ? (repeatCustomers / totalCustomers) * 100 : 0;
 
-    // Calculate Traffic Attribution (Attribution)
-    const movementsWithReferrer = await prisma.userMovement.findMany({
+    // Traffic attribution: normalised source stored at ingest (Internal, Direct, Instagram, WhatsApp...)
+    const sourceGroups = await prisma.userMovement.groupBy({
+      by: ['source'],
       where: {
-        targetId: { in: productIds },
+        action: { in: ['VIEW_PRODUCT', 'VIEW_PROFESSIONAL'] },
+        targetId: { in: professionalProfile ? [...productIds, user.id] : productIds },
         createdAt: { gte: startDate },
-        referrer: { not: null }
+        source: { not: null }
       },
-      select: { referrer: true }
+      _count: { id: true }
     });
 
-    const trafficSources = movementsWithReferrer.reduce((acc, movement) => {
-      const ref = movement.referrer || 'Direct';
-      let source = 'Direct/Other';
-      if (ref.includes('instagram')) source = 'Instagram';
-      else if (ref.includes('facebook')) source = 'Facebook';
-      else if (ref.includes('twitter') || ref.includes('x.com')) source = 'Twitter/X';
-      else if (ref.includes('google')) source = 'Google Search';
-      else if (ref.includes('trendizip')) source = 'Internal';
-      
-      acc[source] = (acc[source] || 0) + 1;
+    const trafficSources = sourceGroups.reduce((acc, group) => {
+      if (group.source) acc[group.source] = group._count.id;
       return acc;
     }, {} as Record<string, number>);
+    const trackedVisits = Object.values(trafficSources).reduce((sum, count) => sum + count, 0);
+    const internalVisits = trafficSources['Internal'] || 0;
+
+    // Storefront (profile) visits: daily rollup + distinct visitors
+    const [profileDaily, profileVisitors, productVisitors] = await Promise.all([
+      prisma.profileDailyStat.findMany({
+        where: { professionalId: user.id, date: { gte: startOfUtcDay(startDate) } },
+        orderBy: { date: 'asc' },
+        select: { date: true, views: true }
+      }),
+      prisma.userMovement.findMany({
+        where: { action: 'VIEW_PROFESSIONAL', targetId: user.id, createdAt: { gte: startDate } },
+        distinct: ['visitorId'],
+        select: { visitorId: true }
+      }),
+      productIds.length > 0
+        ? prisma.userMovement.findMany({
+            where: { action: 'VIEW_PRODUCT', targetId: { in: productIds }, createdAt: { gte: startDate } },
+            distinct: ['visitorId'],
+            select: { visitorId: true }
+          })
+        : Promise.resolve([])
+    ]);
+    const profileViews = {
+      total: profileDaily.reduce((sum, row) => sum + row.views, 0),
+      uniqueVisitors: profileVisitors.length,
+      series: profileDaily.map(row => ({ date: row.date.toISOString().slice(0, 10), views: row.views }))
+    };
+    const productViews = {
+      total: totalViews,
+      uniqueVisitors: productVisitors.length,
+      cartAdds: totalCartAdds
+    };
 
     // Service Efficiency (Bespoke Analytics)
     const bespokeStats = await prisma.booking.findMany({
@@ -502,10 +556,10 @@ export async function GET(request: NextRequest) {
       },
       attribution: {
         trafficSources,
-        internalPercentage: movementsWithReferrer.length > 0 
-          ? (movementsWithReferrer.filter(m => m.referrer?.includes('trendizip')).length / movementsWithReferrer.length) * 100 
-          : 0
+        internalPercentage: trackedVisits > 0 ? (internalVisits / trackedVisits) * 100 : 0
       },
+      profileViews,
+      productViews,
       efficiency: {
         totalQuotesProvided,
         acceptedQuotes,
@@ -523,7 +577,7 @@ export async function GET(request: NextRequest) {
       seasonalInsights,
       profile: {
         businessName: effectiveProfile.businessName,
-        businessImage: effectiveProfile.businessImage,
+        image: effectiveProfile.image,
         rating: effectiveProfile.rating,
         specialization: effectiveProfile.specialization?.name || 'Operations & Analytics'
       }

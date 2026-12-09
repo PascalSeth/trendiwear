@@ -1,9 +1,16 @@
 'use client';
 
 import { useSignOut } from '@/app/SignOutProvider';
-import { 
-  Search, User, Menu, PanelLeftClose, PanelLeftOpen, 
-  Command, ChevronRight, Settings, LogOut 
+import {
+  Search,
+  User,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Command,
+  ChevronRight,
+  Settings,
+  LogOut,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -53,20 +60,24 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Determine display name, image, and role badge
   const displayName = userInfo.businessName || userInfo.name;
-  const displayImage = userInfo.businessImage || userInfo.image;
-  const roleLabel = userInfo.role === 'PROFESSIONAL' ? 'Seller' : 
-                    userInfo.role === 'SUPER_ADMIN' ? 'Super Admin' : 
-                    userInfo.role === 'ADMIN' ? 'Admin' : 'Dashboard';
+  const displayImage = userInfo.image;
+  const roleLabel =
+    userInfo.role === 'PROFESSIONAL'
+      ? 'Studio'
+      : userInfo.role === 'SUPER_ADMIN'
+        ? 'Super Admin'
+        : userInfo.role === 'ADMIN'
+          ? 'Admin'
+          : 'Member';
 
-  // Compute active page title for header breadcrumb
   const getPageTitle = (path: string) => {
     if (path === '/dashboard') return 'Overview';
-    if (path.includes('/ai/visual-studio') || path.includes('/ai-studio')) return 'Visual Fashion Studio';
+    if (path.includes('/ai/visual-studio') || path.includes('/ai-studio')) return 'Fashion Studio';
     if (path.includes('/ai/market-research')) return 'Market Radar';
-    if (path.includes('/ai/pricing-strategist')) return 'Pricing & Profit Strategist';
-    if (path.includes('/ai/launch-planner')) return 'Collection Launch Planner';
+    if (path.includes('/ai/pricing-strategist')) return 'Pricing Strategist';
+    if (path.includes('/ai/customer-intent')) return 'Customer Intent';
+    if (path.includes('/ai/launch-planner')) return 'Launch Planner';
     if (path.includes('/outfit-inspirations')) return 'Outfit Inspirations';
     if (path.includes('/events')) return 'Events & Categories';
     if (path.includes('/analytics')) return 'Analytics';
@@ -81,7 +92,7 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
     if (path.includes('/riders')) return 'Riders';
     if (path.includes('/showcase')) return 'Showcase';
     if (path.includes('/settings')) return 'Settings';
-    
+
     const parts = path.split('/').filter(Boolean);
     if (parts.length > 1) {
       const last = parts[parts.length - 1];
@@ -94,147 +105,157 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-xl transition-all duration-300 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.04)]">
-        <div className="flex h-16 items-center justify-between gap-4 px-4 lg:px-6">
-          
-          {/* LEFT SECTION: Sidebar Toggles & Breadcrumb Location */}
-          <div className="flex items-center gap-3">
-            {/* Mobile Menu Toggle */}
+      <header className="sticky top-0 z-30 w-full border-b border-stone-200/80 bg-white/90 backdrop-blur-xl">
+        <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
+          {/* LEFT: Sidebar Toggles & Breadcrumb */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
+              type="button"
               onClick={onMenuClick}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition-all hover:bg-slate-50 hover:text-slate-900 active:scale-95 lg:hidden"
-              aria-label="Toggle Menu"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] lg:hidden"
+              aria-label="Open menu"
             >
-              <Menu className="h-4.5 w-4.5" />
+              <Menu className="h-4 w-4" />
             </button>
 
-            {/* Desktop Sidebar Toggle */}
             <button
+              type="button"
               onClick={onDesktopToggleSidebar}
-              className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-2xs transition-all hover:bg-slate-50 hover:text-indigo-600 active:scale-95 lg:flex"
-              aria-label={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] lg:flex"
+              aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isSidebarCollapsed ? (
-                <PanelLeftOpen className="h-4.5 w-4.5" />
+                <PanelLeftOpen className="h-4 w-4" />
               ) : (
-                <PanelLeftClose className="h-4.5 w-4.5" />
+                <PanelLeftClose className="h-4 w-4" />
               )}
             </button>
 
-            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+            <div className="hidden h-4 w-px bg-stone-200 sm:block" />
 
-            {/* Breadcrumb Context Badge */}
-            <div className="hidden sm:flex items-center gap-1.5 text-xs">
-              <span className="font-medium text-slate-400">Dashboard</span>
-              <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
-              <span className="font-bold text-slate-900 tracking-tight">{pageTitle}</span>
+            <div className="hidden sm:flex items-center gap-1.5 text-xs min-w-0">
+              <span className="font-medium text-stone-400">Dashboard</span>
+              <ChevronRight className="h-3.5 w-3.5 text-stone-300 shrink-0" />
+              <span className="font-semibold text-stone-950 tracking-tight truncate">
+                {pageTitle}
+              </span>
             </div>
           </div>
 
-          {/* MIDDLE SECTION: Interactive Command Bar Search Trigger */}
-          <div className="hidden max-w-md flex-1 md:flex">
+          {/* CENTER: Command Bar Search Trigger */}
+          <div className="hidden max-w-sm flex-1 md:flex">
             <button
+              type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="group relative w-full flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/80 py-2 px-3.5 text-xs font-medium text-slate-400 shadow-2xs transition-all hover:border-indigo-300 hover:bg-white hover:shadow-xs text-left"
+              className="group w-full flex items-center justify-between rounded-full border border-stone-200 bg-[#F8FAFC] py-1.5 px-3.5 text-xs text-stone-400 transition-all hover:border-[#2563EB]/35 hover:bg-white text-left"
             >
-              <div className="flex items-center gap-2">
-                <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-600 transition-colors" />
-                <span className="text-slate-400 group-hover:text-slate-600 transition-colors">
+              <span className="flex items-center gap-2 truncate">
+                <Search className="h-3.5 w-3.5 text-stone-400 group-hover:text-[#2563EB] transition-colors shrink-0" />
+                <span className="truncate group-hover:text-stone-600 transition-colors">
                   Search products, orders, or tools...
                 </span>
-              </div>
-              <div className="flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 shadow-2xs">
+              </span>
+              <kbd className="flex items-center gap-0.5 rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-mono text-stone-400 shrink-0">
                 {isMac ? <Command className="h-2.5 w-2.5" /> : <span className="text-[9px]">Ctrl</span>}
                 <span>K</span>
-              </div>
+              </kbd>
             </button>
           </div>
 
-          {/* RIGHT SECTION: Subscription, Notifications & User Capsule */}
-          <div className="ml-auto flex items-center gap-3">
-            
-            {/* Mobile Search Button */}
+          {/* RIGHT: Subscription, Notifications & User Capsule */}
+          <div className="ml-auto flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-2xs transition-all hover:bg-slate-50 hover:text-indigo-600 md:hidden"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] md:hidden"
               aria-label="Search"
             >
-              <Search className="h-4.5 w-4.5" />
+              <Search className="h-4 w-4" />
             </button>
 
-            {/* Subscription Status Badge */}
             <SubscriptionStatusBadge role={userInfo.role} />
 
-            {/* Notifications Bell */}
             <div className="relative">
               <NotificationBell context="business" />
             </div>
 
-            <div className="h-4 w-px bg-slate-200" />
+            <div className="h-4 w-px bg-stone-200" />
 
-            {/* Profile Dropdown Capsule */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-1 pr-3 text-left shadow-2xs transition-all hover:border-indigo-200 hover:bg-slate-50/80 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+                <button
+                  type="button"
+                  className="group flex items-center gap-2 rounded-full border border-stone-200/90 bg-white p-0.5 pr-2.5 text-left transition-colors hover:border-[#2563EB]/35 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
+                >
                   <div className="relative shrink-0">
                     {displayImage ? (
                       <Image
                         src={displayImage}
                         alt={displayName}
-                        width={32}
-                        height={32}
-                        className="h-8 w-8 rounded-lg object-cover ring-1 ring-slate-200"
+                        width={28}
+                        height={28}
+                        className="h-7 w-7 rounded-full object-cover ring-1 ring-stone-200"
                       />
                     ) : (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 ring-1 ring-indigo-100">
-                        <User className="h-4 w-4 text-indigo-600" />
+                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB]/10 text-[#2563EB]">
+                        <User className="h-3.5 w-3.5" />
                       </div>
                     )}
-                    <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white bg-emerald-500 shadow-2xs" />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white bg-emerald-500" />
                   </div>
 
                   <div className="hidden text-left sm:block">
-                    <p className="max-w-[120px] truncate text-xs font-bold text-slate-900 leading-none group-hover:text-indigo-600 transition-colors">
+                    <p className="max-w-[115px] truncate text-xs font-semibold text-stone-900 leading-none group-hover:text-[#2563EB] transition-colors">
                       {displayName}
                     </p>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-tight block mt-0.5">
+                    <span className="text-[9.5px] font-mono uppercase tracking-wider text-stone-400 leading-tight block mt-0.5">
                       {roleLabel}
                     </span>
                   </div>
                 </button>
               </DropdownMenuTrigger>
-              
-              <DropdownMenuContent align="end" className="w-56 border-slate-200 bg-white p-1.5 text-slate-900 shadow-xl rounded-xl">
-                <div className="border-b border-slate-100 px-3 py-2.5">
-                  <p className="truncate text-xs font-bold text-slate-900">{displayName}</p>
-                  <p className="truncate text-[11px] font-medium text-slate-400">{userInfo.email}</p>
+
+              <DropdownMenuContent
+                align="end"
+                className="w-56 border-stone-200 bg-white p-1.5 text-stone-900 shadow-lg rounded-xl"
+              >
+                <div className="border-b border-stone-100 px-3 py-2">
+                  <p className="truncate text-xs font-semibold text-stone-900">{displayName}</p>
+                  <p className="truncate text-[11px] text-stone-400">{userInfo.email}</p>
                 </div>
                 <div className="py-1">
-                  <DropdownMenuItem asChild className="rounded-lg text-xs font-medium cursor-pointer">
-                    <Link href="/profile" className="flex items-center gap-2">
-                      <User className="h-3.5 w-3.5 text-slate-400" /> Profile
+                  <DropdownMenuItem
+                    asChild
+                    className="rounded-lg text-xs font-medium cursor-pointer focus:bg-[#EFF6FF] focus:text-[#2563EB]"
+                  >
+                    <Link href="/settings" className="flex items-center gap-2">
+                      <User className="h-3.5 w-3.5 text-stone-400" /> Account &amp; Studio Profile
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="rounded-lg text-xs font-medium cursor-pointer">
+                  <DropdownMenuItem
+                    asChild
+                    className="rounded-lg text-xs font-medium cursor-pointer focus:bg-[#EFF6FF] focus:text-[#2563EB]"
+                  >
                     <Link href="/dashboard/settings" className="flex items-center gap-2">
-                      <Settings className="h-3.5 w-3.5 text-slate-400" /> Settings
+                      <Settings className="h-3.5 w-3.5 text-stone-400" /> Dashboard Settings
                     </Link>
                   </DropdownMenuItem>
                 </div>
-                <DropdownMenuSeparator className="bg-slate-100" />
-                <DropdownMenuItem disabled={pending} onSelect={() => start()} className="rounded-lg text-xs font-medium text-rose-600 focus:text-rose-700 focus:bg-rose-50 cursor-pointer">
-                    <LogOut className="h-3.5 w-3.5 text-rose-500" /> Sign Out
-                  
+                <DropdownMenuSeparator className="bg-stone-100" />
+                <DropdownMenuItem
+                  disabled={pending}
+                  onSelect={() => start()}
+                  className="rounded-lg text-xs font-medium text-[#2563EB] focus:text-[#1D4ED8] focus:bg-[#EFF6FF] cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5 text-[#2563EB]" /> Sign Out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
           </div>
         </div>
       </header>
 
-      {/* GLOBAL COMMAND PALETTE MODAL */}
       <GlobalSearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}

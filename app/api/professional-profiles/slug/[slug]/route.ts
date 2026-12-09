@@ -11,7 +11,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       select: {
         id: true,
         businessName: true,
-        businessImage: true,
+        
         coverImage: true,
         bio: true,
         location: true,
@@ -23,8 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
-            email: true,
+            image: true,
           },
         },
         specialization: {
@@ -33,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           },
         },
         socialMedia: true,
-        store: true,
+        workingHours: true, interiorImages: true,
         deliveryZones: true,
       },
     })
@@ -51,7 +50,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
               select: {
                 firstName: true,
                 lastName: true,
-                profileImage: true,
+                image: true,
               },
             },
           },
@@ -71,7 +70,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 professionalProfile: {
                   select: {
                     businessName: true,
-                    businessImage: true,
+                    
                   },
                 },
               },
@@ -103,7 +102,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         select: {
           id: true,
           businessName: true,
-          businessImage: true,
+          
           coverImage: true,
           bio: true,
           location: true,
@@ -116,7 +115,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
               id: true,
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
               email: true,
             },
           },
@@ -126,7 +125,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             },
           },
           socialMedia: true,
-          store: true,
+          workingHours: true, interiorImages: true,
           deliveryZones: true,
         },
       })
@@ -144,7 +143,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 select: {
                   firstName: true,
                   lastName: true,
-                  profileImage: true,
+                  image: true,
                 },
               },
             },
@@ -164,7 +163,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                   professionalProfile: {
                     select: {
                       businessName: true,
-                      businessImage: true,
+                      
                     },
                   },
                 },
@@ -205,7 +204,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         select: {
           id: true,
           businessName: true,
-          businessImage: true,
+          
           coverImage: true,
           bio: true,
           location: true,
@@ -218,7 +217,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
               id: true,
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
               email: true,
             },
           },
@@ -228,7 +227,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             },
           },
           socialMedia: true,
-          store: true,
+          workingHours: true, interiorImages: true,
           deliveryZones: true,
         },
       })
@@ -246,7 +245,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 select: {
                   firstName: true,
                   lastName: true,
-                  profileImage: true,
+                  image: true,
                 },
               },
             },
@@ -266,7 +265,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                   professionalProfile: {
                     select: {
                       businessName: true,
-                      businessImage: true,
+                      
                     },
                   },
                 },

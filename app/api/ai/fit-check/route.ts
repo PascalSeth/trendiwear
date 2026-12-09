@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth";
+import { mapErrorToResponse } from "@/lib/api-utils";
 import sharp from "sharp";
 
 interface VisionAnatomyInfo {
@@ -282,6 +284,7 @@ async function resolveOutfit(outfitId: string) {
 
 export async function POST(request: NextRequest) {
   try {
+    await requireAuth();
     const { outfitId, humanImageUrl, detail = "standard", scene = "original" } = await request.json();
     if (typeof outfitId !== "string" || typeof humanImageUrl !== "string" ||
         !/^data:image\/(jpeg|png|webp);base64,/.test(humanImageUrl) || humanImageUrl.length > 6_000_000) {
@@ -335,7 +338,11 @@ export async function POST(request: NextRequest) {
       if (url) return NextResponse.json({ fitCheckImageUrl: url }, { headers: { "Cache-Control": "no-store" } });
     }
     return NextResponse.json({ error: "The preview could not be generated. Please try again." }, { status: 502 });
-  } catch {
+  } catch (error) {
+    const { status, message } = mapErrorToResponse(error, { route: "ai.fit-check.POST" });
+    if (status === 401 || status === 403) {
+      return NextResponse.json({ error: message }, { status });
+    }
     return NextResponse.json({ error: "We couldn’t prepare this try-on. Check your photo and try again." }, { status: 502 });
   }
 }

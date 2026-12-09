@@ -9,8 +9,10 @@ export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth()
     const { searchParams } = new URL(request.url)
-    const page = Number.parseInt(searchParams.get("page") || "1")
-    const limit = Number.parseInt(searchParams.get("limit") || "20")
+    const rawPage = Number.parseInt(searchParams.get("page") || "1", 10)
+    const rawLimit = Number.parseInt(searchParams.get("limit") || "20", 10)
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20
     const unreadOnly = searchParams.get("unreadOnly") === "true"
     const minimal = searchParams.get("minimal") === "true"
 
@@ -78,6 +80,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const currentUser = await requireAuth()
     const body = await request.json()
     const {
       userId,
@@ -86,19 +89,28 @@ export async function POST(request: NextRequest) {
       message,
       data,
     }: {
-      userId: string
+      userId?: string
       type: NotificationType
       title: string
       message: string
       data?: string
     } = body
 
+    const targetUserId = userId || currentUser.id
+    if (targetUserId !== currentUser.id && !["ADMIN", "SUPER_ADMIN"].includes(currentUser.role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
+    if (!type || typeof title !== "string" || !title.trim() || typeof message !== "string" || !message.trim()) {
+      return NextResponse.json({ error: "type, title, and message are required" }, { status: 400 })
+    }
+
     const notification = await prisma.notification.create({
       data: {
-        userId,
+        userId: targetUserId,
         type,
-        title,
-        message,
+        title: title.trim(),
+        message: message.trim(),
         data,
       },
     })

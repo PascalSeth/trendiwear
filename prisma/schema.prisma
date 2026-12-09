@@ -16,7 +16,6 @@ model User {
   firstName                  String
   lastName                   String
   phone                      String?
-  profileImage               String?
   role                       Role                   @default(CUSTOMER)
   isActive                   Boolean                @default(true)
   isDeleted                  Boolean                @default(false)
@@ -127,7 +126,6 @@ model ProfessionalProfile {
   id                     String                 @id @default(uuid())
   userId                 String                 @unique
   businessName           String
-  businessImage          String?
   coverImage             String?
   specializationId       String
   experience             Int
@@ -158,6 +156,8 @@ model ProfessionalProfile {
   aiCreditsUsedThisMonth Int                    @default(0)
   lastCreditResetDate    DateTime?
   serviceAvailability    String?
+  workingHours           String?
+  interiorImages         String[]               @default([])
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
   galleryImages          String[]               @default([])
@@ -170,7 +170,6 @@ model ProfessionalProfile {
   trial                  ProfessionalTrial?
   riders                 Rider[]
   socialMedia            SocialMedia[]
-  store                  Store?
   sellerAllowances       SellerAllowance[]
   subscriptionHistory    SubscriptionPayment[]
   documents              VerificationDocument[]
@@ -300,19 +299,6 @@ model VerificationDocument {
   professional        ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
 }
 
-model Store {
-  id             String              @id @default(uuid())
-  professionalId String              @unique
-  name           String
-  imageUrl       String?
-  interiorImages String[]
-  workingHours   String
-  location       String
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  professional   ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-}
-
 model Product {
   id                   String               @id @default(uuid())
   name                 String
@@ -364,7 +350,7 @@ model Product {
   outfitProducts       OutfitProduct[]
   professional         User                 @relation(fields: [professionalId], references: [id])
   analytics            ProductAnalytics?
-  performance          ProductPerformance?
+  performance          ProductPerformance[]
   socialPosts          SocialPost[]
   recommendations      UserRecommendation[]
   wishlistItems        WishlistItem[]
@@ -964,13 +950,34 @@ model UserMovement {
   ipAddress  String?
   userAgent  String?
   metadata   Json?
+  // Stable anonymous browser id (or `u:<userId>` when signed in) used to de-duplicate views.
+  visitorId  String?
+  // Normalised traffic source: Internal, Direct, Instagram, Google Search, WhatsApp...
+  source     String?
   createdAt  DateTime       @default(now())
   user       User?          @relation(fields: [userId], references: [id])
+
+  @@index([targetId, action, createdAt])
+  @@index([targetType, action, createdAt])
+  @@index([visitorId, targetId, action, createdAt])
+}
+
+// Daily rollup of storefront (profile) visits per professional. One row per professional per UTC day.
+model ProfileDailyStat {
+  id             String   @id @default(uuid())
+  professionalId String
+  date           DateTime
+  views          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([professionalId, date])
+  @@index([professionalId, date])
 }
 
 model ProductPerformance {
   id             String   @id @default(uuid())
-  productId      String   @unique
+  productId      String
   professionalId String
   date           DateTime
   views          Int      @default(0)
@@ -986,6 +993,7 @@ model ProductPerformance {
   product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, date])
+  @@index([professionalId, date])
 }
 
 model UserRecommendation {
@@ -1600,6 +1608,8 @@ enum UserAction {
   SEARCH
   VIEW_CATEGORY
   VIEW_PROFESSIONAL
+  ENGAGE_PRODUCT
+  ABANDON_CHECKOUT
   BOOK_SERVICE
   LEAVE_REVIEW
   SHARE_PRODUCT

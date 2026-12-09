@@ -30,7 +30,7 @@ export default function ProductExperience({ product, reviewSummary, onReviews, o
   const { status } = useSession()
   const addToCart = useCartStore(state => state.addToCart)
   const reduceMotion = useReducedMotion()
-  const { trackImpression, trackGallerySwiped, trackSizeGuideOpened, trackAddToCart } = useFashionTelemetry(product.id)
+  const { trackImpression, trackGallerySwiped, trackSizeGuideOpened } = useFashionTelemetry(product.id)
   const [activeImage, setActiveImage] = useState(0)
   const [failedImages, setFailedImages] = useState<string[]>([])
   const [isPlaying, setIsPlaying] = useState(false)
@@ -72,8 +72,8 @@ export default function ProductExperience({ product, reviewSummary, onReviews, o
   const signInHref = () => `/auth/signin?callbackUrl=${encodeURIComponent(window.location.pathname)}`
 
   useEffect(() => {
-    trackImpression(product.id, { name: product.name, price })
-  }, [product.id, product.name, price, trackImpression])
+    trackImpression(product.id)
+  }, [product.id, trackImpression])
 
   useEffect(() => {
     if (!isPlaying || isLightboxOpen || reduceMotion || images.length < 2) return
@@ -136,7 +136,6 @@ export default function ProductExperience({ product, reviewSummary, onReviews, o
     try {
       if (await addToCart(product.id, quantity, selectedSize || undefined, selectedColor || undefined)) {
         setIsAdded(true)
-        trackAddToCart(price, product.isCustomizable, product.id)
         toast.success('Added to your bag', { description: selectionLabel || product.name })
       }
     } finally {
@@ -229,11 +228,11 @@ export default function ProductExperience({ product, reviewSummary, onReviews, o
             {sizes.length > 0 && <fieldset className={styles.optionGroup}>
               <legend>Size <span>{selectedSize || 'Choose your fit'}</span></legend>
               <button type="button" className={styles.sizeHelp} onClick={() => { setIsSizeHelpOpen(true); trackSizeGuideOpened(product.id) }}><Ruler size={13} />Fit help</button>
-              <div className={styles.sizeOptions}>{sizes.map((size, index) => <button type="button" key={size} ref={index === 0 ? sizeRef : undefined} className={`${styles.sizeOption} ${selectedSize === size ? styles.optionSelected : ''}`} aria-pressed={selectedSize === size} aria-invalid={showValidation && missingSize} onClick={() => { setSelectedSize(size); setIsAdded(false) }}>{size}</button>)}</div>
+              <div className={styles.sizeOptions}>{sizes.map((size, index) => <button type="button" key={size} ref={index === 0 ? sizeRef : undefined} className={`${styles.sizeOption} ${selectedSize === size ? styles.optionSelected : ''}`} aria-pressed={selectedSize === size} data-invalid={showValidation && missingSize} onClick={() => { setSelectedSize(size); setIsAdded(false) }}>{size}</button>)}</div>
             </fieldset>}
             {colors.length > 0 && <fieldset className={styles.optionGroup}>
               <legend>Color <span>{selectedColorName || 'Choose your favorite'}</span></legend>
-              <div className={styles.colorOptions}>{colors.map((color, index) => <button type="button" key={color} ref={index === 0 ? colorRef : undefined} className={`${styles.colorOption} ${selectedColor === color ? styles.optionSelected : ''}`} aria-pressed={selectedColor === color} aria-invalid={showValidation && missingColor} onClick={() => { setSelectedColor(color); setIsAdded(false) }}>
+              <div className={styles.colorOptions}>{colors.map((color, index) => <button type="button" key={color} ref={index === 0 ? colorRef : undefined} className={`${styles.colorOption} ${selectedColor === color ? styles.optionSelected : ''}`} aria-pressed={selectedColor === color} data-invalid={showValidation && missingColor} onClick={() => { setSelectedColor(color); setIsAdded(false) }}>
                 <span className={styles.colorDot} style={{ backgroundColor: color }} />{getProductColorName(color, index)}{selectedColor === color && <Check size={13} />}
               </button>)}</div>
             </fieldset>}

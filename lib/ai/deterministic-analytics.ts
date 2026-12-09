@@ -19,7 +19,6 @@ export async function getBusinessContext(userId: string): Promise<BusinessProfil
     where: { userId },
     include: {
       specialization: true,
-      store: true,
       user: {
         select: {
           name: true,
@@ -46,7 +45,7 @@ export async function getBusinessContext(userId: string): Promise<BusinessProfil
     id: profile.id,
     businessName: profile.businessName || `${profile.user.firstName} ${profile.user.lastName}`,
     specialization: profile.specialization?.name || "Custom Tailoring & Design",
-    location: profile.location || profile.store?.location || "Ghana",
+    location: profile.location || "Ghana",
     experienceYears: profile.experience || 1,
     rating: profile.rating || 5.0,
     totalReviews: profile.totalReviews || 0,

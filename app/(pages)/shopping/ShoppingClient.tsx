@@ -67,9 +67,9 @@ interface Product {
   professional: {
     firstName: string;
     lastName: string;
+    image?: string | null;
     professionalProfile?: {
       businessName?: string;
-      businessImage?: string;
       rating?: number;
       isVerified?: boolean;
     };

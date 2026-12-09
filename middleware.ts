@@ -27,11 +27,11 @@ export default withAuth(
         return NextResponse.rewrite(new URL('/404', req.url));
       }
 
-      // 3. Admin/Super Admin Only: User management, collections, categories, and trends
+      // 3. Admin/Super Admin Only: User management, collections, categories, and trend events
       const adminOnlyPaths = [
         '/dashboard/customers',
         '/dashboard/professionals',
-        '/dashboard/trends',
+        '/dashboard/trends/events',
         '/dashboard/catalogue/category',
         '/dashboard/catalogue/collections'
       ];

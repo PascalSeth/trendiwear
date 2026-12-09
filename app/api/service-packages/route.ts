@@ -49,22 +49,37 @@ export async function POST(req: Request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (!["PROFESSIONAL", "ADMIN", "SUPER_ADMIN"].includes(session.user.role || "")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const body = await req.json();
     const { name, description, price, serviceIds } = body;
 
-    if (!name || !price || !serviceIds || !Array.isArray(serviceIds)) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    const parsedPrice = Number.parseFloat(String(price));
+    if (typeof name !== "string" || !name.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0 || !Array.isArray(serviceIds) || serviceIds.length === 0) {
+      return NextResponse.json({ error: "Missing or invalid required fields" }, { status: 400 });
+    }
+
+    const ownedServices = await prisma.professionalService.findMany({
+      where: {
+        id: { in: serviceIds },
+        professionalId: session.user.id,
+      },
+      select: { id: true },
+    });
+    if (ownedServices.length !== new Set(serviceIds).size) {
+      return NextResponse.json({ error: "One or more services do not belong to your studio" }, { status: 403 });
     }
 
     const servicePackage = await prisma.servicePackage.create({
       data: {
-        name,
+        name: name.trim(),
         description,
-        totalPrice: Number.parseFloat(price),
+        totalPrice: parsedPrice,
         professionalId: session.user.id,
         services: {
-          create: serviceIds.map((id: string) => ({
+          create: Array.from(new Set<string>(serviceIds)).map((id: string) => ({
             professionalServiceId: id
           }))
         }
@@ -78,7 +93,7 @@ export async function POST(req: Request) {
       }
     });
 
-    return NextResponse.json(servicePackage);
+    return NextResponse.json(servicePackage, { status: 201 });
   } catch (error) {
     console.error("Error creating service package:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

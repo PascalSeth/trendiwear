@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
               firstName: true,
               lastName: true,
               email: true,
-              profileImage: true,
+              image: true,
             },
           },
           address: true,
@@ -269,6 +269,7 @@ export async function POST(request: NextRequest) {
     }
 
     let discount = 0
+    let appliedCoupon: { id: string; usageLimit: number | null } | null = null
     if (couponCode) {
       const coupon = await prisma.coupon.findFirst({
         where: {
@@ -279,11 +280,17 @@ export async function POST(request: NextRequest) {
         },
       })
 
-      if (coupon && (!coupon.minOrderAmount || subtotal >= coupon.minOrderAmount)) {
+      const withinUsageLimit = coupon && (coupon.usageLimit === null || coupon.usedCount < coupon.usageLimit)
+      const matchesPro = !coupon?.applicableProfessionals?.length || orderItems.some((oi) => coupon.applicableProfessionals.includes(oi.professionalId))
+      const matchesCat = !coupon?.applicableCategories?.length || orderItems.some((oi) => { const pr = productMap[oi.productId]; return Boolean(pr?.categoryId && coupon.applicableCategories.includes(pr.categoryId)) })
+      if (coupon && withinUsageLimit && matchesPro && matchesCat && (!coupon.minOrderAmount || subtotal >= coupon.minOrderAmount)) {
         if (coupon.type === "PERCENTAGE") {
           discount = Math.min((subtotal * coupon.value) / 100, coupon.maxDiscount || Number.POSITIVE_INFINITY)
         } else if (coupon.type === "FIXED_AMOUNT") {
           discount = Math.min(coupon.value, subtotal)
+        }
+        if (discount > 0) {
+          appliedCoupon = { id: coupon.id, usageLimit: coupon.usageLimit }
         }
       }
     }
@@ -295,6 +302,19 @@ export async function POST(request: NextRequest) {
     const totalPrice = round(subtotal + shippingCost + platformFee + tax - discount)
 
     const order = await prisma.$transaction(async (tx) => {
+      if (appliedCoupon) {
+        const claimed = await tx.coupon.updateMany({
+          where: {
+            id: appliedCoupon.id,
+            isActive: true,
+            ...(appliedCoupon.usageLimit !== null ? { usedCount: { lt: appliedCoupon.usageLimit } } : {}),
+          },
+          data: { usedCount: { increment: 1 } },
+        })
+        if (claimed.count === 0) {
+          throw Object.assign(new Error("Coupon usage limit has been reached"), { status: 409 })
+        }
+      }
       const newOrder = await tx.order.create({
         data: {
           customerId: user.id,
@@ -306,6 +326,7 @@ export async function POST(request: NextRequest) {
           totalPrice,
           deliveryZone,
           deliveryMethod: deliveryMethod || 'DELIVERY',
+          ...(appliedCoupon ? { coupons: { create: { couponId: appliedCoupon.id, discount } } } : {}),
           items: { 
             create: orderItems.map(item => ({
               product: { connect: { id: item.productId } },

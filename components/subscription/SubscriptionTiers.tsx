@@ -1,9 +1,9 @@
 'use client'
 
-import { LoadingMarker } from '@/app/components/LoadingOverlay';
+import { LoadingMarker } from '@/app/components/LoadingOverlay'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {  Crown, Diamond, Package, CheckCircle2, ArrowRight } from 'lucide-react'
+import { Check, ArrowRight, Camera } from 'lucide-react'
 
 interface SubscriptionTier {
   id: string
@@ -21,17 +21,25 @@ interface SubscriptionTier {
 }
 
 interface SubscriptionTiersProps {
-  onSelectTier: (tierId: string, billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY', purchase?: 'photos') => void
+  onSelectTier: (
+    tierId: string,
+    billingCycle: 'WEEKLY' | 'MONTHLY' | 'YEARLY',
+    purchase?: 'photos'
+  ) => void
   loading?: boolean
   selectedTierId?: string | null
+  currentPlanName?: string
+  paidThroughDate?: string | null
 }
 
-type BillingCycle = 'WEEKLY' | 'MONTHLY' | 'YEARLY'
+type BillingCycle = 'MONTHLY' | 'YEARLY'
 
 export function SubscriptionTiers({
   onSelectTier,
   loading = false,
-  selectedTierId = null
+  selectedTierId = null,
+  currentPlanName,
+  paidThroughDate,
 }: SubscriptionTiersProps) {
   const [tiers, setTiers] = useState<SubscriptionTier[]>([])
   const [loadError, setLoadError] = useState(false)
@@ -60,144 +68,215 @@ export function SubscriptionTiers({
 
   if (loadingTiers) {
     return (
-      <div className="w-full bg-white rounded-2xl border border-slate-200/80 p-12 flex flex-col items-center justify-center space-y-3">
+      <div className="w-full rounded-2xl border border-stone-200/80 bg-white p-10 flex flex-col items-center justify-center gap-3">
         <LoadingMarker />
-        <p className="text-xs font-bold text-slate-500">Loading subscription plans...</p>
+        <p className="text-xs font-medium text-stone-500">Loading plans...</p>
       </div>
     )
   }
 
-  if (loadError || !tiers.length) return <p role="status">Plans are temporarily unavailable. <button className="underline" onClick={fetchTiers}>Try again</button></p>
+  if (loadError || !tiers.length) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-600"
+      >
+        Plans are temporarily unavailable.{' '}
+        <button
+          type="button"
+          onClick={fetchTiers}
+          className="font-semibold text-[#2563EB] underline"
+        >
+          Try again
+        </button>
+      </div>
+    )
+  }
+
+  const freeTier = tiers.find((t) => t.name === 'Free')
+  const hasActivePaidTerm = Boolean(paidThroughDate && new Date(paidThroughDate) > new Date())
+  const formattedPaidThrough = paidThroughDate
+    ? new Date(paidThroughDate).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
+    : null
 
   return (
-    <div className="w-full space-y-8" id="plan-selection">
-      
-      {/* Billing Selector Toggle Tabs */}
-      <div className="flex justify-center">
-        <div className="inline-flex p-1 bg-slate-100/80 backdrop-blur-md rounded-2xl border border-slate-200/80">
+    <div className="w-full space-y-6" id="plan-selection">
+      {/* Billing Cycle Toggle */}
+      <div className="flex flex-col items-center gap-2">
+        <div className="inline-flex p-1 rounded-full bg-stone-200/70 border border-stone-200">
           {(['MONTHLY', 'YEARLY'] as BillingCycle[]).map((cycle) => {
             const isActive = activeCycle === cycle
             return (
               <button
                 key={cycle}
+                type="button"
                 onClick={() => setActiveCycle(cycle)}
-                className={`relative px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-                  isActive ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${isActive
+                  ? 'bg-[#2563EB] text-white shadow-2xs'
+                  : 'text-stone-600 hover:text-stone-900'
+                  }`}
               >
-                <span>
-                  {cycle === 'MONTHLY' ? 'Monthly' : 'Annual'}
-                </span>
-
+                {cycle === 'MONTHLY' ? 'Monthly' : 'Annual'}
               </button>
             )
           })}
         </div>
+        {activeCycle === 'YEARLY' && (
+          <p className="text-[11px] text-stone-500">
+            Paid upfront for 12 months · Included allowances refill every month
+          </p>
+        )}
       </div>
 
-      {/* Tiers Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+      {/* Pricing Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
         {tiers.map((tier) => {
-          const price =
-            activeCycle === 'WEEKLY'
-              ? tier.weeklyPrice
-              : activeCycle === 'MONTHLY'
-                ? tier.monthlyPrice
-                : tier.yearlyPrice
-
+          const price = activeCycle === 'MONTHLY' ? tier.monthlyPrice : tier.yearlyPrice
           const isFree = price === 0
           const isFeatured = tier.name === 'Plus'
-          const isLegend = tier.name === 'Ultra'
+          const isCurrent = currentPlanName === tier.name
+          const isBlockedByActiveTerm = !isFree && hasActivePaidTerm
           const isProcessing = loading && selectedTierId === tier.id
+          const annualSavings = Math.max(0, tier.monthlyPrice * 12 - tier.yearlyPrice)
+
+          let buttonLabel = `Pay for ${tier.name}`
+          if (isFree) buttonLabel = isCurrent ? 'Current plan' : 'Included with your shop'
+          else if (isCurrent && hasActivePaidTerm) buttonLabel = `Active through ${formattedPaidThrough}`
+          else if (isBlockedByActiveTerm) buttonLabel = `Available after ${formattedPaidThrough}`
 
           return (
             <div
               key={`${tier.id}-${activeCycle}`}
-              className={`bg-white rounded-2xl border p-6 flex flex-col justify-between space-y-6 transition-all duration-300 relative ${
-                isFeatured 
-                  ? 'border-indigo-500 shadow-md ring-1 ring-indigo-500/20' 
-                  : 'border-slate-200/80 shadow-xs hover:border-indigo-300'
-              }`}
+              className={`rounded-2xl border flex flex-col justify-between overflow-hidden transition-all ${isFeatured
+                ? 'bg-white border-[#2563EB] ring-1 ring-[#2563EB]/15 shadow-[0_18px_40px_-24px_rgba(37,99,235,0.35)]'
+                : 'bg-white border-stone-200/80 shadow-2xs hover:border-stone-300'
+                }`}
             >
-              {isFeatured && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider rounded-full shadow-xs flex items-center gap-1">
-                  <Crown className="w-3 h-3" /> Recommended Choice
+              {/* Top Section */}
+              <div className={`p-5 sm:p-6 space-y-4 ${isFeatured ? 'bg-[#EFF6FF]/60' : ''}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-serif text-xl font-normal text-stone-950">{tier.name}</h3>
+                  {isCurrent ? (
+                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5">
+                      Current
+                    </span>
+                  ) : isFeatured ? (
+                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] font-semibold text-[#2563EB] bg-white border border-[#2563EB]/20 rounded-full px-2.5 py-0.5">
+                      Popular
+                    </span>
+                  ) : null}
                 </div>
-              )}
 
-              {/* Card Header & Price */}
-              <div className="space-y-4 pt-1">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xl font-black text-slate-900 tracking-tight">{tier.name}</h3>
-                  <div className={`p-2 rounded-xl ${isFeatured ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-100 text-slate-500'}`}>
-                    {isLegend ? <Diamond className="w-5 h-5" /> : isFeatured ? <Crown className="w-5 h-5" /> : <Package className="w-5 h-5" />}
-                  </div>
-                </div>
-
-                <p className="text-xs font-medium text-slate-500 min-h-[36px]">
-                  {tier.description || 'Essential features to power your storefront.'}
+                <p className="text-xs text-stone-500 leading-relaxed min-h-[34px]">
+                  {tier.description || 'Essential tools to run your shop.'}
                 </p>
 
-                <div className="flex items-baseline gap-1 pt-2">
+                <div className="pt-1">
                   {isFree ? (
-                    <span className="text-3xl font-black tracking-tight text-slate-900">Free</span>
+                    <span className="text-3xl font-bold tracking-tight text-stone-950">Free</span>
                   ) : (
-                    <>
-                      <span className="text-xs font-bold text-slate-400">GH₵</span>
-                      <span className="text-4xl font-black tracking-tight text-slate-900">{price.toFixed(0)}</span>
-                      <span className="text-xs font-bold text-slate-400">/{activeCycle === 'MONTHLY' ? 'month' : 'year'}</span>
-                    </>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-xs font-semibold text-stone-400">GH₵</span>
+                      <span className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-950 tabular-nums">
+                        {price.toFixed(0)}
+                      </span>
+                      <span className="text-xs text-stone-400">
+                        /{activeCycle === 'MONTHLY' ? 'month' : 'year'}
+                      </span>
+                    </div>
+                  )}
+                  {activeCycle === 'YEARLY' && !isFree && annualSavings > 0 && (
+                    <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                      Save GH₵ {annualSavings.toFixed(0)} vs paying monthly
+                    </p>
                   )}
                 </div>
               </div>
 
-              {activeCycle === 'YEARLY' && !isFree && <p className="text-xs">Save GH₵{tier.monthlyPrice * 12 - tier.yearlyPrice} a year. Paid upfront. Allowances refill monthly.</p>}
-              {/* Feature Checklist */}
-              <div className="space-y-3 pt-2 border-t border-slate-100 flex-grow">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Plan Features</span>
+              {/* Feature List */}
+              <div className="p-5 sm:p-6 pt-4 border-t border-stone-100 flex-1 flex flex-col justify-between gap-6">
                 <ul className="space-y-2.5">
                   {tier.features.map((feature, i) => (
-                    <li key={i} className="flex items-start gap-2.5 text-xs font-medium text-slate-700">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <li
+                      key={i}
+                      className="flex items-start gap-2.5 text-xs text-stone-700 leading-snug"
+                    >
+                      <span
+                        className={`mt-0.5 h-4 w-4 rounded-full flex items-center justify-center shrink-0 ${isFeatured
+                          ? 'bg-[#2563EB]/10 text-[#2563EB]'
+                          : 'bg-stone-100 text-stone-600'
+                          }`}
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
                       <span>{feature}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
 
-              {/* Subscribe CTA Button */}
-              <div className="pt-4 border-t border-slate-100">
                 <Button
+                  type="button"
                   onClick={() => onSelectTier(tier.id, activeCycle)}
-                  disabled={loading || isFree}
-                  className={`w-full py-2.5 text-xs font-bold rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 ${
-                    isFeatured
-                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                      : 'bg-slate-900 hover:bg-slate-800 text-white'
-                  }`}
+                  disabled={loading || isFree || isBlockedByActiveTerm}
+                  className={`w-full h-10 rounded-full text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${isFree || isBlockedByActiveTerm
+                    ? 'bg-stone-100 text-stone-500 hover:bg-stone-100 cursor-default'
+                    : isFeatured
+                      ? 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+                      : 'bg-stone-900 hover:bg-stone-800 text-white'
+                    }`}
                 >
                   {isProcessing ? (
                     <>
-                      <LoadingMarker /> Processing...
+                      <LoadingMarker />
+                      <span>Redirecting...</span>
                     </>
+                  ) : isFree || isBlockedByActiveTerm ? (
+                    <span>{buttonLabel}</span>
                   ) : (
                     <>
-                      {isFree ? 'Included with your shop' : `Subscribe to ${tier.name}`} <ArrowRight className="w-4 h-4" />
+                      <span>{buttonLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </>
                   )}
                 </Button>
               </div>
-
             </div>
           )
         })}
       </div>
-      {tiers.some(tier => tier.name === 'Free') && <section className="rounded-2xl border bg-white p-5 text-sm">
-        <h3 className="font-semibold">Extra Fashion Studio credits</h3>
-        <p className="my-2">One shop photo uses 1 credit. A campaign photo uses 4. Purchased credits carry over.</p>
-        <Button disabled={loading} onClick={() => onSelectTier(tiers.find(tier => tier.name === 'Free')!.id, 'MONTHLY', 'photos')}>Buy 4 credits · GH₵10</Button>
-      </section>}
-      <p className="text-sm text-slate-600">Use Trendibot AI to draft descriptions, write customer replies, or plan promotions. Each request uses one message. Market research reports have their own allowance.</p>
+
+      {/* Extra Fashion Studio Credits Add-On (available on any plan, even during an active paid term) */}
+      {freeTier && (
+        <section className="rounded-2xl border border-stone-200/80 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-start gap-3">
+            <div className="h-9 w-9 rounded-xl bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center shrink-0">
+              <Camera className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-stone-950">
+                Extra Fashion Studio credits
+              </h3>
+              <p className="text-xs text-stone-500 mt-0.5 max-w-xl">
+                1 credit creates a shop photo; 4 credits create a campaign photo. Purchased credits
+                carry over in your wallet (included monthly plan credits reset each month).
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            disabled={loading}
+            onClick={() => onSelectTier(freeTier.id, 'MONTHLY', 'photos')}
+            className="h-9 shrink-0 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 text-xs font-semibold"
+          >
+            Buy 4 credits &middot; GH₵ 10
+          </Button>
+        </section>
+      )}
     </div>
   )
 }

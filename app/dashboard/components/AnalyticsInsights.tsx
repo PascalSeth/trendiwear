@@ -1,6 +1,6 @@
 'use client';
 import React from "react";
-import { Sparkles, TrendingUp, Search } from "lucide-react";
+import { Layers as StudioHighlightIcon, TrendingUp, Search } from "lucide-react";
 
 interface SearchItem {
   term: string;
@@ -65,7 +65,7 @@ function AnalyticsInsights({ dashboardData }: { dashboardData?: DashboardData })
       {/* Business Insights */}
       <div className="space-y-3">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-amber-600" /> Intelligence Feed
+          <StudioHighlightIcon className="w-3.5 h-3.5 text-amber-600" /> Intelligence Feed
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {insights.map((insight: InsightItem, index: number) => (

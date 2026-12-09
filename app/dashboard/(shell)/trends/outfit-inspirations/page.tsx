@@ -1,14 +1,13 @@
 "use client";
 
-import { LoadingMarker } from '@/app/components/LoadingOverlay';
+import { LoadingMarker } from "@/app/components/LoadingOverlay";
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import {
-  Sparkles,
+  Compass,
   Plus,
   Pencil,
   Trash2,
-  
   Search,
   LayoutGrid,
   List,
@@ -16,7 +15,7 @@ import {
   Heart,
   Bookmark,
   Copy,
-  Wand2,
+  Layers as CleanIcon,
   UploadCloud,
   FolderPlus,
   Image as ImageIcon,
@@ -27,11 +26,10 @@ import {
   User,
   ExternalLink,
   Layers,
-  ArrowUpDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+  ArrowUpDown,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -124,14 +122,14 @@ const getDefaultOutfitForm = (): OutfitFormData => ({
 
 function OutfitCardSkeleton() {
   return (
-    <div className="bg-white rounded-xl border border-slate-200/80 p-2.5 space-y-2.5 shadow-xs overflow-hidden">
-      <Skeleton className="w-full aspect-[4/5] rounded-lg" />
-      <div className="space-y-1.5 px-0.5">
+    <div className="rounded-3xl border border-slate-200/80 bg-white p-3 space-y-2.5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] overflow-hidden">
+      <Skeleton className="w-full aspect-[4/5] rounded-2xl" />
+      <div className="space-y-1.5 px-1">
         <Skeleton className="h-4 w-4/5 rounded" />
         <Skeleton className="h-3 w-1/2 rounded" />
-        <div className="flex gap-1 pt-1">
-          <Skeleton className="h-3.5 w-10 rounded" />
-          <Skeleton className="h-3.5 w-12 rounded" />
+        <div className="flex gap-1.5 pt-1">
+          <Skeleton className="h-4 w-12 rounded-full" />
+          <Skeleton className="h-4 w-14 rounded-full" />
         </div>
       </div>
     </div>
@@ -162,7 +160,7 @@ export default function OutfitInspirationsTrendsPage() {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [totalItems, setTotalItems] = useState<number>(0);
 
-  // --- Lookbook Inspector Preview Drawer / Modal ---
+  // --- Lookbook Inspector Preview Modal ---
   const [inspectingOutfit, setInspectingOutfit] = useState<OutfitInspiration | null>(null);
 
   // --- Creation & Bulk Import Modal State ---
@@ -184,19 +182,19 @@ export default function OutfitInspirationsTrendsPage() {
   const [bulkUploading, setBulkUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string>("");
 
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
     try {
       const res = await fetch("/api/events");
       if (!res.ok) throw new Error("Failed to load events");
       const data: ApiEvent[] = await res.json();
       const mapped = (data || []).map((e) => ({ id: e.id, name: e.name }));
       setEvents(mapped);
-      if (mapped.length > 0 && !bulkEventId) setBulkEventId(mapped[0].id);
+      if (mapped.length > 0) setBulkEventId((current) => current || mapped[0].id);
     } catch (error) {
       console.error(error);
       toast.error("Failed to load events");
     }
-  };
+  }, []);
 
   const fetchOutfits = useCallback(async () => {
     try {
@@ -225,7 +223,7 @@ export default function OutfitInspirationsTrendsPage() {
 
   useEffect(() => {
     fetchEvents();
-  }, []);
+  }, [fetchEvents]);
 
   useEffect(() => {
     fetchOutfits();
@@ -445,7 +443,6 @@ export default function OutfitInspirationsTrendsPage() {
       setSaving(true);
       let finalImageUrl = formData.outfitImageUrl.trim();
 
-      // If user selected files from computer, upload them
       if (singleFiles.length > 0) {
         const uploadFormData = new FormData();
         uploadFormData.append("file", singleFiles[0]);
@@ -625,128 +622,160 @@ export default function OutfitInspirationsTrendsPage() {
   const endItem = Math.min(currentPage * perPage, totalItems);
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-5 relative p-3 sm:p-5 font-sans">
+    <div className="w-full max-w-7xl mx-auto p-3.5 sm:p-6 space-y-5 pb-12 relative font-sans">
       {/* 1. HEADER BANNER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="flex h-2 w-2 rounded-full bg-indigo-600 animate-pulse" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_10px_32px_-18px_rgba(37,99,235,0.16)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#2563EB]/[0.07] blur-3xl"
+        />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#2563EB]">
               Fashion Lookbook &amp; Trend Radar
-            </span>
+            </p>
+            <h1 className="font-serif text-xl sm:text-2xl text-slate-900 tracking-tight mt-0.5">
+              Outfit Inspirations{" "}
+              <span className="font-mono text-sm text-slate-400 font-medium tabular-nums">
+                ({totalItems})
+              </span>
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Curate editorial trend styles, street looks, and occasion outfits linked with your catalogue products.
+            </p>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-600" />
-            Outfit Inspirations{" "}
-            <span className="text-slate-400 font-medium text-sm">({totalItems})</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Curate editorial trend styles, street looks, and occasion outfits linked with your catalogue products.
+
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            {outfits.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleAutoSelectDuplicates}
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors cursor-pointer"
+                  title="Find and check all duplicate images/titles on this page"
+                >
+                  <Copy className="h-3.5 w-3.5 text-amber-600" />
+                  <span>Duplicates</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDeduplicateDatabase}
+                  disabled={deduplicating}
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-slate-200 bg-white hover:bg-[#EFF6FF] hover:border-blue-200 hover:text-[#2563EB] text-slate-700 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  title="Scan DB and permanently delete duplicate looks"
+                >
+                  {deduplicating ? (
+                    <LoadingMarker />
+                  ) : (
+                    <CleanIcon className="h-3.5 w-3.5 text-[#2563EB]" />
+                  )}
+                  <span>Clean DB</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={openCreateDialog}
+              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_10px_24px_-8px_rgba(37,99,235,0.6)] transition-all cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New Look / Import</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. BENTO KPI STRIP */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="relative overflow-hidden rounded-3xl border border-blue-500/25 bg-gradient-to-br from-[#081226] via-[#132C6E] to-[#2563EB] p-4 sm:p-5 text-white shadow-[0_18px_40px_-18px_rgba(37,99,235,0.55)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-sky-400/25 blur-2xl"
+          />
+          <div className="relative z-10 flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-sky-200/90">
+              Total Looks
+            </span>
+            <Compass className="h-4 w-4 text-sky-200" />
+          </div>
+          <p className="relative z-10 mt-2 text-2xl sm:text-3xl font-bold tabular-nums">
+            {totalItems.toLocaleString()}
+          </p>
+          <p className="relative z-10 text-[11px] text-sky-100/80 mt-1">
+            Lookbook gallery entries
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {outfits.length > 0 && (
-            <>
-              <Button
-                variant="outline"
-                onClick={handleAutoSelectDuplicates}
-                className="rounded-lg border-amber-200 bg-amber-50 text-amber-900 font-semibold text-xs flex items-center gap-1.5 hover:bg-amber-100 h-8 px-2.5 shadow-2xs"
-                title="Find and check all duplicate images/titles on this page"
-              >
-                <Copy className="h-3.5 w-3.5 text-amber-600" />
-                Duplicates
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={handleDeduplicateDatabase}
-                disabled={deduplicating}
-                className="rounded-lg border-slate-200 bg-white font-semibold text-xs flex items-center gap-1.5 hover:bg-slate-50 h-8 px-2.5 shadow-2xs"
-                title="Scan DB and permanently delete duplicate looks"
-              >
-                {deduplicating ? (
-                  <LoadingMarker />
-                ) : (
-                  <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
-                )}
-                Clean DB
-              </Button>
-            </>
-          )}
-
-          <Button
-            onClick={openCreateDialog}
-            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3 sm:px-3.5 h-8 sm:h-9 rounded-lg shadow-xs transition-all flex items-center gap-1.5"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Look / Import
-          </Button>
-        </div>
-      </div>
-
-      {/* 2. STATS KPI OVERVIEW STRIP */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Total Looks</span>
-            <Sparkles className="h-3.5 w-3.5 text-slate-400" />
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Featured Editorials
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <Bookmark className="h-4 w-4" />
+            </span>
           </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-slate-900">
-            {totalItems}
-          </div>
-        </div>
-
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Featured Editorials</span>
-            <Bookmark className="h-3.5 w-3.5 text-amber-500" />
-          </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-amber-600">
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
             {featuredCount}
-          </div>
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Spotlighted on page</p>
         </div>
 
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Community Likes</span>
-            <Heart className="h-3.5 w-3.5 text-rose-500" />
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Community Likes
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <Heart className="h-4 w-4" />
+            </span>
           </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-rose-600">
-            {totalLikes}
-          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+            {totalLikes.toLocaleString()}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Engagement on page</p>
         </div>
 
-        <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-500">
-            <span>Active Occasions</span>
-            <Layers className="h-3.5 w-3.5 text-emerald-500" />
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Active Occasions
+            </span>
+            <span className="h-8 w-8 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+              <Layers className="h-4 w-4" />
+            </span>
           </div>
-          <div className="text-base sm:text-lg lg:text-xl font-bold font-mono text-emerald-600">
+          <p className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
             {activeCategoriesCount || events.length}
-          </div>
+          </p>
+          <p className="text-[11px] text-slate-500 mt-1">Event categories</p>
         </div>
-      </div>
+      </section>
 
       {/* 3. COMMAND & FILTER TOOLBAR */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-3">
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] space-y-3.5">
         {/* Category Pills Carousel */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           <button
+            type="button"
             onClick={() => {
               setFilterEventId("all");
               setCurrentPage(1);
             }}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
               filterEventId === "all"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                ? "bg-[#2563EB] text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.55)]"
+                : "bg-[#F8FAFC] border border-slate-200/80 text-slate-600 hover:border-blue-200 hover:text-[#2563EB]"
             }`}
           >
-            All Occasions
+            <span>All Occasions</span>
             <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                filterEventId === "all" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
+              className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full tabular-nums ${
+                filterEventId === "all"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-200/80 text-slate-700"
               }`}
             >
               {totalItems}
@@ -755,15 +784,16 @@ export default function OutfitInspirationsTrendsPage() {
 
           {events.map((ev) => (
             <button
+              type="button"
               key={ev.id}
               onClick={() => {
                 setFilterEventId(ev.id);
                 setCurrentPage(1);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 filterEventId === ev.id
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-[#2563EB] text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.55)]"
+                  : "bg-[#F8FAFC] border border-slate-200/80 text-slate-600 hover:border-blue-200 hover:text-[#2563EB]"
               }`}
             >
               {ev.name}
@@ -772,9 +802,9 @@ export default function OutfitInspirationsTrendsPage() {
         </div>
 
         {/* Search, Sort, Items/Page, and View Toggle */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <Input
               value={searchQuery}
               onChange={(e) => {
@@ -782,15 +812,16 @@ export default function OutfitInspirationsTrendsPage() {
                 setCurrentPage(1);
               }}
               placeholder="Search looks by title, designer, tag..."
-              className="h-8 pl-8 pr-7 text-xs rounded-lg border-slate-200 bg-slate-50/50 focus:bg-white"
+              className="h-9 pl-9 pr-8 text-xs rounded-full border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => {
                   setSearchQuery("");
                   setCurrentPage(1);
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -799,13 +830,13 @@ export default function OutfitInspirationsTrendsPage() {
 
           <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
             {/* Sort Dropdown */}
-            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-lg">
-              <ArrowUpDown className="h-3 w-3 text-slate-400" />
+            <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-slate-200/80 px-3 py-1 rounded-full">
+              <ArrowUpDown className="h-3 w-3 text-[#2563EB]" />
               <Select
                 value={sortBy}
                 onValueChange={(val: "featured" | "likes" | "saves" | "newest") => setSortBy(val)}
               >
-                <SelectTrigger className="w-[110px] border-none bg-transparent shadow-none text-xs h-6 p-0 focus:ring-0">
+                <SelectTrigger className="w-[112px] border-none bg-transparent shadow-none text-xs font-medium h-6 p-0 focus:ring-0">
                   <SelectValue placeholder="Sort" />
                 </SelectTrigger>
                 <SelectContent>
@@ -818,8 +849,8 @@ export default function OutfitInspirationsTrendsPage() {
             </div>
 
             {/* Per Page Dropdown */}
-            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-lg">
-              <span className="text-[10px] uppercase font-semibold text-slate-400">Show:</span>
+            <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-slate-200/80 px-3 py-1 rounded-full">
+              <span className="text-[10px] font-mono uppercase font-semibold text-slate-400">Show:</span>
               <Select
                 value={perPage.toString()}
                 onValueChange={(val) => {
@@ -827,7 +858,7 @@ export default function OutfitInspirationsTrendsPage() {
                   setCurrentPage(1);
                 }}
               >
-                <SelectTrigger className="w-[60px] border-none bg-transparent shadow-none text-xs font-semibold h-6 p-0 focus:ring-0">
+                <SelectTrigger className="w-[62px] border-none bg-transparent shadow-none text-xs font-semibold h-6 p-0 focus:ring-0 tabular-nums">
                   <SelectValue placeholder="12" />
                 </SelectTrigger>
                 <SelectContent>
@@ -840,24 +871,26 @@ export default function OutfitInspirationsTrendsPage() {
             </div>
 
             {/* View Mode Toggle */}
-            <div className="p-0.5 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-0.5">
+            <div className="p-1 bg-[#F8FAFC] rounded-full border border-slate-200/80 flex items-center gap-0.5">
               <button
+                type="button"
                 onClick={() => setViewMode("grid")}
-                className={`p-1.5 rounded-md text-xs transition-all ${
+                className={`p-1.5 rounded-full text-xs transition-all cursor-pointer ${
                   viewMode === "grid"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-400 hover:text-slate-600"
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-slate-400 hover:text-slate-700"
                 }`}
                 title="Lookbook Grid View"
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode("table")}
-                className={`p-1.5 rounded-md text-xs transition-all ${
+                className={`p-1.5 rounded-full text-xs transition-all cursor-pointer ${
                   viewMode === "table"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-400 hover:text-slate-600"
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-slate-400 hover:text-slate-700"
                 }`}
                 title="Editorial Table View"
               >
@@ -866,30 +899,39 @@ export default function OutfitInspirationsTrendsPage() {
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* 4. MAIN GALLERY CONTENT */}
-      {loading ? <><LoadingMarker /><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-          {Array.from({ length: Math.min(perPage, 10) }).map((_, idx) => (
-            <OutfitCardSkeleton key={idx} />
-          ))}
-        </div></> : sortedOutfits.length === 0 ? (
-        <div className="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center space-y-3 shadow-xs">
-          <ImageIcon className="h-10 w-10 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">No outfit inspirations found</h3>
+      {loading ? (
+        <>
+          <LoadingMarker />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
+            {Array.from({ length: Math.min(perPage, 10) }).map((_, idx) => (
+              <OutfitCardSkeleton key={idx} />
+            ))}
+          </div>
+        </>
+      ) : sortedOutfits.length === 0 ? (
+        <div className="rounded-3xl bg-white border border-dashed border-slate-200/90 p-12 text-center space-y-3 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.06)]">
+          <div className="mx-auto h-12 w-12 rounded-2xl bg-[#EFF6FF] border border-blue-100 text-[#2563EB] flex items-center justify-center">
+            <ImageIcon className="h-5 w-5" />
+          </div>
+          <h3 className="font-serif text-lg text-slate-900">No outfit inspirations found</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
             Try adjusting your search query, selecting another occasion category, or add a fresh editorial look.
           </p>
-          <Button
+          <button
+            type="button"
             onClick={openCreateDialog}
-            className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 px-3.5 shadow-xs"
+            className="mt-2 inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-colors cursor-pointer"
           >
-            Create Lookbook Item
-          </Button>
+            <Plus className="h-3.5 w-3.5" />
+            <span>Create Lookbook Item</span>
+          </button>
         </div>
       ) : viewMode === "grid" ? (
-        /* --- LOOKBOOK GRID (COMPACT EDITORIAL CARDS) --- */
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+        /* --- LOOKBOOK GRID --- */
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
           {sortedOutfits.map((outfit) => {
             const isSelected = selectedIds.includes(outfit.id);
             const productsCount = outfit.products?.length || 0;
@@ -897,12 +939,17 @@ export default function OutfitInspirationsTrendsPage() {
             return (
               <div
                 key={outfit.id}
-                className={`group relative bg-white border rounded-xl overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col ${
-                  isSelected ? "border-indigo-600 ring-2 ring-indigo-500/30" : "border-slate-200/90"
+                className={`group relative bg-white border rounded-3xl overflow-hidden shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] hover:shadow-[0_16px_34px_-16px_rgba(37,99,235,0.22)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col ${
+                  isSelected
+                    ? "border-[#2563EB] ring-2 ring-[#2563EB]/25"
+                    : "border-slate-200/80 hover:border-blue-200"
                 }`}
               >
                 {/* Image Frame */}
-                <div className="relative aspect-[4/5] bg-slate-100 overflow-hidden cursor-pointer" onClick={() => setInspectingOutfit(outfit)}>
+                <div
+                  className="relative aspect-[4/5] bg-[#F8FAFC] overflow-hidden cursor-pointer"
+                  onClick={() => setInspectingOutfit(outfit)}
+                >
                   <Image
                     src={outfit.outfitImageUrl}
                     alt={outfit.title}
@@ -912,53 +959,59 @@ export default function OutfitInspirationsTrendsPage() {
                   />
 
                   {/* Gradient Overlay on Hover */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent to-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#081226]/80 via-transparent to-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
                   {/* Top-Left: Checkbox & Event Tag */}
-                  <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <div
+                    className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => toggleSelect(outfit.id)}
-                      className="h-4 w-4 rounded border-slate-300 accent-indigo-600 bg-white/90 shadow-xs cursor-pointer"
+                      className="h-4 w-4 rounded border-slate-300 accent-[#2563EB] bg-white/90 shadow-xs cursor-pointer"
                     />
-                    <span className="px-2 py-0.5 bg-slate-900/80 backdrop-blur-md text-white text-[9px] font-semibold rounded-md shadow-xs truncate max-w-[110px]">
+                    <span className="px-2.5 py-0.5 bg-[#081226]/80 backdrop-blur-md text-white text-[9px] font-semibold rounded-full shadow-xs truncate max-w-[110px]">
                       {outfit.event?.name || "Occasion"}
                     </span>
                   </div>
 
                   {/* Top-Right: Featured Star */}
                   {outfit.isFeatured && (
-                    <div className="absolute top-2 right-2 z-20 pointer-events-none">
-                      <span className="px-1.5 py-0.5 bg-amber-500 text-white text-[9px] font-bold rounded-md shadow-xs flex items-center gap-1">
+                    <div className="absolute top-2.5 right-2.5 z-20 pointer-events-none">
+                      <span className="px-2 py-0.5 bg-amber-500 text-white text-[9px] font-bold rounded-full shadow-xs flex items-center gap-1">
                         ★
                       </span>
                     </div>
                   )}
 
-                  {/* Quick Action Overlay (Center/Bottom on hover) */}
+                  {/* Quick Action Overlay */}
                   <div
-                    className="absolute inset-x-2 bottom-2 z-20 flex items-center justify-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                    className="absolute inset-x-2.5 bottom-2.5 z-20 flex items-center justify-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
+                      type="button"
                       onClick={() => setInspectingOutfit(outfit)}
-                      className="p-1.5 bg-white/95 text-slate-800 hover:text-indigo-600 rounded-lg shadow-md transition-colors"
+                      className="p-2 bg-white/95 text-slate-800 hover:text-[#2563EB] rounded-full shadow-md transition-colors cursor-pointer"
                       title="Inspect look details"
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => openEditDialog(outfit)}
-                      className="p-1.5 bg-white/95 text-slate-800 hover:text-slate-900 rounded-lg shadow-md transition-colors"
+                      className="p-2 bg-white/95 text-slate-800 hover:text-[#2563EB] rounded-full shadow-md transition-colors cursor-pointer"
                       title="Edit inspiration"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleDelete(outfit)}
                       disabled={deletingId === outfit.id}
-                      className="p-1.5 bg-white/95 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg shadow-md transition-colors"
+                      className="p-2 bg-white/95 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-full shadow-md transition-colors cursor-pointer disabled:opacity-50"
                       title="Delete look"
                     >
                       {deletingId === outfit.id ? (
@@ -971,11 +1024,11 @@ export default function OutfitInspirationsTrendsPage() {
                 </div>
 
                 {/* Card Content Footer */}
-                <div className="p-2.5 flex-1 flex flex-col justify-between space-y-2">
+                <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2">
                   <div>
                     <h3
                       onClick={() => setInspectingOutfit(outfit)}
-                      className="text-xs font-semibold text-slate-900 line-clamp-1 hover:text-indigo-600 cursor-pointer transition-colors"
+                      className="text-xs font-semibold text-slate-900 line-clamp-1 hover:text-[#2563EB] cursor-pointer transition-colors"
                       title={outfit.title}
                     >
                       {outfit.title}
@@ -995,13 +1048,13 @@ export default function OutfitInspirationsTrendsPage() {
                       {outfit.tags.slice(0, 2).map((tag) => (
                         <span
                           key={tag}
-                          className="px-1.5 py-0.5 bg-slate-100 text-slate-600 text-[9px] font-medium rounded truncate max-w-[80px]"
+                          className="px-2 py-0.5 bg-[#F8FAFC] border border-slate-200/80 text-slate-600 text-[9px] font-medium rounded-full truncate max-w-[82px]"
                         >
                           #{tag}
                         </span>
                       ))}
                       {outfit.tags.length > 2 && (
-                        <span className="text-[9px] text-slate-400 font-medium">
+                        <span className="text-[9px] font-mono text-slate-400 self-center tabular-nums">
                           +{outfit.tags.length - 2}
                         </span>
                       )}
@@ -1009,7 +1062,7 @@ export default function OutfitInspirationsTrendsPage() {
                   )}
 
                   {/* Metrics Strip */}
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 font-mono tabular-nums">
                     <div className="flex items-center gap-2">
                       <span className="flex items-center gap-0.5 text-rose-500">
                         <Heart className="h-3 w-3 fill-rose-500/20" /> {outfit.likes}
@@ -1020,7 +1073,7 @@ export default function OutfitInspirationsTrendsPage() {
                     </div>
 
                     {productsCount > 0 && (
-                      <span className="flex items-center gap-1 px-1.5 py-0.2 bg-indigo-50 text-indigo-700 text-[9px] font-semibold rounded">
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-[#EFF6FF] border border-blue-100 text-[#1D4ED8] text-[9px] font-semibold rounded-full">
                         <ShoppingBag className="h-2.5 w-2.5" />
                         {productsCount}
                       </span>
@@ -1033,28 +1086,28 @@ export default function OutfitInspirationsTrendsPage() {
         </div>
       ) : (
         /* --- DENSE EDITORIAL TABLE VIEW --- */
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="rounded-3xl border border-slate-200/80 bg-white shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <thead className="bg-[#F8FAFC] border-b border-slate-200/80 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="p-3 w-8">
+                  <th className="p-3.5 w-8">
                     <input
                       type="checkbox"
                       checked={isAllCurrentPageSelected}
                       onChange={handleSelectAllPage}
-                      className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                      className="h-3.5 w-3.5 rounded border-slate-300 accent-[#2563EB] cursor-pointer"
                     />
                   </th>
-                  <th className="p-3 w-16">Look</th>
-                  <th className="p-3">Title &amp; Notes</th>
-                  <th className="p-3">Occasion</th>
-                  <th className="p-3">Stylist / Creator</th>
-                  <th className="p-3">Vibe Tags</th>
-                  <th className="p-3 text-center">Products</th>
-                  <th className="p-3 text-center">Engagement</th>
-                  <th className="p-3 text-center">Status</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3.5 w-16">Look</th>
+                  <th className="p-3.5">Title &amp; Notes</th>
+                  <th className="p-3.5">Occasion</th>
+                  <th className="p-3.5">Stylist / Creator</th>
+                  <th className="p-3.5">Vibe Tags</th>
+                  <th className="p-3.5 text-center">Products</th>
+                  <th className="p-3.5 text-center">Engagement</th>
+                  <th className="p-3.5 text-center">Status</th>
+                  <th className="p-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1065,21 +1118,21 @@ export default function OutfitInspirationsTrendsPage() {
                   return (
                     <tr
                       key={outfit.id}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        isSelected ? "bg-indigo-50/40" : ""
+                      className={`hover:bg-[#F8FAFC]/80 transition-colors ${
+                        isSelected ? "bg-[#EFF6FF]/60" : ""
                       }`}
                     >
-                      <td className="p-3">
+                      <td className="p-3.5">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelect(outfit.id)}
-                          className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                          className="h-3.5 w-3.5 rounded border-slate-300 accent-[#2563EB] cursor-pointer"
                         />
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5">
                         <div
-                          className="relative h-12 w-10 rounded-md overflow-hidden bg-slate-100 border border-slate-200 cursor-pointer shrink-0"
+                          className="relative h-12 w-10 rounded-xl overflow-hidden bg-[#F8FAFC] border border-slate-200/80 cursor-pointer shrink-0"
                           onClick={() => setInspectingOutfit(outfit)}
                         >
                           <Image
@@ -1091,10 +1144,10 @@ export default function OutfitInspirationsTrendsPage() {
                           />
                         </div>
                       </td>
-                      <td className="p-3 max-w-xs">
+                      <td className="p-3.5 max-w-xs">
                         <div
                           onClick={() => setInspectingOutfit(outfit)}
-                          className="font-semibold text-slate-900 hover:text-indigo-600 cursor-pointer truncate"
+                          className="font-semibold text-slate-900 hover:text-[#2563EB] cursor-pointer truncate"
                           title={outfit.title}
                         >
                           {outfit.title}
@@ -1105,39 +1158,39 @@ export default function OutfitInspirationsTrendsPage() {
                           </div>
                         )}
                       </td>
-                      <td className="p-3">
-                        <Badge variant="outline" className="text-[10px] font-medium border-slate-200 bg-slate-50">
+                      <td className="p-3.5">
+                        <span className="inline-flex items-center rounded-full bg-[#EFF6FF] border border-blue-200/70 px-2.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
                           {outfit.event?.name || "Occasion"}
-                        </Badge>
+                        </span>
                       </td>
-                      <td className="p-3 text-slate-600 text-[11px] truncate max-w-[140px]">
+                      <td className="p-3.5 text-slate-600 text-[11px] truncate max-w-[140px]">
                         {outfit.stylist?.firstName?.startsWith("Photo by")
                           ? `${outfit.stylist.firstName} ${outfit.stylist.lastName}`
                           : outfit.stylist?.professionalProfile?.businessName ||
                             `${outfit.stylist?.firstName || "Stylist"}`}
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {outfit.tags?.slice(0, 3).map((tag) => (
                             <span
                               key={tag}
-                              className="px-1.5 py-0.5 bg-slate-100 text-slate-600 text-[9px] rounded font-medium"
+                              className="px-2 py-0.5 bg-[#F8FAFC] border border-slate-200/80 text-slate-600 text-[10px] rounded-full font-medium"
                             >
                               #{tag}
                             </span>
                           ))}
                         </div>
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-3.5 text-center tabular-nums">
                         {productsCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-50 text-indigo-700 text-[10px] font-semibold rounded-full">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#EFF6FF] border border-blue-100 text-[#1D4ED8] text-[10px] font-semibold rounded-full">
                             <ShoppingBag className="h-3 w-3" /> {productsCount}
                           </span>
                         ) : (
                           <span className="text-slate-300 text-[11px]">—</span>
                         )}
                       </td>
-                      <td className="p-3 text-center font-mono text-[11px]">
+                      <td className="p-3.5 text-center font-mono text-[11px] tabular-nums">
                         <div className="flex items-center justify-center gap-2">
                           <span className="text-rose-600 flex items-center gap-0.5">
                             <Heart className="h-3 w-3 fill-rose-500/20" /> {outfit.likes}
@@ -1147,41 +1200,38 @@ export default function OutfitInspirationsTrendsPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-3.5 text-center">
                         {outfit.isFeatured ? (
-                          <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full">
+                          <span className="inline-flex items-center px-2.5 py-0.5 bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-semibold rounded-full">
                             Featured
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 bg-slate-100 text-slate-500 text-[10px] rounded-full">
+                          <span className="inline-flex items-center px-2.5 py-0.5 bg-[#F8FAFC] border border-slate-200/80 text-slate-500 text-[10px] font-medium rounded-full">
                             Standard
                           </span>
                         )}
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="p-3.5 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-slate-500 hover:text-indigo-600 rounded-md"
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full inline-flex items-center justify-center text-slate-500 hover:text-[#2563EB] hover:bg-[#EFF6FF] transition-colors cursor-pointer"
                             onClick={() => setInspectingOutfit(outfit)}
                             title="Inspect details"
                           >
                             <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-slate-500 hover:text-slate-900 rounded-md"
+                          </button>
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full inline-flex items-center justify-center text-slate-500 hover:text-[#2563EB] hover:bg-[#EFF6FF] transition-colors cursor-pointer"
                             onClick={() => openEditDialog(outfit)}
                             title="Edit"
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md"
+                          </button>
+                          <button
+                            type="button"
+                            className="h-8 w-8 rounded-full inline-flex items-center justify-center text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-50"
                             onClick={() => handleDelete(outfit)}
                             disabled={deletingId === outfit.id}
                             title="Delete"
@@ -1191,7 +1241,7 @@ export default function OutfitInspirationsTrendsPage() {
                             ) : (
                               <Trash2 className="h-3.5 w-3.5" />
                             )}
-                          </Button>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1205,22 +1255,21 @@ export default function OutfitInspirationsTrendsPage() {
 
       {/* 5. CLEAN PAGINATION CONTROLS */}
       {totalPages > 1 && (
-        <div className="bg-white border border-slate-200/80 p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
-          <div className="text-xs text-slate-500">
+        <div className="rounded-3xl bg-white border border-slate-200/80 px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.08)]">
+          <div className="text-xs text-slate-500 tabular-nums">
             Showing <strong className="text-slate-900">{startItem}–{endItem}</strong> of{" "}
             <strong className="text-slate-900">{totalItems}</strong> inspirations
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1 || loading}
-              className="h-8 px-2.5 text-xs rounded-lg border-slate-200 text-slate-700 font-medium disabled:opacity-40"
+              className="inline-flex items-center h-8 px-3 text-xs rounded-full border border-slate-200 bg-white hover:bg-[#EFF6FF] hover:border-blue-200 hover:text-[#2563EB] text-slate-700 font-semibold disabled:opacity-40 transition-colors cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Prev
-            </Button>
+            </button>
 
             <div className="flex items-center gap-1">
               {Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -1231,11 +1280,12 @@ export default function OutfitInspirationsTrendsPage() {
                     <React.Fragment key={pageNum}>
                       {showEllipsis && <span className="px-1 text-slate-400 text-xs">...</span>}
                       <button
+                        type="button"
                         onClick={() => setCurrentPage(pageNum)}
-                        className={`h-7 w-7 text-xs rounded-lg transition-all font-medium ${
+                        className={`h-8 w-8 text-xs rounded-full transition-all font-semibold tabular-nums cursor-pointer ${
                           currentPage === pageNum
-                            ? "bg-slate-900 text-white font-bold shadow-xs"
-                            : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            ? "bg-[#2563EB] text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.55)]"
+                            : "bg-[#F8FAFC] text-slate-600 hover:bg-[#EFF6FF] hover:text-[#2563EB]"
                         }`}
                       >
                         {pageNum}
@@ -1245,48 +1295,50 @@ export default function OutfitInspirationsTrendsPage() {
                 })}
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages || loading}
-              className="h-8 px-2.5 text-xs rounded-lg border-slate-200 text-slate-700 font-medium disabled:opacity-40"
+              className="inline-flex items-center h-8 px-3 text-xs rounded-full border border-slate-200 bg-white hover:bg-[#EFF6FF] hover:border-blue-200 hover:text-[#2563EB] text-slate-700 font-semibold disabled:opacity-40 transition-colors cursor-pointer"
             >
               Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
-            </Button>
+            </button>
           </div>
         </div>
       )}
 
       {/* 6. FLOATING BATCH SELECTION ACTION BAR */}
       {selectedIds.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-800 flex items-center gap-4 animate-in slide-in-from-bottom-5">
-          <span className="text-xs text-slate-300 flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-indigo-400" />
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-r from-[#081226] via-[#132C6E] to-[#1D4ED8] text-white px-5 py-3 rounded-full shadow-[0_20px_44px_-12px_rgba(15,23,42,0.55)] border border-blue-400/30 flex items-center gap-4 animate-in slide-in-from-bottom-5">
+          <span className="text-xs text-sky-100 flex items-center gap-2 tabular-nums">
+            <span className="h-2 w-2 rounded-full bg-sky-300" />
             <strong className="text-white font-bold">{selectedIds.length}</strong> selected
           </span>
 
-          <div className="h-4 w-px bg-slate-700" />
+          <div className="h-4 w-px bg-white/20" />
 
           <button
+            type="button"
             onClick={handleSelectAllPage}
-            className="text-xs text-slate-300 hover:text-white underline font-medium"
+            className="text-xs text-sky-100 hover:text-white underline font-medium cursor-pointer"
           >
             {isAllCurrentPageSelected ? "Deselect Page" : "Select Page"}
           </button>
 
-          <Button
+          <button
+            type="button"
             onClick={handleBulkDelete}
             disabled={bulkDeleting}
-            className="bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold px-3.5 h-8 flex items-center gap-1.5 shadow-xs"
+            className="bg-rose-600 hover:bg-rose-700 text-white rounded-full text-xs font-semibold px-4 h-8 inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
           >
             {bulkDeleting ? <LoadingMarker /> : <Trash2 className="h-3.5 w-3.5" />}
-            Bulk Delete ({selectedIds.length})
-          </Button>
+            <span>Bulk Delete ({selectedIds.length})</span>
+          </button>
 
           <button
+            type="button"
             onClick={() => setSelectedIds([])}
-            className="p-1 text-slate-400 hover:text-white transition-colors"
+            className="p-1 text-sky-200 hover:text-white transition-colors cursor-pointer"
             title="Clear Selection"
           >
             <X className="h-4 w-4" />
@@ -1297,10 +1349,10 @@ export default function OutfitInspirationsTrendsPage() {
       {/* 7. INTERACTIVE LOOKBOOK INSPECTOR MODAL */}
       <Dialog open={Boolean(inspectingOutfit)} onOpenChange={(open) => !open && setInspectingOutfit(null)}>
         {inspectingOutfit && (
-          <DialogContent className="max-w-4xl p-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+          <DialogContent className="max-w-4xl p-0 overflow-hidden rounded-3xl border border-slate-200 bg-white">
             <div className="grid grid-cols-1 md:grid-cols-2">
               {/* Left Column: Full-Height Image View */}
-              <div className="relative aspect-[4/5] md:aspect-auto bg-slate-900 min-h-[380px] md:min-h-[500px]">
+              <div className="relative aspect-[4/5] md:aspect-auto bg-[#081226] min-h-[380px] md:min-h-[500px]">
                 <Image
                   src={inspectingOutfit.outfitImageUrl}
                   alt={inspectingOutfit.title}
@@ -1309,16 +1361,15 @@ export default function OutfitInspirationsTrendsPage() {
                   className="object-cover"
                 />
 
-                {/* Event Occasion Badge Overlay */}
                 <div className="absolute top-4 left-4 z-10">
-                  <span className="px-2.5 py-1 bg-slate-900/80 backdrop-blur-md text-white text-[10px] font-semibold rounded-lg shadow-md">
+                  <span className="px-3 py-1 bg-[#081226]/80 backdrop-blur-md text-white text-[10px] font-semibold rounded-full shadow-md">
                     {inspectingOutfit.event?.name || "Occasion"}
                   </span>
                 </div>
 
                 {inspectingOutfit.isFeatured && (
                   <div className="absolute top-4 right-4 z-10">
-                    <span className="px-2 py-0.5 bg-amber-500 text-white text-[10px] font-bold rounded-lg shadow-md flex items-center gap-1">
+                    <span className="px-2.5 py-1 bg-amber-500 text-white text-[10px] font-bold rounded-full shadow-md flex items-center gap-1">
                       ★ Featured Look
                     </span>
                   </div>
@@ -1326,11 +1377,12 @@ export default function OutfitInspirationsTrendsPage() {
 
                 <div className="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between">
                   <button
+                    type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(inspectingOutfit.outfitImageUrl);
                       toast.success("Image URL copied to clipboard");
                     }}
-                    className="px-2.5 py-1 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-[11px] font-medium rounded-lg flex items-center gap-1.5 transition-colors"
+                    className="px-3 py-1.5 bg-[#081226]/75 hover:bg-[#081226]/90 backdrop-blur-md text-white text-[11px] font-medium rounded-full flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Copy className="h-3 w-3" /> Copy Image URL
                   </button>
@@ -1342,7 +1394,10 @@ export default function OutfitInspirationsTrendsPage() {
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-lg font-bold text-slate-900 leading-tight">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#2563EB] font-semibold">
+                        Lookbook Inspector
+                      </p>
+                      <h2 className="font-serif text-xl text-slate-900 leading-tight mt-0.5">
                         {inspectingOutfit.title}
                       </h2>
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
@@ -1355,10 +1410,12 @@ export default function OutfitInspirationsTrendsPage() {
                     </div>
 
                     {inspectingOutfit.totalPrice && (
-                      <div className="text-right shrink-0">
-                        <div className="text-[10px] uppercase font-mono text-slate-400">Valuation</div>
-                        <div className="text-base font-bold font-mono text-indigo-600">
-                          GHS {inspectingOutfit.totalPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                      <div className="text-right shrink-0 rounded-2xl bg-[#EFF6FF] border border-blue-100 px-3 py-2">
+                        <div className="text-[9px] uppercase font-mono font-semibold text-[#2563EB]">
+                          Valuation
+                        </div>
+                        <div className="text-sm font-bold font-mono text-slate-900 tabular-nums">
+                          GH₵{inspectingOutfit.totalPrice.toLocaleString("en-GH", { minimumFractionDigits: 2 })}
                         </div>
                       </div>
                     )}
@@ -1366,8 +1423,10 @@ export default function OutfitInspirationsTrendsPage() {
 
                   {/* Styling Notes */}
                   {inspectingOutfit.description && (
-                    <div className="space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200/60">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">Styling Guide</div>
+                    <div className="space-y-1 bg-[#F8FAFC] p-3.5 rounded-2xl border border-slate-200/80">
+                      <div className="text-[10px] font-mono uppercase font-semibold tracking-wider text-slate-400">
+                        Styling Guide
+                      </div>
                       <p className="text-xs text-slate-700 leading-relaxed">
                         {inspectingOutfit.description}
                       </p>
@@ -1377,12 +1436,14 @@ export default function OutfitInspirationsTrendsPage() {
                   {/* Vibe Tags */}
                   {inspectingOutfit.tags && inspectingOutfit.tags.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">Tags &amp; Keywords</div>
+                      <div className="text-[10px] font-mono uppercase font-semibold tracking-wider text-slate-400">
+                        Tags &amp; Keywords
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         {inspectingOutfit.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-md border border-slate-200/60"
+                            className="px-2.5 py-0.5 bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium rounded-full border border-blue-200/70"
                           >
                             #{tag}
                           </span>
@@ -1392,10 +1453,10 @@ export default function OutfitInspirationsTrendsPage() {
                   )}
 
                   {/* Linked Products Section */}
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-[11px] font-bold uppercase text-slate-500">
+                  <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
                       <span className="flex items-center gap-1.5">
-                        <ShoppingBag className="h-3.5 w-3.5 text-indigo-600" />
+                        <ShoppingBag className="h-3.5 w-3.5 text-[#2563EB]" />
                         Linked Catalogue Products ({inspectingOutfit.products?.length || 0})
                       </span>
                     </div>
@@ -1408,22 +1469,25 @@ export default function OutfitInspirationsTrendsPage() {
                           return (
                             <div
                               key={p?.id || idx}
-                              className="flex items-center justify-between p-2.5 bg-white border border-slate-200/80 rounded-xl shadow-2xs"
+                              className="flex items-center justify-between p-2.5 bg-[#F8FAFC] border border-slate-200/80 rounded-2xl"
                             >
                               <div className="flex items-center gap-3">
                                 {thumb ? (
-                                  <div className="relative h-10 w-10 rounded-lg overflow-hidden bg-slate-100 shrink-0">
-                                    <Image src={thumb} alt={p.name || "Product"} fill className="object-cover" />
+                                  <div className="relative h-10 w-10 rounded-xl overflow-hidden bg-white shrink-0 border border-slate-200/80">
+                                    <Image src={thumb} alt={p.name || "Product"} fill sizes="40px" className="object-cover" />
                                   </div>
                                 ) : (
-                                  <div className="h-10 w-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
+                                  <div className="h-10 w-10 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-slate-400 shrink-0">
                                     <ShoppingBag className="h-4 w-4" />
                                   </div>
                                 )}
                                 <div>
-                                  <h4 className="text-xs font-semibold text-slate-900 line-clamp-1">{p?.name || "Product Item"}</h4>
-                                  <p className="text-[11px] font-mono text-slate-500">
-                                    {p?.currency || "GHS"} {p?.price?.toFixed(2) || "0.00"}
+                                  <h4 className="text-xs font-semibold text-slate-900 line-clamp-1">
+                                    {p?.name || "Product Item"}
+                                  </h4>
+                                  <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                                    {p?.currency === "GHS" || !p?.currency ? "GH₵" : `${p.currency} `}
+                                    {p?.price?.toFixed(2) || "0.00"}
                                   </p>
                                 </div>
                               </div>
@@ -1432,7 +1496,7 @@ export default function OutfitInspirationsTrendsPage() {
                                 href={`/catalogue/products/${p?.id}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg hover:bg-slate-50 transition-colors"
+                                className="p-2 text-slate-400 hover:text-[#2563EB] rounded-full hover:bg-[#EFF6FF] transition-colors"
                                 title="View in store"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
@@ -1442,8 +1506,10 @@ export default function OutfitInspirationsTrendsPage() {
                         })}
                       </div>
                     ) : (
-                      <div className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center">
-                        <p className="text-xs text-slate-500">No catalogue items linked directly to this look yet.</p>
+                      <div className="p-3.5 bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200 text-center">
+                        <p className="text-xs text-slate-500">
+                          No catalogue items linked directly to this look yet.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1451,38 +1517,36 @@ export default function OutfitInspirationsTrendsPage() {
 
                 {/* Footer Engagement and Action Buttons */}
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 text-xs font-mono text-slate-500">
+                  <div className="flex items-center gap-3 text-xs font-mono text-slate-500 tabular-nums">
                     <span className="flex items-center gap-1 text-rose-500">
                       <Heart className="h-3.5 w-3.5 fill-rose-500/20" /> {inspectingOutfit.likes} Likes
                     </span>
-                    <span>•</span>
+                    <span>·</span>
                     <span className="flex items-center gap-1 text-slate-500">
                       <Bookmark className="h-3.5 w-3.5" /> {inspectingOutfit._count?.savedByUsers || 0} Saves
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={() => {
                         const target = inspectingOutfit;
                         setInspectingOutfit(null);
                         openEditDialog(target);
                       }}
-                      className="h-8 text-xs px-3 rounded-lg border-slate-200 font-semibold text-slate-800"
+                      className="h-9 px-4 rounded-full border border-slate-200 bg-white hover:bg-[#EFF6FF] hover:border-blue-200 hover:text-[#2563EB] text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5 mr-1" /> Edit Look
-                    </Button>
+                      <Pencil className="h-3.5 w-3.5" /> Edit Look
+                    </button>
 
-                    <Button
-                      variant="destructive"
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={() => handleDelete(inspectingOutfit)}
-                      className="h-8 text-xs px-3 rounded-lg font-semibold"
+                      className="h-9 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
-                      <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
-                    </Button>
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1491,362 +1555,402 @@ export default function OutfitInspirationsTrendsPage() {
         )}
       </Dialog>
 
-      {/* 8. CREATION & BULK IMPORT MODAL STUDIO */}
+      {/* 8. SAPPHIRE-HEADER CREATION & BULK IMPORT MODAL STUDIO */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-3xl bg-white border border-slate-200 p-6 sm:p-7 rounded-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader className="space-y-2 border-b border-slate-100 pb-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <DialogTitle className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-indigo-600" />
-                {selectedOutfit ? "Edit Lookbook Item" : "Lookbook Studio"}
-              </DialogTitle>
-
-              {!selectedOutfit && (
-                <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 self-start sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("single")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                      activeTab === "single"
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <ImageIcon className="h-3.5 w-3.5" /> Studio Editor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("bulk")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                      activeTab === "bulk"
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <FolderPlus className="h-3.5 w-3.5 text-amber-500" /> Bulk Computer Import
-                  </button>
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col rounded-3xl border-slate-200 p-0 overflow-hidden bg-white [&>button]:text-white/80 [&>button]:hover:text-white">
+          <div className="bg-gradient-to-br from-[#081226] via-[#132C6E] to-[#2563EB] p-5 sm:p-6 text-white shrink-0">
+            <DialogHeader className="text-left space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-sky-200">
+                    Editorial Studio
+                  </p>
+                  <DialogTitle className="font-serif text-xl font-normal text-white mt-0.5">
+                    {selectedOutfit ? "Edit Lookbook Item" : "Lookbook Studio"}
+                  </DialogTitle>
                 </div>
-              )}
-            </div>
 
-            <DialogDescription className="text-xs text-slate-500">
-              {activeTab === "single"
-                ? "Configure editorial look details, image assets, occasion linkage, and tags."
-                : "Batch upload multiple image files directly from your PC into an occasion category."}
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* TAB 1: SINGLE STUDIO EDITOR */}
-          {activeTab === "single" && (
-            <form onSubmit={handleSubmitSingle} className="space-y-4 py-3">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Target Occasion *</label>
-                    <Select
-                      value={formData.eventId}
-                      onValueChange={(value) => setFormData((prev) => ({ ...prev, eventId: value }))}
+                {!selectedOutfit && (
+                  <div className="flex items-center bg-white/10 backdrop-blur-xs p-1 rounded-full border border-white/15 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("single")}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        activeTab === "single"
+                          ? "bg-white text-[#081226] shadow-xs"
+                          : "text-sky-100 hover:text-white"
+                      }`}
                     >
-                      <SelectTrigger className="h-9 text-xs rounded-lg border-slate-200">
-                        <SelectValue placeholder="Select target occasion" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {events.map((event) => (
-                          <SelectItem key={event.id} value={event.id} className="text-xs">
-                            {event.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      <ImageIcon className="h-3.5 w-3.5" /> Studio Editor
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("bulk")}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        activeTab === "bulk"
+                          ? "bg-white text-[#081226] shadow-xs"
+                          : "text-sky-100 hover:text-white"
+                      }`}
+                    >
+                      <FolderPlus className="h-3.5 w-3.5" /> Bulk Import
+                    </button>
                   </div>
+                )}
+              </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Title / Headline *</label>
-                    <Input
-                      value={formData.title}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-                      placeholder="e.g. Traditional Velvet Owambe Look"
-                      className="h-9 text-xs rounded-lg border-slate-200"
-                    />
-                  </div>
+              <DialogDescription className="text-xs text-sky-100/85">
+                {activeTab === "single"
+                  ? "Configure editorial look details, image assets, occasion linkage, and tags."
+                  : "Batch upload multiple image files directly from your device into an occasion category."}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Styling Guide / Description</label>
-                    <Textarea
-                      value={formData.description}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
-                      placeholder="Style notes, fabric details, or creator credits..."
-                      rows={3}
-                      className="text-xs rounded-lg border-slate-200 resize-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
+          <div className="overflow-y-auto p-5 sm:p-6">
+            {/* TAB 1: SINGLE STUDIO EDITOR */}
+            {activeTab === "single" && (
+              <form onSubmit={handleSubmitSingle} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-3.5">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700">Valuation Price (GHS)</label>
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Target Occasion *
+                      </label>
+                      <Select
+                        value={formData.eventId}
+                        onValueChange={(value) => setFormData((prev) => ({ ...prev, eventId: value }))}
+                      >
+                        <SelectTrigger className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white">
+                          <SelectValue placeholder="Select target occasion" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {events.map((event) => (
+                            <SelectItem key={event.id} value={event.id} className="text-xs">
+                              {event.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Title / Headline *
+                      </label>
                       <Input
-                        type="number"
-                        step="0.01"
-                        value={formData.totalPrice}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, totalPrice: e.target.value }))}
-                        placeholder="0.00"
-                        className="h-9 text-xs rounded-lg border-slate-200"
+                        value={formData.title}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
+                        placeholder="e.g. Traditional Velvet Owambe Look"
+                        className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-700">Tags (Comma Separated)</label>
-                      <Input
-                        value={formData.tags}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, tags: e.target.value }))}
-                        placeholder="Owambe, Velvet, Gele"
-                        className="h-9 text-xs rounded-lg border-slate-200"
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Styling Guide / Description
+                      </label>
+                      <Textarea
+                        value={formData.description}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+                        placeholder="Style notes, fabric details, or creator credits..."
+                        rows={3}
+                        className="text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] resize-none"
                       />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                          Valuation (GH₵)
+                        </label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={formData.totalPrice}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, totalPrice: e.target.value }))}
+                          placeholder="0.00"
+                          className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] tabular-nums"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                          Tags (Comma Sep.)
+                        </label>
+                        <Input
+                          value={formData.tags}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, tags: e.target.value }))}
+                          placeholder="Owambe, Velvet, Gele"
+                          className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 pt-1">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={formData.isFeatured}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, isFeatured: e.target.checked }))}
+                          className="h-4 w-4 rounded border-slate-300 accent-[#2563EB] cursor-pointer"
+                        />
+                        <span>Feature on Frontpage</span>
+                      </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={formData.isActive}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, isActive: e.target.checked }))}
+                          className="h-4 w-4 rounded border-slate-300 accent-[#2563EB] cursor-pointer"
+                        />
+                        <span>Active in Catalog</span>
+                      </label>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-5 pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={formData.isFeatured}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, isFeatured: e.target.checked }))}
-                        className="h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                  {/* Right Column: Image File Upload & Multi-Image Gallery */}
+                  <div className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Image Source (Upload or URL)
+                      </label>
+                      <Input
+                        type="text"
+                        value={formData.outfitImageUrl}
+                        onChange={(e) => setFormData((prev) => ({ ...prev, outfitImageUrl: e.target.value }))}
+                        placeholder="Image URL (e.g. https://...)"
+                        className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
                       />
-                      <span>Feature on Frontpage</span>
-                    </label>
 
-                    <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={formData.isActive}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, isActive: e.target.checked }))}
-                        className="h-4 w-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
-                      />
-                      <span>Active in Catalog</span>
-                    </label>
+                      <div className="border-2 border-dashed border-slate-200 bg-[#F8FAFC] rounded-2xl p-5 text-center hover:border-[#2563EB] hover:bg-[#EFF6FF]/40 transition-colors relative cursor-pointer group mt-2">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleSingleFilesChange}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        />
+                        <div className="mx-auto h-10 w-10 rounded-2xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+                          <UploadCloud className="h-5 w-5" />
+                        </div>
+                        <p className="text-xs text-slate-800 font-semibold mt-2">
+                          Click or Drop Computer Photo
+                        </p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">
+                          Supports .jpg, .png, .webp formats
+                        </p>
+                      </div>
+                    </div>
+
+                    {singlePreviews.length > 0 && (
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                          Image Preview ({singlePreviews.length})
+                        </span>
+                        <div className="grid grid-cols-3 gap-2 max-h-[160px] overflow-y-auto p-2 border border-slate-200/80 rounded-2xl bg-[#F8FAFC]">
+                          {singlePreviews.map((prev, idx) => (
+                            <div
+                              key={idx}
+                              className="relative aspect-[4/5] bg-slate-200 rounded-xl border border-slate-200 group overflow-hidden"
+                            >
+                              <Image src={prev} alt="Preview" fill sizes="96px" className="object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => removeSinglePreview(idx)}
+                                className="absolute top-1 right-1 bg-[#081226]/80 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                              {idx === 0 && (
+                                <span className="absolute bottom-1 left-1 bg-[#2563EB] text-white text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-full">
+                                  Cover
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Right Column: Image File Upload & Multi-Image Gallery */}
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Image Source (Upload or URL)</label>
-                    <Input
-                      type="text"
-                      value={formData.outfitImageUrl}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, outfitImageUrl: e.target.value }))}
-                      placeholder="Image URL (e.g. https://...)"
-                      className="h-9 text-xs rounded-lg border-slate-200"
-                    />
+                <DialogFooter className="pt-4 border-t border-slate-100 flex justify-end gap-2 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsDialogOpen(false)}
+                    className="h-10 px-5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="h-10 px-6 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {saving ? <LoadingMarker /> : null}
+                    <span>Save Inspiration</span>
+                  </button>
+                </DialogFooter>
+              </form>
+            )}
 
-                    {/* Drag & Drop File Upload Box */}
-                    <div className="border-2 border-dashed border-slate-300 bg-slate-50/70 rounded-xl p-5 text-center hover:bg-slate-100 transition-colors relative cursor-pointer group mt-2">
+            {/* TAB 2: BULK COMPUTER IMAGE UPLOADER */}
+            {activeTab === "bulk" && (
+              <form onSubmit={handleBulkComputerUploadSubmit} className="space-y-4">
+                <div className="bg-[#EFF6FF] border border-blue-200/70 rounded-2xl p-3.5 flex items-center gap-2.5">
+                  <FolderPlus className="h-4 w-4 text-[#2563EB] shrink-0" />
+                  <p className="text-xs text-slate-700">
+                    Select multiple photos from your device. Each photo will automatically be imported as a look in the selected occasion.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Target Occasion *
+                      </label>
+                      <Select
+                        value={bulkEventId}
+                        onValueChange={(val) => setBulkEventId(val)}
+                      >
+                        <SelectTrigger className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white">
+                          <SelectValue placeholder="Select target occasion" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {events.map((event) => (
+                            <SelectItem key={event.id} value={event.id} className="text-xs">
+                              {event.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Base Title Prefix (Optional)
+                      </label>
+                      <Input
+                        value={bulkBaseTitle}
+                        onChange={(e) => setBulkBaseTitle(e.target.value)}
+                        placeholder="e.g. Accra Fashion Week Look"
+                        className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                        Default Tags (Comma Separated)
+                      </label>
+                      <Input
+                        value={bulkTags}
+                        onChange={(e) => setBulkTags(e.target.value)}
+                        placeholder="Traditional, Gele, Kente"
+                        className="h-9 text-xs rounded-xl border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Bulk Computer Dropzone */}
+                  <div className="space-y-3">
+                    <label className="text-[11px] font-mono uppercase tracking-wider font-semibold text-slate-500">
+                      Select Files *
+                    </label>
+                    <div className="border-2 border-dashed border-slate-200 bg-[#F8FAFC] rounded-2xl p-6 text-center hover:border-[#2563EB] hover:bg-[#EFF6FF]/40 transition-colors relative cursor-pointer group">
                       <input
                         type="file"
                         accept="image/*"
                         multiple
-                        onChange={handleSingleFilesChange}
+                        onChange={handleBulkFilesChange}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       />
-                      <UploadCloud className="h-7 w-7 text-slate-400 mx-auto group-hover:text-slate-700 transition-colors" />
-                      <p className="text-xs text-slate-800 font-semibold mt-1">
-                        Click or Drop Computer Photo
+                      <div className="mx-auto h-11 w-11 rounded-2xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+                        <UploadCloud className="h-5 w-5" />
+                      </div>
+                      <p className="text-xs font-semibold text-slate-800 mt-2">
+                        Click to Select Multiple Files
                       </p>
-                      <p className="text-[10px] text-slate-400">Supports .jpg, .png, .webp formats</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        Select up to 50 photos directly from your device
+                      </p>
                     </div>
-                  </div>
 
-                  {/* Uploaded Image Previews Grid */}
-                  {singlePreviews.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        Image Preview ({singlePreviews.length})
-                      </span>
-                      <div className="grid grid-cols-3 gap-2 max-h-[160px] overflow-y-auto p-1.5 border border-slate-200 rounded-xl bg-slate-50">
-                        {singlePreviews.map((prev, idx) => (
-                          <div key={idx} className="relative aspect-[4/5] bg-slate-200 rounded-lg border border-slate-300 group overflow-hidden">
-                            <Image src={prev} alt="Preview" fill className="object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => removeSinglePreview(idx)}
-                              className="absolute top-1 right-1 bg-slate-900/80 text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                    {bulkFiles.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-600 font-medium tabular-nums">
+                            {bulkFiles.length} files selected
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBulkFiles([]);
+                              setBulkPreviews([]);
+                            }}
+                            className="text-rose-600 hover:underline text-[11px] font-semibold cursor-pointer"
+                          >
+                            Clear All
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1.5 max-h-[140px] overflow-y-auto p-2 border border-slate-200/80 rounded-2xl bg-[#F8FAFC]">
+                          {bulkPreviews.map((prev, idx) => (
+                            <div
+                              key={idx}
+                              className="relative aspect-[4/5] bg-slate-200 rounded-xl border border-slate-200 group overflow-hidden"
                             >
-                              <X className="h-3 w-3" />
-                            </button>
-                            {idx === 0 && (
-                              <span className="absolute bottom-1 left-1 bg-amber-500 text-white text-[8px] font-bold uppercase px-1 rounded">
-                                Cover
-                              </span>
-                            )}
-                          </div>
-                        ))}
+                              <Image src={prev} alt="Bulk preview" fill sizes="72px" className="object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => removeBulkPreview(idx)}
+                                className="absolute top-1 right-1 bg-[#081226]/80 text-white p-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <DialogFooter className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsDialogOpen(false)}
-                  className="h-8 text-xs px-3 rounded-lg border-slate-200"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="h-8 text-xs px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold"
-                >
-                  {saving ? <LoadingMarker /> : null}
-                  Save Inspiration
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-
-          {/* TAB 2: BULK COMPUTER IMAGE UPLOADER */}
-          {activeTab === "bulk" && (
-            <form onSubmit={handleBulkComputerUploadSubmit} className="space-y-4 py-3">
-              <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3 flex items-center gap-2.5">
-                <FolderPlus className="h-4 w-4 text-amber-600 shrink-0" />
-                <p className="text-xs text-amber-900">
-                  Select multiple photos from your PC. Each photo will automatically be imported as a look in the selected occasion.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Target Occasion *</label>
-                    <Select
-                      value={bulkEventId}
-                      onValueChange={(val) => setBulkEventId(val)}
-                    >
-                      <SelectTrigger className="h-9 text-xs rounded-lg border-slate-200">
-                        <SelectValue placeholder="Select target occasion" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {events.map((event) => (
-                          <SelectItem key={event.id} value={event.id} className="text-xs">
-                            {event.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Base Title Prefix (Optional)</label>
-                    <Input
-                      value={bulkBaseTitle}
-                      onChange={(e) => setBulkBaseTitle(e.target.value)}
-                      placeholder="e.g. Lagos Fashion Week Look"
-                      className="h-9 text-xs rounded-lg border-slate-200"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">Default Tags (Comma Separated)</label>
-                    <Input
-                      value={bulkTags}
-                      onChange={(e) => setBulkTags(e.target.value)}
-                      placeholder="Traditional, Gele, AsoEbi"
-                      className="h-9 text-xs rounded-lg border-slate-200"
-                    />
+                    )}
                   </div>
                 </div>
 
-                {/* Bulk Computer Dropzone */}
-                <div className="space-y-3">
-                  <label className="text-xs font-semibold text-slate-700">Select Files *</label>
-                  <div className="border-2 border-dashed border-slate-300 bg-slate-50/70 rounded-xl p-6 text-center hover:bg-slate-100 transition-colors relative cursor-pointer group">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleBulkFilesChange}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <UploadCloud className="h-8 w-8 text-slate-400 mx-auto group-hover:text-slate-700 transition-colors" />
-                    <p className="text-xs font-semibold text-slate-800 mt-1.5">
-                      Click to Select Multiple Files
-                    </p>
-                    <p className="text-[10px] text-slate-400 mt-0.5">Select up to 50 photos directly from your device</p>
+                {uploadProgress && (
+                  <div className="p-3.5 bg-gradient-to-r from-[#081226] to-[#2563EB] text-white text-xs font-medium rounded-2xl flex items-center justify-between animate-pulse">
+                    <span className="flex items-center gap-2">
+                      <LoadingMarker /> {uploadProgress}
+                    </span>
                   </div>
+                )}
 
-                  {bulkFiles.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-600 font-medium">{bulkFiles.length} files selected</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBulkFiles([]);
-                            setBulkPreviews([]);
-                          }}
-                          className="text-rose-600 hover:underline text-[11px] font-semibold"
-                        >
-                          Clear All
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-1.5 max-h-[140px] overflow-y-auto p-1.5 border border-slate-200 rounded-xl bg-slate-50">
-                        {bulkPreviews.map((prev, idx) => (
-                          <div key={idx} className="relative aspect-[4/5] bg-slate-200 rounded-md border border-slate-300 group overflow-hidden">
-                            <Image src={prev} alt="Bulk preview" fill className="object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => removeBulkPreview(idx)}
-                              className="absolute top-1 right-1 bg-slate-900/80 text-white p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              <X className="h-2.5 w-2.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {uploadProgress && (
-                <div className="p-3 bg-slate-900 text-white text-xs font-medium rounded-xl flex items-center justify-between animate-pulse">
-                  <span className="flex items-center gap-2">
-                    <LoadingMarker /> {uploadProgress}
-                  </span>
-                </div>
-              )}
-
-              <DialogFooter className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsDialogOpen(false)}
-                  className="h-8 text-xs px-3 rounded-lg border-slate-200"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={bulkUploading || bulkFiles.length === 0}
-                  className="h-8 text-xs px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1.5"
-                >
-                  {bulkUploading ? (
-                    <LoadingMarker />
-                  ) : (
-                    <>
-                      <UploadCloud className="h-3.5 w-3.5" />
-                      Import Looks ({bulkFiles.length})
-                    </>
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
+                <DialogFooter className="pt-4 border-t border-slate-100 flex justify-end gap-2 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsDialogOpen(false)}
+                    className="h-10 px-5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={bulkUploading || bulkFiles.length === 0}
+                    className="h-10 px-6 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-[0_8px_18px_-6px_rgba(37,99,235,0.55)] inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {bulkUploading ? (
+                      <LoadingMarker />
+                    ) : (
+                      <>
+                        <UploadCloud className="h-3.5 w-3.5" />
+                        <span className="tabular-nums">Import Looks ({bulkFiles.length})</span>
+                      </>
+                    )}
+                  </button>
+                </DialogFooter>
+              </form>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

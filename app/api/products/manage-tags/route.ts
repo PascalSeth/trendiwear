@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { requireRole } from "@/lib/auth"
+import { mapErrorToResponse } from "@/lib/api-utils"
 import type { ProductTag } from "@prisma/client"
 
 export async function POST() {
   try {
+    await requireRole(["ADMIN", "SUPER_ADMIN"])
     // Remove "NEW" tags from products older than 1 week
     const oneWeekAgo = new Date()
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7)
@@ -151,8 +154,7 @@ export async function POST() {
     })
 
   } catch (error) {
-    console.error('Error managing tags:', error)
-    const errorMessage = error instanceof Error ? error.message : "An unknown error occurred"
-    return NextResponse.json({ error: errorMessage }, { status: 500 })
+    const { status, message } = mapErrorToResponse(error, { route: 'products.manage-tags.POST' })
+    return NextResponse.json({ error: message }, { status })
   }
 }

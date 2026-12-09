@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { requireAuth } from "@/lib/auth"
+import { getAuthSession, requireAuth } from "@/lib/auth"
 
 export async function GET(
   request: NextRequest,
@@ -21,7 +21,7 @@ export async function GET(
             select: {
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
               professionalProfile: {
                 select: { businessName: true },
               },
@@ -40,7 +40,7 @@ export async function GET(
             select: {
               firstName: true,
               lastName: true,
-              profileImage: true,
+              image: true,
               professionalProfile: {
                 select: { businessName: true },
               },
@@ -54,11 +54,21 @@ export async function GET(
       return NextResponse.json({ error: "Blog not found" }, { status: 404 })
     }
 
-    // Increment view count for public views
-    await prisma.blog.update({
-      where: { id: blog.id },
-      data: { viewCount: { increment: 1 } },
-    })
+    if (!blog.isPublished) {
+      const session = await getAuthSession()
+      const isAllowed =
+        ["ADMIN", "SUPER_ADMIN"].includes(session?.user?.role || "") ||
+        session?.user?.id === blog.authorId
+      if (!isAllowed) {
+        return NextResponse.json({ error: "Blog not found" }, { status: 404 })
+      }
+    } else {
+      // Increment view count only for published public views
+      await prisma.blog.update({
+        where: { id: blog.id },
+        data: { viewCount: { increment: 1 } },
+      })
+    }
 
     return NextResponse.json(blog)
   } catch (error) {
@@ -112,7 +122,7 @@ export async function PUT(
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             professionalProfile: {
               select: { businessName: true },
             },

@@ -24,7 +24,7 @@ export async function PATCH(
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
           },
         },
       },
@@ -78,14 +78,14 @@ export async function PATCH(
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
           },
         },
         replyUser: {
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
           },
         },
       },

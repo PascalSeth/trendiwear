@@ -56,6 +56,7 @@ export async function GET(request: NextRequest) {
             id: true,
             firstName: true,
             lastName: true,
+            image: true,
             role: true,
             professionalProfile: {
               select: {
@@ -64,7 +65,6 @@ export async function GET(request: NextRequest) {
                 totalReviews: true,
                 experience: true,
                 location: true,
-                businessImage: true,
                 slug: true,
               },
             },

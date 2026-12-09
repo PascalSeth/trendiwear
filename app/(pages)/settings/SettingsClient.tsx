@@ -1,31 +1,52 @@
 'use client'
 
-import { LoadingMarker } from '@/app/components/LoadingOverlay';
-import React, { useState } from 'react'
+import { LoadingMarker } from '@/app/components/LoadingOverlay'
+import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
+import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
-import { 
-  Camera,  ImageIcon, Link2, Clock, Globe, Bell, BellOff, CheckCircle2,
-  Plus, Trash2, ChevronDown, ChevronUp, FolderPlus
+import {
+  Camera,
+  ImageIcon,
+  Link2,
+  Clock,
+  Globe,
+  Bell,
+  BellOff,
+  CheckCircle2,
+  Plus,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  FolderPlus,
+  User,
+  Store,
+  Wallet,
+  ArrowUpRight,
+  MapPin,
 } from 'lucide-react'
-import { FaInstagram, FaFacebook, FaXTwitter, FaTiktok, FaYoutube, FaPinterest, FaLinkedin } from 'react-icons/fa6'
-import { useEffect } from 'react'
+import {
+  FaInstagram,
+  FaFacebook,
+  FaXTwitter,
+  FaTiktok,
+  FaYoutube,
+  FaPinterest,
+  FaLinkedin,
+} from 'react-icons/fa6'
 import { PaymentSetupForm } from '@/components/ui/payment-setup-form'
 import { useSession } from 'next-auth/react'
 
-// --- Constants & Helper ---
-const BIO_WORD_LIMIT = 60;
-const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+const BIO_WORD_LIMIT = 60
+const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
-// --- Types ---
 interface DayHours {
   enabled: boolean
   open: string
@@ -49,7 +70,6 @@ interface UserProfile {
   email: string
   phone?: string
   image?: string
-  profileImage?: string
   role: string
   professionalProfile?: ProfessionalProfile
 }
@@ -57,7 +77,6 @@ interface UserProfile {
 interface ProfessionalProfile {
   id: string
   businessName: string
-  businessImage?: string
   coverImage?: string
   galleryImages?: string[]
   specializationId: string
@@ -68,6 +87,7 @@ interface ProfessionalProfile {
   latitude?: number
   longitude?: number
   availability?: string
+  workingHours?: string
   freeDeliveryThreshold?: number
   spotlightVideoUrl?: string
   slug?: string
@@ -97,9 +117,11 @@ interface ProfessionalType {
 }
 
 interface SettingsClientProps {
-  initialProfile: UserProfile;
-  specializations: ProfessionalType[];
+  initialProfile: UserProfile
+  specializations: ProfessionalType[]
 }
+
+type SettingsTab = 'profile' | 'studio' | 'payouts' | 'notifications'
 
 const DEFAULT_HOURS: BusinessHours = {
   monday: { enabled: false, open: '09:00', close: '17:00' },
@@ -111,15 +133,26 @@ const DEFAULT_HOURS: BusinessHours = {
   sunday: { enabled: false, open: '09:00', close: '17:00' },
 }
 
-const DAY_LABELS: Record<keyof BusinessHours, string> = {
-  monday: 'Monday',
-  tuesday: 'Tuesday',
-  wednesday: 'Wednesday',
-  thursday: 'Thursday',
-  friday: 'Friday',
-  saturday: 'Saturday',
-  sunday: 'Sunday',
+const DAY_LABELS: Record<keyof BusinessHours, { short: string; full: string }> = {
+  monday: { short: 'Mon', full: 'Monday' },
+  tuesday: { short: 'Tue', full: 'Tuesday' },
+  wednesday: { short: 'Wed', full: 'Wednesday' },
+  thursday: { short: 'Thu', full: 'Thursday' },
+  friday: { short: 'Fri', full: 'Friday' },
+  saturday: { short: 'Sat', full: 'Saturday' },
+  sunday: { short: 'Sun', full: 'Sunday' },
 }
+
+const SOCIAL_PLATFORMS = [
+  { id: 'INSTAGRAM', prefix: 'instagram.com/', placeholder: 'handle', Icon: FaInstagram },
+  { id: 'FACEBOOK', prefix: 'facebook.com/', placeholder: 'page', Icon: FaFacebook },
+  { id: 'X', prefix: 'x.com/', placeholder: 'handle', Icon: FaXTwitter },
+  { id: 'TIKTOK', prefix: 'tiktok.com/@', placeholder: 'handle', Icon: FaTiktok },
+  { id: 'YOUTUBE', prefix: 'youtube.com/@', placeholder: 'handle', Icon: FaYoutube },
+  { id: 'PINTEREST', prefix: 'pinterest.com/', placeholder: 'handle', Icon: FaPinterest },
+  { id: 'LINKEDIN', prefix: 'linkedin.com/in/', placeholder: 'username', Icon: FaLinkedin },
+  { id: 'WEBSITE', prefix: 'https://', placeholder: 'yourdomain.com', Icon: Globe },
+]
 
 function parseAvailability(availability: string | null | undefined): BusinessHours {
   if (!availability) return DEFAULT_HOURS
@@ -131,13 +164,55 @@ function parseAvailability(availability: string | null | undefined): BusinessHou
   }
 }
 
+function summarizeHours(hours: BusinessHours): string {
+  const active = (Object.keys(hours) as Array<keyof BusinessHours>).filter((d) => hours[d].enabled)
+  if (active.length === 0) return ''
+  return active.map((d) => `${DAY_LABELS[d].short} ${hours[d].open}-${hours[d].close}`).join(', ')
+}
+
 export default function SettingsClient({ initialProfile, specializations }: SettingsClientProps) {
-  const router = useRouter();
-  const [profile] = useState<UserProfile>(initialProfile)
-  const [saving, setSaving] = useState(false)
-  const [uploadingImage, setUploadingImage] = useState<'profile' | 'business' | 'cover' | 'gallery' | null>(null)
-  const [permissionState, setPermissionState] = useState<string>('default')
+  const router = useRouter()
   const { update } = useSession()
+  const [activeTab, setActiveTab] = useState<SettingsTab>('profile')
+  const [saving, setSaving] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState<'profile' | 'cover' | 'gallery' | null>(null)
+  const [permissionState, setPermissionState] = useState<string>('default')
+
+  const pp = initialProfile.professionalProfile
+  const isProfessionalRole = ['PROFESSIONAL', 'ADMIN', 'SUPER_ADMIN'].includes(initialProfile.role)
+  const isProfessional = isProfessionalRole && !!pp
+
+  const [personalForm, setPersonalForm] = useState({
+    firstName: initialProfile.firstName || '',
+    lastName: initialProfile.lastName || '',
+    phone: initialProfile.phone || '',
+    image: initialProfile.image || '',
+  })
+
+  const [businessForm, setBusinessForm] = useState({
+    businessName: pp?.businessName || '',
+    coverImage: pp?.coverImage || '',
+    galleryImages: pp?.galleryImages || [],
+    specializationId: pp?.specializationId || '',
+    experience: pp?.experience || 0,
+    bio: pp?.bio || '',
+    portfolioUrl: pp?.portfolioUrl || '',
+    location: pp?.location || '',
+    slug: pp?.slug || '',
+  })
+
+  const [socialMedia, setSocialMedia] = useState<SocialMedia[]>(
+    (pp?.socialMedia || []).map((s) => ({ platform: s.platform, url: s.url }))
+  )
+  const [businessHours, setBusinessHours] = useState<BusinessHours>(
+    parseAvailability(pp?.availability)
+  )
+  const [portfolioCollections, setPortfolioCollections] = useState<PortfolioCollection[]>(
+    pp?.portfolioCollections || []
+  )
+  const [isAddingCollection, setIsAddingCollection] = useState(false)
+  const [newCollectionName, setNewCollectionName] = useState('')
+  const [expandedCollection, setExpandedCollection] = useState<string | null>(null)
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -147,81 +222,44 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
 
   const requestNotificationPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
-      toast.error('Notifications not supported in this browser')
-      return;
+      toast.error('Notifications are not supported in this browser.')
+      return
     }
-    
-    const permission = await window.Notification.requestPermission();
-    setPermissionState(permission);
-
+    const permission = await window.Notification.requestPermission()
+    setPermissionState(permission)
     if (permission === 'granted') {
       new window.Notification('TrendiZip Alerts Enabled', {
         body: 'You will now receive desktop notifications for new activity.',
         icon: '/navlogo.png',
-      });
-      toast.success('Desktop alerts enabled!')
+      })
+      toast.success('Desktop alerts enabled')
     } else if (permission === 'denied') {
-      toast.error('Permission denied. Please enable in browser settings.')
+      toast.error('Permission blocked. Please enable notifications in your browser settings.')
     }
-  };
-
-  const [personalForm, setPersonalForm] = useState({
-    firstName: initialProfile.firstName || '',
-    lastName: initialProfile.lastName || '',
-    phone: initialProfile.phone || '',
-    profileImage: initialProfile.profileImage || initialProfile.image || '',
-  })
-
-  const pp = initialProfile.professionalProfile
-  const [businessForm, setBusinessForm] = useState({
-    businessName: pp?.businessName || '',
-    businessImage: pp?.businessImage || '',
-    coverImage: pp?.coverImage || '',
-    galleryImages: pp?.galleryImages || [],
-    specializationId: pp?.specializationId || '',
-    experience: pp?.experience || 0,
-    bio: pp?.bio || '',
-    portfolioUrl: pp?.portfolioUrl || '',
-    location: pp?.location || '',
-    latitude: pp?.latitude || null as number | null,
-    longitude: pp?.longitude || null as number | null,
-    freeDeliveryThreshold: pp?.freeDeliveryThreshold || 0,
-    spotlightVideoUrl: pp?.spotlightVideoUrl || '',
-    slug: pp?.slug || '',
-  })
-
-  const [socialMedia, setSocialMedia] = useState<SocialMedia[]>((pp?.socialMedia || []).map(s => ({ platform: s.platform, url: s.url })))
-
-  const [businessHours, setBusinessHours] = useState<BusinessHours>(parseAvailability(pp?.availability))
-  const [portfolioCollections, setPortfolioCollections] = useState<PortfolioCollection[]>(pp?.portfolioCollections || [])
-  const [isAddingCollection, setIsAddingCollection] = useState(false)
-  const [newCollectionName, setNewCollectionName] = useState('')
-  const [expandedCollection, setExpandedCollection] = useState<string | null>(null)
-
-  const isProfessionalRole = ['PROFESSIONAL', 'ADMIN', 'SUPER_ADMIN'].includes(initialProfile.role)
-  const hasProfessionalProfile = !!initialProfile.professionalProfile
-  const isProfessional = isProfessionalRole && hasProfessionalProfile
+  }
 
   const savePersonalInfo = async () => {
     setSaving(true)
     try {
-      const res = await fetch(`/api/users/${profile.id}`, {
+      const res = await fetch(`/api/users/${initialProfile.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(personalForm),
       })
-      if (res.ok) {
-        // Sync session image if profile image was updated
-        await update({
-          name: `${personalForm.firstName} ${personalForm.lastName}`,
-          firstName: personalForm.firstName,
-          lastName: personalForm.lastName,
-          image: personalForm.profileImage,
-        })
-        toast.success('Personal info saved')
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.error || 'Failed to save profile')
       }
-    } catch {
-      toast.error('Failed to save')
+      await update({
+        name: `${personalForm.firstName} ${personalForm.lastName}`.trim(),
+        firstName: personalForm.firstName,
+        lastName: personalForm.lastName,
+        image: personalForm.image || null,
+      })
+      toast.success('Profile saved')
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save profile')
     } finally {
       setSaving(false)
     }
@@ -230,7 +268,8 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
   const saveBusinessInfo = async () => {
     if (!pp) return
     if (countWords(businessForm.bio) > BIO_WORD_LIMIT) {
-      return toast.error(`Your bio is too long. Please shorten it to ${BIO_WORD_LIMIT} words or less.`);
+      toast.error(`Bio exceeds the ${BIO_WORD_LIMIT}-word limit.`)
+      return
     }
     setSaving(true)
     try {
@@ -240,86 +279,84 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
         body: JSON.stringify({
           ...businessForm,
           availability: JSON.stringify(businessHours),
-          socialMedia: socialMedia.filter(s => s.platform && s.url).map(s => ({
-            platform: s.platform,
-            url: s.url
-          }))
+          workingHours: summarizeHours(businessHours) || null,
+          socialMedia: socialMedia
+            .filter((s) => s.platform && s.url.trim())
+            .map((s) => ({ platform: s.platform, url: s.url.trim() })),
         }),
       })
-      if (res.ok) toast.success('Business info saved')
-    } catch {
-      toast.error('Failed to save business info')
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to save studio settings')
+      }
+      toast.success('Studio settings saved')
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save studio settings')
     } finally {
       setSaving(false)
     }
   }
 
   const updateBusinessHours = (day: keyof BusinessHours, updates: Partial<DayHours>) => {
-    const newHours = {
-      ...businessHours,
-      [day]: { ...businessHours[day], ...updates }
-    };
-    setBusinessHours(newHours);
-  };
-
-  // Removed unused applyPreset to fix ESLint error
-
-  const updateSocialMedia = (platform: string, url: string) => {
-    const exists = socialMedia.find(s => s.platform === platform);
-    if (exists) {
-      setSocialMedia(socialMedia.map(s => s.platform === platform ? { ...s, url } : s));
-    } else {
-      setSocialMedia([...socialMedia, { platform, url }]);
-    }
-  };
+    setBusinessHours((prev) => ({
+      ...prev,
+      [day]: { ...prev[day], ...updates },
+    }))
+  }
 
   const toggleSocial = (platform: string) => {
-    const exists = socialMedia.find(s => s.platform === platform);
+    const exists = socialMedia.some((s) => s.platform === platform)
     if (exists) {
-      setSocialMedia(socialMedia.filter(s => s.platform !== platform));
+      setSocialMedia((prev) => prev.filter((s) => s.platform !== platform))
     } else {
-      setSocialMedia([...socialMedia, { platform, url: '' }]);
+      setSocialMedia((prev) => [...prev, { platform, url: '' }])
     }
-  };
+  }
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'profile' | 'business' | 'cover') => {
+  const updateSocialMedia = (platform: string, url: string) => {
+    setSocialMedia((prev) => prev.map((s) => (s.platform === platform ? { ...s, url } : s)))
+  }
+
+  const handleImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    type: 'profile' | 'cover'
+  ) => {
     const file = e.target.files?.[0]
     if (!file) return
     setUploadingImage(type)
     try {
-      const fd = new FormData(); fd.append('file', file)
+      const fd = new FormData()
+      fd.append('file', file)
       const res = await fetch('/api/upload', { method: 'POST', body: fd })
-      if (res.ok) {
-        const data = await res.json()
-        const url = data.url
-        if (type === 'profile') setPersonalForm(p => ({ ...p, profileImage: url }))
-        else if (type === 'business') setBusinessForm(p => ({ ...p, businessImage: url }))
-        else if (type === 'cover') setBusinessForm(p => ({ ...p, coverImage: url }))
-        toast.success('Image uploaded')
-      }
+      if (!res.ok) throw new Error('Upload failed')
+      const data = await res.json()
+      const url = data.url
+      if (type === 'profile') setPersonalForm((p) => ({ ...p, image: url }))
+      else setBusinessForm((p) => ({ ...p, coverImage: url }))
+      toast.success('Image uploaded — remember to save changes')
     } catch {
       toast.error('Upload failed')
     } finally {
       setUploadingImage(null)
+      e.target.value = ''
     }
   }
 
-
-  // --- Portfolio Collection Logic ---
   const createCollection = async () => {
     if (!newCollectionName.trim()) return
     try {
       const res = await fetch('/api/professional-profiles/collections', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newCollectionName })
+        body: JSON.stringify({ name: newCollectionName.trim() }),
       })
       if (res.ok) {
-        const newCollection = await res.json()
-        setPortfolioCollections([...portfolioCollections, newCollection])
+        const created = await res.json()
+        setPortfolioCollections((prev) => [...prev, created])
         setNewCollectionName('')
         setIsAddingCollection(false)
-        setExpandedCollection(newCollection.id)
+        setExpandedCollection(created.id)
         toast.success('Collection created')
       }
     } catch {
@@ -329,56 +366,60 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
 
   const deleteCollection = async (id: string) => {
     try {
-      const res = await fetch(`/api/professional-profiles/collections?id=${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/professional-profiles/collections?id=${id}`, {
+        method: 'DELETE',
+      })
       if (res.ok) {
-        setPortfolioCollections(portfolioCollections.filter(c => c.id !== id))
+        setPortfolioCollections((prev) => prev.filter((c) => c.id !== id))
         toast.success('Collection removed')
       }
     } catch {
-      toast.error('Failed to delete')
+      toast.error('Failed to delete collection')
     }
   }
 
   const updateCollection = async (id: string, updates: Partial<PortfolioCollection>) => {
     try {
-      const collection = portfolioCollections.find(c => c.id === id)
+      const collection = portfolioCollections.find((c) => c.id === id)
       if (!collection) return
-      
       const res = await fetch('/api/professional-profiles/collections', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...collection, ...updates })
+        body: JSON.stringify({ ...collection, ...updates }),
       })
       if (res.ok) {
         const updated = await res.json()
-        setPortfolioCollections(portfolioCollections.map(c => c.id === id ? updated : c))
+        setPortfolioCollections((prev) => prev.map((c) => (c.id === id ? updated : c)))
       }
     } catch {
-      toast.error('Failed to update')
+      toast.error('Failed to update collection')
     }
   }
 
-  const handleCollectionUpload = async (e: React.ChangeEvent<HTMLInputElement>, collectionId: string) => {
+  const handleCollectionUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    collectionId: string
+  ) => {
     const files = Array.from(e.target.files || [])
     if (files.length === 0) return
-    
     setUploadingImage('gallery')
     try {
       const uploadedUrls: string[] = []
-      const uploadPromises = files.map(async (file) => {
-        const fd = new FormData(); fd.append('file', file)
-        const res = await fetch('/api/upload', { method: 'POST', body: fd })
-        if (res.ok) {
-          const data = await res.json()
-          uploadedUrls.push(data.url)
-        }
-      })
-      await Promise.all(uploadPromises)
-      
-      const collection = portfolioCollections.find(c => c.id === collectionId)
+      await Promise.all(
+        files.map(async (file) => {
+          const fd = new FormData()
+          fd.append('file', file)
+          const res = await fetch('/api/upload', { method: 'POST', body: fd })
+          if (res.ok) {
+            const data = await res.json()
+            uploadedUrls.push(data.url)
+          }
+        })
+      )
+      const collection = portfolioCollections.find((c) => c.id === collectionId)
       if (collection && uploadedUrls.length > 0) {
-        updateCollection(collectionId, { 
-          images: [...collection.images, ...uploadedUrls] 
+        await updateCollection(collectionId, {
+          images: [...collection.images, ...uploadedUrls],
         })
         toast.success(`Added ${uploadedUrls.length} image${uploadedUrls.length > 1 ? 's' : ''}`)
       }
@@ -388,611 +429,900 @@ export default function SettingsClient({ initialProfile, specializations }: Sett
     }
   }
 
+  const navItems: { id: SettingsTab; label: string; icon: React.ComponentType<{ size?: number | string }> }[] =
+    [
+      { id: 'profile', label: 'Profile', icon: User },
+      ...(isProfessional
+        ? [
+            { id: 'studio' as const, label: 'Studio & Portfolio', icon: Store },
+            { id: 'payouts' as const, label: 'Payouts', icon: Wallet },
+          ]
+        : []),
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+    ]
+
+  const bioWords = countWords(businessForm.bio)
+  const bioTooLong = bioWords > BIO_WORD_LIMIT
+
   return (
-    <div className="min-h-screen bg-[#FAFAF9] pt-24 lg:pt-32 pb-20">
-      <div className="max-w-5xl mx-auto px-6">
-        <header className="mb-12 border-b border-stone-200 pb-8">
-           <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-red-950 mb-4">App Settings</p>
-           <h1 className="text-4xl md:text-6xl font-serif italic text-stone-950">Settings.</h1>
+    <div className="min-h-screen bg-[#FCFAF8] text-stone-900 pt-[76px] sm:pt-[86px] pb-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+        {/* Compact Header */}
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-6 border-b border-stone-200/80">
+          <div>
+            <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#6B1D2F] font-semibold">
+              Account Settings
+            </p>
+            <h1 className="mt-1 font-serif text-2xl sm:text-3xl font-normal tracking-tight text-stone-950">
+              Manage your {isProfessional ? 'account & studio' : 'profile'}
+            </h1>
+          </div>
+
+          {isProfessional && businessForm.slug && (
+            <Link
+              href={`/tz/${businessForm.slug}`}
+              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-full border border-[#6B1D2F]/20 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#6B1D2F] hover:bg-[#6B1D2F] hover:text-white transition-colors"
+            >
+              <span>View public studio</span>
+              <ArrowUpRight size={13} />
+            </Link>
+          )}
         </header>
 
-        <Tabs defaultValue="profile" className="space-y-12">
-          <TabsList className="flex gap-8 bg-transparent border-b border-stone-100 h-auto p-0 rounded-none overflow-x-auto whitespace-nowrap scrollbar-hide">
-             {['profile', 'business', 'payments', 'notifications'].map(tab => {
-                if ((tab === 'business' || tab === 'payments') && !isProfessional) return null;
-                return (
-                  <TabsTrigger 
-                    key={tab} 
-                    value={tab} 
-                    className="px-0 py-4 text-[10px] font-mono uppercase tracking-[0.2em] data-[state=active]:text-black data-[state=active]:border-b-2 data-[state=active]:border-black bg-transparent rounded-none transition-all relative group/tab"
-                  >
-                    {tab}
-                    <motion.span 
-                      className="absolute bottom-0 left-0 w-full h-[1px] bg-stone-900 origin-left scale-x-0 group-hover/tab:scale-x-100 transition-transform duration-300" 
-                    />
-                  </TabsTrigger>
-                );
-             })}
-          </TabsList>
+        {/* Mobile Horizontal Tabs */}
+        <nav
+          aria-label="Settings sections"
+          className="flex lg:hidden gap-1.5 overflow-x-auto pb-4 mb-4 border-b border-stone-200/70"
+        >
+          {navItems.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 shrink-0 rounded-full px-3.5 py-2 text-xs font-medium transition-colors',
+                  active
+                    ? 'bg-[#6B1D2F] text-white'
+                    : 'bg-white border border-stone-200 text-stone-600 hover:text-stone-900'
+                )}
+              >
+                <Icon size={13} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+        </nav>
 
-          <TabsContent value="profile" className="space-y-12">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-16">
-                 <div className="lg:col-span-4 space-y-8">
-                    <div className="space-y-4">
-                       <div className="flex justify-between items-center px-2">
-                          <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Profile Photo</Label>
-                          <span className="text-[9px] font-mono text-stone-400 uppercase tracking-widest">Recommended: 1200 × 1600px (3:4)</span>
-                       </div>
-                       <div className="relative aspect-[3/4] rounded-[2rem] overflow-hidden group bg-stone-100 ring-1 ring-stone-900/5 shadow-2xl">
-                          <Image 
-                           src={personalForm.profileImage || profile.image || "/placeholder-avatar.jpg"} 
-                           alt="User" 
-                           fill 
-                           className="object-cover transition-all duration-1000 group-hover:scale-110 grayscale-[0.5] group-hover:grayscale-0" 
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-stone-950/60 to-transparent opacity-60" />
-                          <label className="absolute inset-0 bg-stone-950/20 opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center cursor-pointer backdrop-blur-[2px]">
-                             <div className="w-16 h-16 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center mb-4 transition-transform duration-500 group-hover:scale-110">
-                               {uploadingImage === 'profile' ? <LoadingMarker /> : <Camera className="text-white" size={24} />}
-                             </div>
-                             <span className="text-[10px] font-mono text-white uppercase tracking-[0.2em]">Upload Photo</span>
-                             <input type="file" className="hidden" onChange={e => handleImageUpload(e, 'profile')} />
-                          </label>
-                       </div>
-                    </div>
+        {/* Main Sidebar + Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
+          {/* Desktop Sticky Sidebar */}
+          <aside className="hidden lg:block sticky top-24 space-y-1">
+            {navItems.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={cn(
+                    'w-full flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-[#6B1D2F] text-white shadow-sm'
+                      : 'text-stone-600 hover:bg-white hover:text-stone-950'
+                  )}
+                >
+                  <Icon size={15} />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </aside>
 
-                    {!isProfessional && (
-                      <div className="p-8 rounded-[2rem] bg-stone-900 text-white space-y-6 relative overflow-hidden group/cta">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 blur-3xl -mr-16 -mt-16 rounded-full transition-colors group-hover/cta:bg-red-500/20" />
-                        <div className="relative space-y-4">
-                          <p className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Professional Account</p>
-                          <h3 className="text-2xl font-serif italic leading-tight">Upgrade to Professional.</h3>
-                          <p className="text-xs text-stone-400 leading-relaxed font-mono">Unlock business tools, portfolio hosting, and payment settings.</p>
-                          <Button 
-                            onClick={() => router.push('/register-as-professional')} 
-                            className="w-full h-12 bg-white text-stone-950 rounded-full text-[10px] font-mono uppercase tracking-widest hover:bg-stone-200"
-                          >
-                            Get Started
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                 </div>
-                 <div className="lg:col-span-8 space-y-12">
-                    <div className="space-y-8">
-                      <div className="grid grid-cols-2 gap-8">
-                         <div className="space-y-4">
-                            <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">First Name</Label>
-                            <Input value={personalForm.firstName} onChange={e => setPersonalForm({...personalForm, firstName: e.target.value})} className="bg-white border-stone-100 h-16 rounded-2xl px-6 focus:ring-0 focus:border-stone-900 transition-all text-lg font-serif italic" />
-                         </div>
-                         <div className="space-y-4">
-                            <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Last Name</Label>
-                            <Input value={personalForm.lastName} onChange={e => setPersonalForm({...personalForm, lastName: e.target.value})} className="bg-white border-stone-100 h-16 rounded-2xl px-6 focus:ring-0 focus:border-stone-900 transition-all text-lg font-serif italic" />
-                         </div>
-                      </div>
-                      <div className="space-y-4">
-                         <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Email Address</Label>
-                         <div className="relative">
-                            <Input value={profile.email} disabled className="bg-stone-50 border-stone-100 h-16 rounded-2xl px-6 opacity-60 font-mono text-sm" />
-                            <div className="absolute right-6 top-1/2 -translate-y-1/2">
-                               <CheckCircle2 size={16} className="text-emerald-500" />
-                            </div>
-                         </div>
-                      </div>
-                      <div className="space-y-4">
-                         <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Phone Number</Label>
-                         <Input value={personalForm.phone} onChange={e => setPersonalForm({...personalForm, phone: e.target.value})} className="bg-white border-stone-100 h-16 rounded-2xl px-6 focus:ring-0 focus:border-stone-900 transition-all font-mono" placeholder="+1 (000) 000-0000" />
-                      </div>
-                    </div>
-
-                    <div className="pt-8 border-t border-stone-100">
-                      <Button onClick={savePersonalInfo} disabled={saving} className="w-full h-20 bg-stone-950 text-white rounded-[2rem] text-xs font-mono uppercase tracking-[0.4em] hover:bg-black transition-all shadow-xl hover:shadow-2xl active:scale-[0.98]">
-                         {saving ? (
-                           <div className="flex items-center gap-3">
-                             <LoadingMarker />
-                             <span>Archiving...</span>
-                           </div>
-                         ) : "Save Changes"}
-                      </Button>
-                    </div>
-                 </div>
-              </div>
-          </TabsContent>
-
-          {isProfessional && (
-            <TabsContent value="business" className="space-y-12">
-               <div className="space-y-12">
-                  <div className="space-y-4">
-                     <div className="flex justify-between items-center">
-                        <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Shop & Studio Cover Image</Label>
-                        <span className="text-[9px] font-mono text-stone-400 uppercase tracking-widest">Recommended: 1920 × 1080px (16:9)</span>
-                     </div>
-                     <div className="relative h-64 rounded-3xl overflow-hidden group bg-stone-100 ring-1 ring-stone-900/5">
-                        <Image src={businessForm.coverImage || "/default-cover.png"} alt="Cover" fill className="object-cover" />
-                        <label className="absolute inset-0 bg-stone-950/40 opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center cursor-pointer">
-                           {uploadingImage === 'cover' ? <LoadingMarker /> : <ImageIcon className="text-white mb-2" />}
-                           <span className="text-[10px] font-mono text-white uppercase tracking-[0.2em]">Upload Cover Photo</span>
-                           <input type="file" className="hidden" onChange={e => handleImageUpload(e, 'cover')} />
-                        </label>
-                     </div>
+          {/* Content Panel */}
+          <div className="min-w-0 space-y-6">
+            {/* ── PROFILE TAB ── */}
+            {activeTab === 'profile' && (
+              <div className="space-y-5">
+                <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-6">
+                  <div>
+                    <h2 className="text-base font-semibold text-stone-900">Personal profile</h2>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Your photo and contact details are shared across your TrendiZip account
+                      {isProfessional ? ' and public studio' : ''}.
+                    </p>
                   </div>
 
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                      <div className="space-y-4">
-                         <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Business Name</Label>
-                         <Input value={businessForm.businessName} onChange={e => setBusinessForm({...businessForm, businessName: e.target.value})} className="h-16 rounded-2xl border-stone-100 px-6 text-lg font-serif italic" />
-                      </div>
-                      
-                      <div className="space-y-4">
-                         <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Category</Label>
-                         <div className="relative">
-                           <select
-                             value={businessForm.specializationId}
-                             onChange={e => setBusinessForm({...businessForm, specializationId: e.target.value})}
-                             className="w-full h-16 rounded-2xl border border-stone-100 px-6 bg-white text-sm outline-none focus:border-stone-900 transition-all appearance-none font-mono"
-                           >
-                              <option value="" disabled>Select your craft</option>
-                              {specializations?.map(spec => (
-                                <option key={spec.id} value={spec.id}>{spec.name}</option>
-                              ))}
-                           </select>
-                           <ChevronDown size={16} className="absolute right-6 top-1/2 -translate-y-1/2 text-stone-300 pointer-events-none" />
-                         </div>
-                      </div>
-
-                      <div className="space-y-4">
-                         <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Profile URL (Slug)</Label>
-                         <div className="flex group/slug">
-                            <span className="h-16 flex items-center px-6 bg-stone-50 border border-r-0 border-stone-100 rounded-l-2xl text-[10px] font-mono text-stone-400 transition-colors group-focus-within/slug:border-stone-900 group-focus-within/slug:text-stone-900">/tz/</span>
-                            <Input value={businessForm.slug} onChange={e => setBusinessForm({...businessForm, slug: e.target.value.toLowerCase().replace(/\s+/g, '-')})} className="h-16 rounded-l-none rounded-r-2xl border-stone-100 px-6 font-mono text-sm" />
-                         </div>
-                      </div>
-
-                      <div className="space-y-4">
-                         <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Experience</Label>
-                         <div className="relative">
-                            <Input type="number" min="0" value={businessForm.experience} onChange={e => setBusinessForm({...businessForm, experience: parseInt(e.target.value) || 0})} className="h-16 rounded-2xl border-stone-100 px-6 font-mono" />
-                            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[10px] font-mono uppercase tracking-widest text-stone-300">Years</span>
-                         </div>
-                      </div>
-                   </div>
-
-                    <div className="space-y-6">
-                       <div className="flex justify-between items-center">
-                          <Label className="text-[10px] font-mono uppercase tracking-[0.3em] text-stone-400">Business Bio</Label>
-                          <span className={cn(
-                            "text-[9px] font-mono uppercase tracking-widest",
-                            countWords(businessForm.bio) > BIO_WORD_LIMIT ? "text-red-500 font-bold" : "text-stone-400"
-                          )}>
-                            {countWords(businessForm.bio)} / {BIO_WORD_LIMIT} words
-                          </span>
-                       </div>
-                       <Textarea 
-                         value={businessForm.bio} 
-                         onChange={e => setBusinessForm({...businessForm, bio: e.target.value})} 
-                         className={cn(
-                           "min-h-[200px] rounded-[2rem] p-8 font-serif italic text-xl border-stone-100 bg-white leading-relaxed focus:border-stone-900 transition-all",
-                           countWords(businessForm.bio) > BIO_WORD_LIMIT && "border-red-200 bg-red-50/10 focus:border-red-500"
-                         )}
-                         placeholder="Describe your business..."
-                       />
-                       {countWords(businessForm.bio) > BIO_WORD_LIMIT && (
-                         <p className="text-[10px] font-mono text-red-500 uppercase tracking-widest animate-pulse">
-                           Registry Alert: Bio exceeds the {BIO_WORD_LIMIT} word limit.
-                         </p>
-                       )}
+                  {/* Unified Single Profile Photo Row */}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-stone-100">
+                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-stone-200 bg-stone-100">
+                      <Image
+                        src={personalForm.image || '/placeholder-avatar.jpg'}
+                        alt="Profile photo"
+                        fill
+                        sizes="80px"
+                        className="object-cover"
+                      />
+                      {uploadingImage === 'profile' && (
+                        <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                          <LoadingMarker />
+                        </div>
+                      )}
                     </div>
 
-                  {/* Portfolio Collections */}
-                  <div className="space-y-8 bg-white p-8 rounded-[2.5rem] border border-stone-100 shadow-sm">
-                    <header className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-stone-900 flex items-center justify-center text-white">
-                          <ImageIcon size={14} />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-serif font-medium">Portfolio Collections</h3>
-                          <p className="text-[10px] font-mono text-stone-400 uppercase tracking-widest">Showcase your work in collections</p>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:border-[#6B1D2F] hover:text-[#6B1D2F] px-3 py-1.5 text-xs font-semibold text-stone-700 cursor-pointer transition-colors">
+                          <Camera size={13} />
+                          <span>{personalForm.image ? 'Change photo' : 'Upload photo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleImageUpload(e, 'profile')}
+                          />
+                        </label>
+                        {personalForm.image && (
+                          <button
+                            type="button"
+                            onClick={() => setPersonalForm((p) => ({ ...p, image: '' }))}
+                            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:text-red-700 hover:bg-red-50 transition-colors"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-stone-400">
+                        JPG, PNG, or WebP. Square or portrait photos look best.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Form Fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="settings-first" className="text-xs font-medium text-stone-700">
+                        First name
+                      </Label>
+                      <Input
+                        id="settings-first"
+                        value={personalForm.firstName}
+                        onChange={(e) =>
+                          setPersonalForm({ ...personalForm, firstName: e.target.value })
+                        }
+                        className="h-10 rounded-xl border-stone-200 bg-white text-sm focus-visible:ring-[#6B1D2F]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="settings-last" className="text-xs font-medium text-stone-700">
+                        Last name
+                      </Label>
+                      <Input
+                        id="settings-last"
+                        value={personalForm.lastName}
+                        onChange={(e) =>
+                          setPersonalForm({ ...personalForm, lastName: e.target.value })
+                        }
+                        className="h-10 rounded-xl border-stone-200 bg-white text-sm focus-visible:ring-[#6B1D2F]"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="settings-email" className="text-xs font-medium text-stone-700">
+                        Email address
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="settings-email"
+                          value={initialProfile.email}
+                          disabled
+                          className="h-10 rounded-xl border-stone-200 bg-stone-50 pr-9 text-sm text-stone-500"
+                        />
+                        <CheckCircle2
+                          size={15}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-600"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="settings-phone" className="text-xs font-medium text-stone-700">
+                        Phone number
+                      </Label>
+                      <Input
+                        id="settings-phone"
+                        value={personalForm.phone}
+                        onChange={(e) =>
+                          setPersonalForm({ ...personalForm, phone: e.target.value })
+                        }
+                        placeholder="+233 24 000 0000"
+                        className="h-10 rounded-xl border-stone-200 bg-white text-sm focus-visible:ring-[#6B1D2F]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2 border-t border-stone-100">
+                    <Button
+                      onClick={savePersonalInfo}
+                      disabled={saving}
+                      className="h-10 rounded-full bg-[#6B1D2F] hover:bg-[#521422] px-6 text-xs font-semibold text-white"
+                    >
+                      {saving ? 'Saving...' : 'Save profile'}
+                    </Button>
+                  </div>
+                </section>
+
+                {/* Open Studio CTA for Customers */}
+                {!isProfessional && (
+                  <section className="rounded-2xl border border-[#6B1D2F]/15 bg-gradient-to-r from-[#6B1D2F] to-[#4A1220] p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-rose-200">
+                        Sell on TrendiZip
+                      </p>
+                      <h3 className="font-serif text-xl font-normal">
+                        Open your fashion studio on this account
+                      </h3>
+                      <p className="text-xs text-rose-100/80 max-w-md">
+                        Keep one login to shop and sell — launch your storefront, showcase
+                        collections, and receive Mobile Money payouts.
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => router.push('/register-as-professional')}
+                      className="h-10 shrink-0 rounded-full bg-white text-[#6B1D2F] hover:bg-rose-50 px-5 text-xs font-semibold"
+                    >
+                      Open Studio
+                    </Button>
+                  </section>
+                )}
+              </div>
+            )}
+
+            {/* ── STUDIO & PORTFOLIO TAB ── */}
+            {activeTab === 'studio' && isProfessional && (
+              <div className="space-y-5">
+                {/* Cover + Core Details Card */}
+                <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-stone-900">Studio profile</h2>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Customize how clients see your studio on Discover and your storefront.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Cover Banner */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-medium text-stone-700">Cover banner</Label>
+                      <span className="text-[11px] text-stone-400">16:9 recommended</span>
+                    </div>
+                    <div className="relative h-40 sm:h-48 rounded-xl overflow-hidden bg-stone-100 border border-stone-200 group">
+                      <Image
+                        src={businessForm.coverImage || '/default-cover.png'}
+                        alt="Studio cover"
+                        fill
+                        sizes="(max-width: 768px) 100vw, 760px"
+                        className="object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                      <label className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white px-3.5 py-1.5 text-xs font-semibold text-stone-900 shadow-sm cursor-pointer transition-colors">
+                        {uploadingImage === 'cover' ? (
+                          <LoadingMarker />
+                        ) : (
+                          <>
+                            <ImageIcon size={13} className="text-[#6B1D2F]" />
+                            <span>Change cover</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleImageUpload(e, 'cover')}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Core Studio Fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="studio-name" className="text-xs font-medium text-stone-700">
+                        Studio / Business name
+                      </Label>
+                      <Input
+                        id="studio-name"
+                        value={businessForm.businessName}
+                        onChange={(e) =>
+                          setBusinessForm({ ...businessForm, businessName: e.target.value })
+                        }
+                        className="h-10 rounded-xl border-stone-200 text-sm focus-visible:ring-[#6B1D2F]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="studio-spec" className="text-xs font-medium text-stone-700">
+                        Craft / Specialty
+                      </Label>
+                      <div className="relative">
+                        <select
+                          id="studio-spec"
+                          value={businessForm.specializationId}
+                          onChange={(e) =>
+                            setBusinessForm({ ...businessForm, specializationId: e.target.value })
+                          }
+                          className="w-full h-10 rounded-xl border border-stone-200 bg-white px-3 pr-8 text-sm text-stone-800 outline-none focus:border-[#6B1D2F] appearance-none"
+                        >
+                          <option value="" disabled>
+                            Select your craft
+                          </option>
+                          {specializations.map((spec) => (
+                            <option key={spec.id} value={spec.id}>
+                              {spec.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          size={14}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="studio-slug" className="text-xs font-medium text-stone-700">
+                        Public studio URL
+                      </Label>
+                      <div className="flex">
+                        <span className="h-10 inline-flex items-center px-3 bg-stone-50 border border-r-0 border-stone-200 rounded-l-xl text-xs font-mono text-stone-500">
+                          /tz/
+                        </span>
+                        <Input
+                          id="studio-slug"
+                          value={businessForm.slug}
+                          onChange={(e) =>
+                            setBusinessForm({
+                              ...businessForm,
+                              slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+                            })
+                          }
+                          className="h-10 rounded-l-none rounded-r-xl border-stone-200 font-mono text-xs focus-visible:ring-[#6B1D2F]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="studio-exp" className="text-xs font-medium text-stone-700">
+                          Experience (yrs)
+                        </Label>
+                        <Input
+                          id="studio-exp"
+                          type="number"
+                          min={0}
+                          value={businessForm.experience}
+                          onChange={(e) =>
+                            setBusinessForm({
+                              ...businessForm,
+                              experience: parseInt(e.target.value, 10) || 0,
+                            })
+                          }
+                          className="h-10 rounded-xl border-stone-200 text-sm focus-visible:ring-[#6B1D2F]"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="studio-loc" className="text-xs font-medium text-stone-700">
+                          City / Location
+                        </Label>
+                        <div className="relative">
+                          <MapPin
+                            size={13}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+                          />
+                          <Input
+                            id="studio-loc"
+                            value={businessForm.location}
+                            onChange={(e) =>
+                              setBusinessForm({ ...businessForm, location: e.target.value })
+                            }
+                            placeholder="Accra"
+                            className="h-10 pl-8 rounded-xl border-stone-200 text-sm focus-visible:ring-[#6B1D2F]"
+                          />
                         </div>
                       </div>
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        size="sm" 
-                        className="rounded-full font-mono text-[9px] uppercase tracking-widest h-10 px-4"
-                        onClick={() => setIsAddingCollection(true)}
+                    </div>
+                  </div>
+
+                  {/* Bio */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="studio-bio" className="text-xs font-medium text-stone-700">
+                        Studio bio
+                      </Label>
+                      <span
+                        className={cn(
+                          'text-[11px] font-mono',
+                          bioTooLong ? 'text-red-600 font-semibold' : 'text-stone-400'
+                        )}
                       >
-                        <Plus size={14} className="mr-2" /> New Collection
-                      </Button>
-                    </header>
+                        {bioWords} / {BIO_WORD_LIMIT} words
+                      </span>
+                    </div>
+                    <Textarea
+                      id="studio-bio"
+                      value={businessForm.bio}
+                      onChange={(e) => setBusinessForm({ ...businessForm, bio: e.target.value })}
+                      rows={4}
+                      placeholder="Tell clients about your craft, signature pieces, and tailoring style..."
+                      className={cn(
+                        'rounded-xl border-stone-200 text-sm leading-relaxed focus-visible:ring-[#6B1D2F]',
+                        bioTooLong && 'border-red-300 bg-red-50/30'
+                      )}
+                    />
+                  </div>
+                </section>
 
-                    {isAddingCollection && (
-                      <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="bg-stone-50 p-6 rounded-3xl border border-dashed border-stone-200 space-y-4">
-                        <Input 
-                          placeholder="Collection Name (e.g., Bridal Gala 2024)" 
-                          value={newCollectionName}
-                          onChange={e => setNewCollectionName(e.target.value)}
-                          className="h-12 rounded-xl"
-                        />
-                        <div className="flex justify-end gap-3">
-                           <Button type="button" variant="ghost" className="text-[10px] uppercase font-mono h-10 px-4" onClick={() => setIsAddingCollection(false)}>Cancel</Button>
-                           <Button type="button" className="text-[10px] uppercase font-mono h-10 px-4 bg-stone-900" onClick={createCollection}>Create</Button>
-                        </div>
-                      </motion.div>
-                    )}
+                {/* Business Hours Card */}
+                <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-8 w-8 rounded-lg bg-[#6B1D2F]/10 text-[#6B1D2F] flex items-center justify-center">
+                      <Clock size={15} />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-stone-900">Working hours</h3>
+                      <p className="text-xs text-stone-500">Select the days your studio is open.</p>
+                    </div>
+                  </div>
 
-                    <div className="space-y-4">
-                      {portfolioCollections.map((collection) => (
-                        <div key={collection.id} className="border border-stone-100 rounded-3xl overflow-hidden group/coll bg-white">
-                          <div 
-                            className="p-5 flex items-center justify-between cursor-pointer hover:bg-stone-50 transition-colors"
-                            onClick={() => setExpandedCollection(expandedCollection === collection.id ? null : collection.id)}
-                          >
-                            <div className="flex items-center gap-4">
-                               <div className="w-12 h-16 rounded-lg bg-stone-100 overflow-hidden relative border border-stone-200">
-                                  {collection.coverImage || (collection.images && collection.images[0]) ? (
-                                    <Image src={collection.coverImage || collection.images[0]} alt="" fill className="object-cover" />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-stone-300"><ImageIcon size={16}/></div>
-                                  )}
-                               </div>
-                               <div>
-                                  <h4 className="text-sm font-serif font-medium text-stone-900">{collection.name}</h4>
-                                  <p className="text-[10px] font-mono text-stone-400 uppercase tracking-widest">{collection.images.length} Items</p>
-                               </div>
-                            </div>
-                            <div className="flex items-center gap-3">
-                               <button 
-                                onClick={(e) => { e.stopPropagation(); deleteCollection(collection.id); }}
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-stone-300 hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover/coll:opacity-100"
-                               >
-                                 <Trash2 size={14} />
-                               </button>
-                               {expandedCollection === collection.id ? <ChevronUp size={16} className="text-stone-400"/> : <ChevronDown size={16} className="text-stone-400"/>}
-                            </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(Object.keys(businessHours) as Array<keyof BusinessHours>).map((day) => {
+                      const active = businessHours[day].enabled
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() => updateBusinessHours(day, { enabled: !active })}
+                          className={cn(
+                            'rounded-full px-3.5 py-1.5 text-xs font-medium border transition-colors',
+                            active
+                              ? 'bg-[#6B1D2F] border-[#6B1D2F] text-white'
+                              : 'bg-stone-50 border-stone-200 text-stone-600 hover:border-stone-400'
+                          )}
+                        >
+                          {DAY_LABELS[day].short}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(Object.keys(businessHours) as Array<keyof BusinessHours>)
+                      .filter((d) => businessHours[d].enabled)
+                      .map((day) => (
+                        <div
+                          key={day}
+                          className="flex items-center justify-between rounded-xl border border-stone-200/80 bg-stone-50/70 px-3.5 py-2.5"
+                        >
+                          <span className="text-xs font-semibold text-stone-800">
+                            {DAY_LABELS[day].full}
+                          </span>
+                          <div className="flex items-center gap-2 text-xs font-mono">
+                            <select
+                              value={businessHours[day].open}
+                              onChange={(e) => updateBusinessHours(day, { open: e.target.value })}
+                              className="bg-white border border-stone-200 rounded-md px-2 py-1 text-xs outline-none focus:border-[#6B1D2F]"
+                            >
+                              {Array.from({ length: 24 }).map((_, i) => {
+                                const h = `${String(i).padStart(2, '0')}:00`
+                                return (
+                                  <option key={h} value={h}>
+                                    {h}
+                                  </option>
+                                )
+                              })}
+                            </select>
+                            <span className="text-stone-400">–</span>
+                            <select
+                              value={businessHours[day].close}
+                              onChange={(e) => updateBusinessHours(day, { close: e.target.value })}
+                              className="bg-white border border-stone-200 rounded-md px-2 py-1 text-xs outline-none focus:border-[#6B1D2F]"
+                            >
+                              {Array.from({ length: 24 }).map((_, i) => {
+                                const h = `${String(i).padStart(2, '0')}:00`
+                                return (
+                                  <option key={h} value={h}>
+                                    {h}
+                                  </option>
+                                )
+                              })}
+                            </select>
                           </div>
-
-                          <AnimatePresence>
-                            {expandedCollection === collection.id && (
-                              <motion.div 
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                className="overflow-hidden border-t border-stone-100"
-                              >
-                                <div className="p-6 space-y-6 bg-stone-50/50">
-                                  <div className="space-y-2">
-                                     <Label className="text-[9px] font-mono uppercase text-stone-400 tracking-widest">Description (Optional)</Label>
-                                     <Textarea 
-                                      value={collection.description || ''} 
-                                      onChange={e => updateCollection(collection.id, { description: e.target.value })}
-                                      className="min-h-[80px] rounded-2xl bg-white text-sm"
-                                      placeholder="Tell the story of this collection..."
-                                     />
-                                  </div>
-
-                                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                                    {collection.images.map((img, i) => (
-                                      <div key={i} className="relative aspect-[3/4] rounded-xl overflow-hidden group/img bg-stone-200">
-                                         <Image src={img} alt="" fill className="object-cover" />
-                                         <button 
-                                          type="button" 
-                                          onClick={() => updateCollection(collection.id, { images: collection.images.filter((_, idx) => idx !== i) })}
-                                          className="absolute top-1 right-1 bg-black/50 text-white w-5 h-5 rounded-full opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-[10px]"
-                                         >
-                                           ×
-                                         </button>
-                                         <button 
-                                          type="button" 
-                                          onClick={() => updateCollection(collection.id, { coverImage: img })}
-                                          className={cn(
-                                            "absolute bottom-1 right-1 px-2 py-1 rounded-md text-[8px] font-mono uppercase tracking-tighter transition-all",
-                                            collection.coverImage === img ? "bg-emerald-500 text-white" : "bg-black/50 text-white opacity-0 group-hover/img:opacity-100 hover:bg-black"
-                                          )}
-                                         >
-                                           {collection.coverImage === img ? 'Cover' : 'Set Cover'}
-                                         </button>
-                                      </div>
-                                    ))}
-                                    <div className="relative aspect-[3/4] rounded-xl border border-dashed border-stone-300 hover:border-stone-500 transition-colors flex flex-col items-center justify-center cursor-pointer bg-white">
-                                      {uploadingImage === 'gallery' ? (
-                                        <LoadingMarker />
-                                      ) : (
-                                        <>
-                                          <Plus size={16} className="text-stone-300 mb-1"/>
-                                          <span className="text-[8px] font-mono uppercase text-stone-400">Add Works</span>
-                                        </>
-                                      )}
-                                      <input type="file" multiple accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={e => handleCollectionUpload(e, collection.id)} />
-                                    </div>
-                                  </div>
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
                         </div>
                       ))}
-
-                      {portfolioCollections.length === 0 && !isAddingCollection && (
-                        <div className="py-12 flex flex-col items-center justify-center text-stone-300 border border-dashed border-stone-200 rounded-[2rem]">
-                           <FolderPlus size={32} className="mb-4 opacity-20" />
-                           <p className="text-[10px] font-mono uppercase tracking-[0.2em] font-medium">Archive Empty</p>
-                           <p className="text-[9px] font-mono uppercase tracking-widest mt-1">Start by creating your first work group</p>
-                        </div>
-                      )}
-
-                      {/* Legacy Gallery Link/Warning */}
-                      {businessForm.galleryImages.length > 0 && (
-                        <div className="mt-8 p-4 bg-amber-50 rounded-2xl border border-amber-100 flex items-center justify-between">
-                           <div className="flex items-center gap-3">
-                              <ImageIcon className="text-amber-600" size={16}/>
-                              <p className="text-[10px] font-mono text-amber-800 uppercase tracking-widest leading-relaxed">
-                                You have {businessForm.galleryImages.length} legacy images. Please reorganize them into collections for visibility.
-                              </p>
-                           </div>
-                           <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="text-[9px] uppercase font-mono text-amber-900 h-8"
-                            onClick={() => {
-                              // Optional: Automated migration helper logic here if needed
-                              toast.info("Manually add these to your new collections above.")
-                            }}
-                           >
-                              Dismiss
-                           </Button>
-                        </div>
-                      )}
-                    </div>
                   </div>
+                </section>
 
-                  {/* New Availability Registry */}
-                  <div className="space-y-8 bg-white p-8 rounded-[2.5rem] border border-stone-100 shadow-sm">
-                    <header className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-stone-900 flex items-center justify-center text-white">
-                        <Clock size={14} />
+                {/* Portfolio Collections Card */}
+                <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-8 w-8 rounded-lg bg-[#6B1D2F]/10 text-[#6B1D2F] flex items-center justify-center">
+                        <ImageIcon size={15} />
                       </div>
                       <div>
-                        <h3 className="text-sm font-serif font-medium">Business Hours</h3>
-                        <p className="text-[10px] font-mono text-stone-400 uppercase tracking-widest">Set your shop hours</p>
+                        <h3 className="text-sm font-semibold text-stone-900">
+                          Portfolio collections
+                        </h3>
+                        <p className="text-xs text-stone-500">
+                          Group your best looks for your public studio page.
+                        </p>
                       </div>
-                    </header>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="rounded-full text-xs h-8 px-3 border-stone-200 hover:border-[#6B1D2F] hover:text-[#6B1D2F]"
+                      onClick={() => setIsAddingCollection(true)}
+                    >
+                      <Plus size={13} className="mr-1" /> New
+                    </Button>
+                  </div>
 
-                    <div className="space-y-6">
-                      <div className="flex justify-between items-center gap-2">
-                        {(Object.keys(businessHours) as Array<keyof BusinessHours>).map((day) => (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => updateBusinessHours(day, { enabled: !businessHours[day].enabled })}
-                            className={cn(
-                              "w-11 h-11 rounded-full text-[10px] font-bold transition-all border flex items-center justify-center",
-                              businessHours[day].enabled 
-                                ? "bg-stone-900 border-stone-900 text-stone-100 shadow-md scale-105" 
-                                : "bg-stone-50 border-stone-200 text-stone-400 hover:border-stone-400"
-                            )}
-                          >
-                            {DAY_LABELS[day]}
-                          </button>
-                        ))}
+                  {isAddingCollection && (
+                    <div className="flex flex-col sm:flex-row gap-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-3">
+                      <Input
+                        placeholder="Collection name (e.g. Bridal 2026)"
+                        value={newCollectionName}
+                        onChange={(e) => setNewCollectionName(e.target.value)}
+                        className="h-9 bg-white text-xs"
+                      />
+                      <div className="flex gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="h-9 px-3 text-xs"
+                          onClick={() => setIsAddingCollection(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          className="h-9 px-4 text-xs bg-[#6B1D2F] hover:bg-[#521422] text-white"
+                          onClick={createCollection}
+                        >
+                          Create
+                        </Button>
                       </div>
+                    </div>
+                  )}
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <AnimatePresence>
-                          {(Object.keys(businessHours) as Array<keyof BusinessHours>).filter(d => businessHours[d].enabled).map((day) => (
-                            <motion.div 
-                              key={day} 
-                              initial={{ opacity: 0, scale: 0.95 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.95 }}
-                              className="flex items-center justify-between p-5 bg-stone-50 border border-stone-100 rounded-3xl"
+                  <div className="space-y-2.5">
+                    {portfolioCollections.map((collection) => (
+                      <div
+                        key={collection.id}
+                        className="rounded-xl border border-stone-200/80 overflow-hidden"
+                      >
+                        <div
+                          className="flex items-center justify-between p-3 cursor-pointer hover:bg-stone-50 transition-colors"
+                          onClick={() =>
+                            setExpandedCollection(
+                              expandedCollection === collection.id ? null : collection.id
+                            )
+                          }
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="relative h-11 w-9 shrink-0 rounded-md overflow-hidden bg-stone-100 border border-stone-200">
+                              {collection.coverImage || collection.images[0] ? (
+                                <Image
+                                  src={collection.coverImage || collection.images[0]}
+                                  alt=""
+                                  fill
+                                  sizes="36px"
+                                  className="object-cover"
+                                />
+                              ) : (
+                                <div className="h-full w-full flex items-center justify-center text-stone-300">
+                                  <ImageIcon size={14} />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="text-sm font-medium text-stone-900 truncate">
+                                {collection.name}
+                              </h4>
+                              <p className="text-[11px] text-stone-400">
+                                {collection.images.length} photo
+                                {collection.images.length === 1 ? '' : 's'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Delete ${collection.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                deleteCollection(collection.id)
+                              }}
+                              className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                             >
-                              <span className="text-xs font-mono uppercase tracking-widest text-stone-900 font-bold w-12">{DAY_LABELS[day]}</span>
-                              <div className="flex items-center gap-3">
-                                <select 
-                                  value={businessHours[day].open}
-                                  onChange={(e) => updateBusinessHours(day, { open: e.target.value })}
-                                  className="bg-transparent text-[11px] font-mono border-b border-stone-200 focus:border-stone-900 outline-none py-1"
-                                >
-                                  {Array.from({ length: 24 }).map((_, i) => {
-                                    const hour = i.toString().padStart(2, '0') + ':00';
-                                    return <option key={hour} value={hour}>{hour}</option>;
-                                  })}
-                                </select>
-                                <span className="text-stone-300">—</span>
-                                <select 
-                                  value={businessHours[day].close}
-                                  onChange={(e) => updateBusinessHours(day, { close: e.target.value })}
-                                  className="bg-transparent text-[11px] font-mono border-b border-stone-200 focus:border-stone-900 outline-none py-1"
-                                >
-                                  {Array.from({ length: 24 }).map((_, i) => {
-                                    const hour = i.toString().padStart(2, '0') + ':00';
-                                    return <option key={hour} value={hour}>{hour}</option>;
-                                  })}
-                                </select>
+                              <Trash2 size={14} />
+                            </button>
+                            {expandedCollection === collection.id ? (
+                              <ChevronUp size={15} className="text-stone-400" />
+                            ) : (
+                              <ChevronDown size={15} className="text-stone-400" />
+                            )}
+                          </div>
+                        </div>
+
+                        <AnimatePresence>
+                          {expandedCollection === collection.id && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              className="overflow-hidden border-t border-stone-100 bg-stone-50/60"
+                            >
+                              <div className="p-4 space-y-3">
+                                <Textarea
+                                  value={collection.description || ''}
+                                  onChange={(e) =>
+                                    updateCollection(collection.id, { description: e.target.value })
+                                  }
+                                  rows={2}
+                                  placeholder="Short note about this collection (optional)..."
+                                  className="bg-white text-xs rounded-lg"
+                                />
+                                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                                  {collection.images.map((img, i) => (
+                                    <div
+                                      key={i}
+                                      className="relative aspect-[3/4] rounded-lg overflow-hidden group/img bg-stone-200"
+                                    >
+                                      <Image src={img} alt="" fill sizes="120px" className="object-cover" />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateCollection(collection.id, {
+                                            images: collection.images.filter((_, idx) => idx !== i),
+                                          })
+                                        }
+                                        className="absolute top-1 right-1 bg-black/60 text-white w-5 h-5 rounded-full opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-[10px]"
+                                      >
+                                        ×
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateCollection(collection.id, { coverImage: img })
+                                        }
+                                        className={cn(
+                                          'absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-medium transition-opacity',
+                                          collection.coverImage === img
+                                            ? 'bg-[#6B1D2F] text-white'
+                                            : 'bg-black/60 text-white opacity-0 group-hover/img:opacity-100'
+                                        )}
+                                      >
+                                        {collection.coverImage === img ? 'Cover' : 'Set cover'}
+                                      </button>
+                                    </div>
+                                  ))}
+                                  <label className="relative aspect-[3/4] rounded-lg border border-dashed border-stone-300 hover:border-[#6B1D2F] transition-colors flex flex-col items-center justify-center cursor-pointer bg-white text-stone-400 hover:text-[#6B1D2F]">
+                                    {uploadingImage === 'gallery' ? (
+                                      <LoadingMarker />
+                                    ) : (
+                                      <>
+                                        <Plus size={16} className="mb-1" />
+                                        <span className="text-[10px] font-medium">Add photos</span>
+                                      </>
+                                    )}
+                                    <input
+                                      type="file"
+                                      multiple
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => handleCollectionUpload(e, collection.id)}
+                                    />
+                                  </label>
+                                </div>
                               </div>
                             </motion.div>
-                          ))}
+                          )}
                         </AnimatePresence>
                       </div>
+                    ))}
+
+                    {portfolioCollections.length === 0 && !isAddingCollection && (
+                      <div className="py-8 flex flex-col items-center justify-center text-stone-400 border border-dashed border-stone-200 rounded-xl">
+                        <FolderPlus size={24} className="mb-2 opacity-50" />
+                        <p className="text-xs font-medium text-stone-600">No collections yet</p>
+                        <p className="text-[11px] text-stone-400">
+                          Create a collection to showcase your work.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* Social Media Card */}
+                <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-8 w-8 rounded-lg bg-[#6B1D2F]/10 text-[#6B1D2F] flex items-center justify-center">
+                      <Link2 size={15} />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-stone-900">Social links</h3>
+                      <p className="text-xs text-stone-500">
+                        Toggle platforms to show on your studio profile.
+                      </p>
                     </div>
                   </div>
 
-                   {/* Social Media */}
-                   <div className="space-y-8 bg-white p-8 rounded-[2.5rem] border border-stone-100 shadow-sm">
-                      <header className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-900 border border-stone-200">
-                          <Link2 size={14} />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-serif font-medium">Social Media</h3>
-                          <p className="text-[10px] font-mono text-stone-400 uppercase tracking-widest">Connect your digital profiles</p>
-                        </div>
-                      </header>
-
-                      <div className="space-y-6">
-                        <div className="flex flex-wrap gap-4 p-2 bg-stone-50 rounded-2xl w-fit border border-stone-100">
-                          {[
-                            { id: 'INSTAGRAM', Icon: FaInstagram, color: 'hover:text-pink-600' },
-                            { id: 'FACEBOOK', Icon: FaFacebook, color: 'hover:text-blue-800' },
-                            { id: 'X', Icon: FaXTwitter, color: 'hover:text-stone-950' },
-                            { id: 'TIKTOK', Icon: FaTiktok, color: 'hover:text-stone-950' },
-                            { id: 'YOUTUBE', Icon: FaYoutube, color: 'hover:text-red-600' },
-                            { id: 'PINTEREST', Icon: FaPinterest, color: 'hover:text-red-700' },
-                            { id: 'LINKEDIN', Icon: FaLinkedin, color: 'hover:text-blue-700' },
-                            { id: 'WEBSITE', Icon: Globe, color: 'hover:text-stone-900' }
-                          ].map((platform) => {
-                            const isActive = socialMedia.some(sm => sm.platform === platform.id);
-                            return (
-                              <button
-                                key={platform.id}
-                                type="button"
-                                onClick={() => toggleSocial(platform.id)}
-                                className={cn(
-                                  "p-3 rounded-xl transition-all duration-300",
-                                  isActive 
-                                    ? "bg-white text-stone-900 shadow-sm scale-110 ring-1 ring-stone-200" 
-                                    : "text-stone-400 hover:bg-white " + platform.color
-                                )}
-                              >
-                                <platform.Icon size={20} />
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4">
-                          <AnimatePresence>
-                             {socialMedia.map((sm) => {
-                                const platformInfo = [
-                                 { id: 'INSTAGRAM', prefix: 'instagram.com/', placeholder: 'handle', Icon: FaInstagram },
-                                 { id: 'FACEBOOK', prefix: 'facebook.com/', placeholder: 'page', Icon: FaFacebook },
-                                 { id: 'X', prefix: 'x.com/', placeholder: 'handle', Icon: FaXTwitter },
-                                 { id: 'TIKTOK', prefix: 'tiktok.com/@', placeholder: 'handle', Icon: FaTiktok },
-                                 { id: 'YOUTUBE', prefix: 'youtube.com/@', placeholder: 'handle', Icon: FaYoutube },
-                                 { id: 'PINTEREST', prefix: 'pinterest.com/', placeholder: 'handle', Icon: FaPinterest },
-                                 { id: 'LINKEDIN', prefix: 'linkedin.com/in/', placeholder: 'username', Icon: FaLinkedin },
-                                 { id: 'WEBSITE', prefix: 'https://', placeholder: 'yourdomain.com', Icon: Globe }
-                                ].find(p => p.id === sm.platform);
-
-                                if (!platformInfo) return null;
-
-                               return (
-                                 <motion.div
-                                   key={sm.platform}
-                                   initial={{ opacity: 0, y: 10 }}
-                                   animate={{ opacity: 1, y: 0 }}
-                                   exit={{ opacity: 0, scale: 0.95 }}
-                                   className="relative"
-                                 >
-                                   <div className="flex items-center gap-3 bg-stone-50 p-5 rounded-3xl border border-stone-100 focus-within:border-stone-900 focus-within:bg-white transition-all">
-                                     <platformInfo.Icon size={16} className="text-stone-400" />
-                                     <span className="text-[10px] font-mono text-stone-300 uppercase tracking-tighter w-24 truncate">{platformInfo.prefix}</span>
-                                     <input
-                                       type="text"
-                                       value={sm.url}
-                                       onChange={(e) => updateSocialMedia(sm.platform, e.target.value)}
-                                       placeholder={platformInfo.placeholder}
-                                       className="bg-transparent flex-1 text-sm text-stone-900 outline-none placeholder-stone-300 font-medium"
-                                     />
-                                   </div>
-                                 </motion.div>
-                               );
-                            })}
-                          </AnimatePresence>
-                        </div>
-                      </div>
-                   </div>
-
-                   <div className="pt-12 border-t border-stone-100">
-                      <Button onClick={saveBusinessInfo} disabled={saving} className="w-full h-20 bg-stone-950 text-white rounded-[2rem] text-xs font-mono uppercase tracking-[0.4em] hover:bg-black transition-all shadow-xl hover:shadow-2xl active:scale-[0.98]">
-                         {saving ? (
-                           <div className="flex items-center gap-3">
-                             <LoadingMarker />
-                             <span>Archiving Registry...</span>
-                           </div>
-                         ) : "Save Business Settings"}
-                      </Button>
-                   </div>
-               </div>
-            </TabsContent>
-          )}
-
-          <TabsContent value="notifications" className="space-y-12">
-             <div className="max-w-2xl mx-auto space-y-8">
-                <header className="text-center space-y-4 mb-20">
-                   <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-red-950">Notifications</p>
-                   <h2 className="text-4xl md:text-6xl font-serif italic text-stone-950">Alerts.</h2>
-                </header>
-
-                <div className="bg-white p-10 rounded-[3rem] border border-stone-100 shadow-sm relative overflow-hidden group">
-                  {/* Decorative Gradient */}
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-red-50/50 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-red-100/50 transition-colors duration-700" />
-                  
-                  <div className="relative flex flex-col md:flex-row items-center gap-8">
-                    <div className={cn(
-                      "w-20 h-20 rounded-full flex items-center justify-center transition-all duration-500",
-                      permissionState === 'granted' ? "bg-emerald-50 text-emerald-600 scale-110" : "bg-stone-50 text-stone-400"
-                    )}>
-                      {permissionState === 'granted' ? <Bell className="animate-pulse" size={32} /> : <BellOff size={32} />}
-                    </div>
-                    
-                    <div className="flex-1 text-center md:text-left space-y-2">
-                       <h3 className="text-xl font-serif font-medium text-stone-900">Desktop Activity Alerts</h3>
-                       <p className="text-sm text-stone-500 leading-relaxed max-w-sm">
-                         Receive real-time notifications for new messages, orders, and booking confirmations even when you are not actively looking at the site.
-                       </p>
-                    </div>
-
-                    <div className="w-full md:w-auto">
-                      {permissionState === 'granted' ? (
-                        <div className="flex items-center gap-3 px-6 py-4 bg-emerald-50 text-emerald-700 rounded-2xl border border-emerald-100">
-                           <CheckCircle2 size={16} />
-                           <span className="text-[10px] font-mono uppercase tracking-widest font-bold">Active</span>
-                        </div>
-                      ) : (
-                        <Button 
-                          onClick={requestNotificationPermission}
-                          className="w-full md:w-auto h-14 px-8 bg-stone-950 text-white rounded-2xl text-[10px] font-mono uppercase tracking-[0.2em] hover:bg-black transition-all shadow-lg hover:shadow-xl active:scale-95"
+                  <div className="flex flex-wrap gap-2">
+                    {SOCIAL_PLATFORMS.map(({ id, Icon }) => {
+                      const active = socialMedia.some((sm) => sm.platform === id)
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => toggleSocial(id)}
+                          aria-label={id}
+                          className={cn(
+                            'p-2.5 rounded-xl border transition-colors',
+                            active
+                              ? 'bg-[#6B1D2F] border-[#6B1D2F] text-white'
+                              : 'bg-stone-50 border-stone-200 text-stone-500 hover:border-stone-400 hover:text-stone-900'
+                          )}
                         >
-                          Enable Alerts
-                        </Button>
-                      )}
+                          <Icon size={16} />
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {socialMedia.length > 0 && (
+                    <div className="space-y-2">
+                      {socialMedia.map((sm) => {
+                        const info = SOCIAL_PLATFORMS.find((p) => p.id === sm.platform)
+                        if (!info) return null
+                        return (
+                          <div
+                            key={sm.platform}
+                            className="flex items-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2 focus-within:border-[#6B1D2F] focus-within:bg-white transition-colors"
+                          >
+                            <info.Icon size={14} className="text-[#6B1D2F] shrink-0" />
+                            <span className="text-[11px] font-mono text-stone-400 hidden sm:inline">
+                              {info.prefix}
+                            </span>
+                            <input
+                              type="text"
+                              value={sm.url}
+                              onChange={(e) => updateSocialMedia(sm.platform, e.target.value)}
+                              placeholder={info.placeholder}
+                              className="bg-transparent flex-1 min-w-0 text-xs text-stone-900 outline-none placeholder-stone-400"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => toggleSocial(sm.platform)}
+                              aria-label={`Remove ${sm.platform}`}
+                              className="text-stone-400 hover:text-red-600 p-1"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        )
+                      })}
                     </div>
+                  )}
+                </section>
+
+                <div className="flex justify-end">
+                  <Button
+                    onClick={saveBusinessInfo}
+                    disabled={saving || bioTooLong}
+                    className="h-10 rounded-full bg-[#6B1D2F] hover:bg-[#521422] px-6 text-xs font-semibold text-white"
+                  >
+                    {saving ? 'Saving...' : 'Save studio settings'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* ── PAYOUTS TAB ── */}
+            {activeTab === 'payouts' && isProfessional && (
+              <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-stone-900">Payouts & Mobile Money</h2>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Configure where your order earnings are settled.
+                  </p>
+                </div>
+                <PaymentSetupForm />
+              </section>
+            )}
+
+            {/* ── NOTIFICATIONS TAB ── */}
+            {activeTab === 'notifications' && (
+              <div className="space-y-4">
+                <section className="rounded-2xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={cn(
+                          'h-10 w-10 shrink-0 rounded-xl flex items-center justify-center',
+                          permissionState === 'granted'
+                            ? 'bg-emerald-50 text-emerald-600'
+                            : 'bg-[#6B1D2F]/10 text-[#6B1D2F]'
+                        )}
+                      >
+                        {permissionState === 'granted' ? (
+                          <Bell size={18} />
+                        ) : (
+                          <BellOff size={18} />
+                        )}
+                      </div>
+                      <div>
+                        <h2 className="text-sm font-semibold text-stone-900">
+                          Desktop activity alerts
+                        </h2>
+                        <p className="text-xs text-stone-500 mt-0.5 max-w-md">
+                          Get instant browser notifications for new messages, orders, and booking
+                          updates.
+                        </p>
+                      </div>
+                    </div>
+
+                    {permissionState === 'granted' ? (
+                      <span className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 size={13} /> Active
+                      </span>
+                    ) : (
+                      <Button
+                        onClick={requestNotificationPermission}
+                        className="h-9 self-start sm:self-center rounded-full bg-[#6B1D2F] hover:bg-[#521422] px-4 text-xs font-semibold text-white"
+                      >
+                        Enable alerts
+                      </Button>
+                    )}
                   </div>
 
                   {permissionState === 'denied' && (
-                    <div className="mt-8 p-4 bg-red-50 text-red-900 rounded-2xl text-xs font-mono text-center border border-red-100">
-                      Notifications are currently blocked by your browser. Please reset permissions in your address bar to enable alerts.
-                    </div>
+                    <p className="rounded-xl bg-red-50 border border-red-100 px-3.5 py-2.5 text-xs text-red-800">
+                      Notifications are blocked by your browser. Reset site permissions in your
+                      address bar to enable them.
+                    </p>
                   )}
-                </div>
+                </section>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="p-8 bg-stone-50 rounded-[2rem] border border-stone-100 space-y-4">
-                    <p className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Email Updates</p>
-                    <p className="text-sm text-stone-600 italic font-serif">Always Active</p>
-                    <p className="text-[10px] text-stone-400 leading-relaxed font-mono">Critical alerts regarding your account and transactions are sent via email for your records.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-stone-200/80 bg-white p-5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-semibold text-stone-900">Email updates</h3>
+                      <span className="text-[11px] font-medium text-emerald-700">Always on</span>
+                    </div>
+                    <p className="text-xs text-stone-500 leading-relaxed">
+                      Order receipts, booking confirmations, and payout notifications are always
+                      sent to your email.
+                    </p>
                   </div>
-                  <div className="p-8 bg-stone-50 rounded-[2rem] border border-stone-100 space-y-4">
-                    <p className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Activity Bell</p>
-                    <p className="text-sm text-stone-600 italic font-serif">Always Active</p>
-                    <p className="text-[10px] text-stone-400 leading-relaxed font-mono">The in-app notification center tracks all your digital footprints across the platform.</p>
+                  <div className="rounded-2xl border border-stone-200/80 bg-white p-5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-semibold text-stone-900">In-app activity bell</h3>
+                      <span className="text-[11px] font-medium text-emerald-700">Always on</span>
+                    </div>
+                    <p className="text-xs text-stone-500 leading-relaxed">
+                      All messages, order status changes, and studio alerts appear in your header
+                      notification bell.
+                    </p>
                   </div>
                 </div>
-             </div>
-          </TabsContent>
-
-          <TabsContent value="payments">
-             <div className="max-w-2xl mx-auto space-y-8">
-                <header className="text-center space-y-4 mb-20">
-                   <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-red-950">Payments</p>
-                   <h2 className="text-4xl md:text-6xl font-serif italic text-stone-950">Payouts.</h2>
-                </header>
-                <PaymentSetupForm />
-             </div>
-          </TabsContent>
-        </Tabs>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

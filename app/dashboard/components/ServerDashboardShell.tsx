@@ -66,14 +66,12 @@ const ServerDashboardShell = async ({ children }: ServerDashboardShellProps) => 
   const userInfo: UserInfo = {
     name: user.name || user.firstName || 'User',
     email: user.email || '',
-    image: user.profileImage || user.image,
+    image: role === Role.SUPER_ADMIN ? '/logo3d.jpg' : user.image,
     role: role,
     businessName: role === Role.SUPER_ADMIN 
       ? 'TrendiZip' 
       : (user.professionalProfile?.businessName || undefined),
-    businessImage: role === Role.SUPER_ADMIN 
-      ? '/logo3d.jpg' 
-      : (user.professionalProfile?.businessImage || undefined),
+    businessImage: undefined,
     trialEndDate: user.professionalProfile?.trial?.endDate?.toISOString() || null,
     daysRemaining: user.professionalProfile?.trial?.daysRemaining ?? null,
     subscriptionStatus: user.professionalProfile?.subscription?.status || (user.professionalProfile?.trial ? 'TRIAL' : null),

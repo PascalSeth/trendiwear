@@ -31,10 +31,10 @@ interface ShowcaseProduct {
     id: string;
     firstName: string;
     lastName: string;
+    image?: string | null;
     role: string;
     professionalProfile: {
       businessName: string;
-      businessImage: string | null;
       rating: number;
       totalReviews: number;
       slug: string;
@@ -52,7 +52,6 @@ interface TopSeller {
   id: string;
   userId: string;
   businessName: string;
-  businessImage: string | null;
   rating: number;
   totalReviews: number;
   completedOrders: number;
@@ -60,7 +59,7 @@ interface TopSeller {
   user: {
     firstName: string;
     lastName: string;
-    profileImage: string | null;
+    image: string | null;
     _count: {
       products: number;
     };
@@ -90,11 +89,11 @@ export default async function Page() {
             id: true,
             firstName: true,
             lastName: true,
+            image: true,
             role: true,
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
                 rating: true,
                 totalReviews: true,
                 slug: true,
@@ -123,7 +122,6 @@ export default async function Page() {
         id: true,
         userId: true,
         businessName: true,
-        businessImage: true,
         rating: true,
         totalReviews: true,
         completedOrders: true,
@@ -132,7 +130,7 @@ export default async function Page() {
           select: {
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             _count: {
               select: {
                 products: true,

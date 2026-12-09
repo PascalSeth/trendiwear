@@ -81,7 +81,34 @@ export async function POST(request: NextRequest) {
     const amountInPesewas = toPesewas(finalAmount)
 
     try {
-      // Store payment reference in temp record for webhook
+      const defaultCallback = `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/subscription/payment-complete`
+      let safeCallbackUrl = defaultCallback
+      if (typeof callbackUrl === 'string' && callbackUrl.trim()) {
+        try {
+          const appOrigin = new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').origin
+          const parsed = new URL(callbackUrl, appOrigin)
+          if (parsed.origin === appOrigin) {
+            safeCallbackUrl = parsed.toString()
+          }
+        } catch {
+          safeCallbackUrl = defaultCallback
+        }
+      }
+
+      // Initialize Paystack transaction first so failures do not leave orphaned PENDING records
+      const paystackResponse = await initializeTransaction({
+        email: profile.user.email,
+        amount: amountInPesewas,
+        reference,
+        callback_url: safeCallbackUrl,
+        metadata: {
+          tierId,
+          billingCycle: cycle,
+          professionalId: profile.id,
+          type: 'SUBSCRIPTION_PAYMENT',
+        },
+      })
+
       const now = new Date()
       const nextRenewal = addMonths(now, cycle === 'MONTHLY' ? 1 : 12)
 
@@ -89,26 +116,12 @@ export async function POST(request: NextRequest) {
         data: {
           // subscriptionId is intentionally omitted — it will be set by verify route
           professionalId: profile.id,
-          tierId,          // ✅ store tier so verify can create the subscription
+          tierId,
           amount: finalAmount,
           billingCycle: cycle,
           status: 'PENDING',
           paystackReference: reference,
           nextRenewal,
-        },
-      })
-
-      // Initialize Paystack transaction
-      const paystackResponse = await initializeTransaction({
-        email: profile.user.email,
-        amount: amountInPesewas,
-        reference,
-        callback_url: callbackUrl || `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/subscription/payment-complete`,
-        metadata: {
-          tierId,
-          billingCycle: cycle,
-          professionalId: profile.id,
-          type: 'SUBSCRIPTION_PAYMENT',
         },
       })
 

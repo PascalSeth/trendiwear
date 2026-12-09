@@ -53,12 +53,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params
 
-    // FIRE AND FORGET VIEW INCREMENT (SPEED OPTIMIZATION)
-    prisma.product.update({
-      where: { id },
-      data: { viewCount: { increment: 1 } },
-    }).catch(e => console.error("View Count Failed:", e))
-
+    // Views are tracked exclusively via /api/analytics/collect (bot-filtered, owner-excluded, 30m de-duped).
     const product = await prisma.product.findUnique({
       where: { id },
       include: {
@@ -73,7 +68,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 totalReviews: true,
                 location: true,
@@ -180,8 +175,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
-    // Enforce Verified Tier for Pre-orders
-    if (body.isPreorder) {
+    // Enforce Verified Tier for Pre-orders (only for professionals; admins bypass)
+    if (body.isPreorder && user.role === "PROFESSIONAL") {
       const profile = await prisma.professionalProfile.findUnique({
         where: { userId: user.id },
       });
@@ -193,8 +188,27 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { collectionIds, collectionId, categoryIds, categoryId, ...restBody } = body
+    // Strip privileged / system-managed fields to prevent mass assignment
+    const {
+      collectionIds,
+      collectionId: _collectionId,
+      categoryIds,
+      categoryId,
+      id: _id,
+      professionalId: _profId,
+      isShowcaseApproved: _showcaseApproved,
+      approvedAt: _approvedAt,
+      approvedBy: _approvedBy,
+      soldCount: _soldCount,
+      viewCount: _viewCount,
+      wishlistCount: _wishlistCount,
+      cartCount: _cartCount,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      ...restBody
+    } = body
+    void _collectionId; void _id; void _profId; void _showcaseApproved; void _approvedAt; void _approvedBy;
+    void _soldCount; void _viewCount; void _wishlistCount; void _cartCount; void _createdAt; void _updatedAt;
     const updateData: Prisma.ProductUpdateInput = { ...restBody }
     
     if (collectionIds !== undefined) {

@@ -38,7 +38,7 @@ export default async function DiscoverPage() {
         select: {
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           email: true,
           professionalServices: {
             select: {
@@ -91,7 +91,7 @@ export default async function DiscoverPage() {
         "@id": `https://trendizip.com/tz/${prof.slug}`,
         "name": prof.businessName || `${prof.user.firstName} ${prof.user.lastName}`,
         "url": `https://trendizip.com/tz/${prof.slug}`,
-        "image": prof.businessImage || undefined,
+        "image": prof.user.image || prof.coverImage || undefined,
         "description": `${prof.specialization?.name || 'Fashion'} specialist available for bespoke tailoring in Ghana.`,
         "address": {
           "@type": "PostalAddress",

@@ -1,6 +1,7 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
+import { mapErrorToResponse } from "@/lib/api-utils";
 
 const CURATED_EVENT_KEYWORD_MAP: Record<string, { searchKeywords: string[]; dressCodes: string[]; description?: string }> = {
   wedding: {
@@ -86,19 +87,9 @@ function findBestKeywordsForEvent(name: string) {
   };
 }
 
-export async function POST(request: NextRequest) {
+export async function POST() {
   try {
-    const isSecretPass = request.headers.get("x-secret-pass") === "internal-reseed-2026";
-    if (!isSecretPass) {
-      const user = await requireAuth();
-      const allowedRoles = ["ADMIN", "SUPER_ADMIN"];
-      if (!allowedRoles.includes(user.role)) {
-        return NextResponse.json(
-          { error: "Only super admins or admins can re-seed event keywords" },
-          { status: 403 }
-        );
-      }
-    }
+    await requireRole(["ADMIN", "SUPER_ADMIN"]);
 
     const events = await prisma.event.findMany();
 
@@ -135,11 +126,7 @@ export async function POST(request: NextRequest) {
       events: updatedEvents,
     });
   } catch (error: unknown) {
-    console.error("[Reseed Event Keywords Error]", error);
-    const errObj = error as { message?: string };
-    return NextResponse.json(
-      { error: errObj?.message || "Failed to re-seed event keywords" },
-      { status: 500 }
-    );
+    const { status, message } = mapErrorToResponse(error, { route: 'admin.trends.reseed-event-keywords.POST' });
+    return NextResponse.json({ error: message }, { status });
   }
 }

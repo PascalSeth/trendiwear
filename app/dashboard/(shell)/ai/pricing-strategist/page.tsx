@@ -6,7 +6,7 @@ import {
   Calculator,
   ShoppingBag,
   Search, Send,
-  MessageSquare, Sparkles, TrendingUp
+  MessageSquare, Layers as StudioHighlightIcon, TrendingUp
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -716,7 +716,7 @@ export default function TrendiChatPricingAndProfitStudioPage() {
                   disabled={isTyping}
                   className="shrink-0 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-full text-[11px] font-semibold text-slate-700 transition-colors disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <Sparkles size={12} className="text-emerald-500" />
+                  <StudioHighlightIcon size={12} className="text-emerald-500" />
                   {prompt}
                 </button>
               ))}

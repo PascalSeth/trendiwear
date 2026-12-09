@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAuth } from '@/lib/auth'
+import { mapErrorToResponse } from '@/lib/api-utils'
 import { 
   createTransferRecipient, 
   validateGhanaPhone,
@@ -43,8 +44,8 @@ export async function GET() {
       hasSubaccount: !!profile.paystackSubaccountCode,
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to fetch payment setup'
-    return NextResponse.json({ error: message }, { status: 500 })
+    const { status, message } = mapErrorToResponse(error, { route: 'payments.setup.GET' })
+    return NextResponse.json({ error: message }, { status })
   }
 }
 
@@ -181,8 +182,7 @@ export async function POST(request: NextRequest) {
       },
     })
   } catch (error) {
-    console.error('Payment setup error:', error)
-    const message = error instanceof Error ? error.message : 'Failed to setup payment'
-    return NextResponse.json({ error: message }, { status: 500 })
+    const { status, message } = mapErrorToResponse(error, { route: 'payments.setup.POST' })
+    return NextResponse.json({ error: message }, { status })
   }
 }

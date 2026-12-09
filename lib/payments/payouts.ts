@@ -8,12 +8,56 @@ import { lockPayment } from './locking'
 const providers: Record<string, string> = { MTN: 'MTN', TELECEL: 'VOD', VODAFONE: 'VOD', VOD: 'VOD', AIRTELTIGO: 'ATL', AT: 'ATL', ATL: 'ATL' }
 
 export async function payoutLimits(tx: Prisma.TransactionClient, professionalId: string) {
-  const subscription = await tx.subscription.findUnique({ where: { professionalId }, include: { tier: true } })
-  const tier = subscription?.status === 'ACTIVE' && subscription.nextRenewalDate > new Date() ? subscription.tier?.name || '' : ''
-  const isLegend = /legend/i.test(tier)
-  const recentCountThisWeek = await tx.payoutRequest.count({ where: { professionalId, createdAt: { gte: new Date(Date.now() - 7 * 86400000) }, status: { in: ['PENDING', 'PROCESSING', 'PAID'] } } })
-  const isFreePayout = isLegend || recentCountThisWeek === 0
-  return { tierName: tier || 'Free Artisan', minThreshold: isLegend ? 20 : /ohene|royal/i.test(tier) ? 30 : 50, isFreePayout, payoutFee: isFreePayout ? 0 : 1, recentCountThisWeek }
+  const now = new Date()
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000)
+
+  const [subscription, recentPayouts] = await Promise.all([
+    tx.subscription.findUnique({ where: { professionalId }, include: { tier: true } }),
+    tx.payoutRequest.findMany({
+      where: {
+        professionalId,
+        createdAt: { gte: sevenDaysAgo },
+        status: { in: ['PENDING', 'PROCESSING', 'PAID'] },
+      },
+      select: { createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ])
+
+  const activePaidTier =
+    subscription?.status === 'ACTIVE' &&
+    subscription.currentAmount > 0 &&
+    subscription.nextRenewalDate > now
+      ? subscription.tier?.name || ''
+      : ''
+
+  const normalized = activePaidTier.trim().toLowerCase()
+  const isUltra = normalized === 'ultra' || /legend/i.test(normalized)
+  const isPlus = normalized === 'plus' || /ohene|royal/i.test(normalized)
+
+  const tierName = activePaidTier || 'Free'
+  const minThreshold = isUltra ? 20 : isPlus ? 30 : 50
+  const standardFee = 1
+  const recentCountThisWeek = recentPayouts.length
+  const isFreePayout = isUltra || recentCountThisWeek === 0
+  const payoutFee = isFreePayout ? 0 : standardFee
+
+  // When all 7-day free slots are used, next free slot opens 7 days after the most recent payout in the window
+  const nextFreePayoutAt =
+    !isUltra && recentPayouts.length > 0
+      ? new Date(recentPayouts[recentPayouts.length - 1].createdAt.getTime() + 7 * 86400000).toISOString()
+      : null
+
+  return {
+    tierName,
+    minThreshold,
+    isFreePayout,
+    payoutFee,
+    standardFee,
+    isUnlimitedFree: isUltra,
+    recentCountThisWeek,
+    nextFreePayoutAt,
+  }
 }
 
 export async function requestPayout(userId: string, input: { amount: number; accountNumber: string; accountName: string; provider: string }, key: string) {

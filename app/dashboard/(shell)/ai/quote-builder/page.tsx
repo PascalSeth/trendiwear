@@ -4,7 +4,7 @@ import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState } from "react";
 import Link from "next/link";
 import { 
-  Calculator, ArrowLeft, Copy, Check, Sparkles, 
+  Calculator, ArrowLeft, Copy, Check, Layers as StudioHighlightIcon, 
   Scissors 
 } from "lucide-react";
 import { toast } from "sonner";
@@ -274,7 +274,7 @@ export default function QuoteBuilderPage() {
               <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                    <Sparkles size={13} className="text-amber-600" />
+                    <StudioHighlightIcon size={13} className="text-amber-600" />
                     Customer Proposal Message
                   </h3>
                   <button

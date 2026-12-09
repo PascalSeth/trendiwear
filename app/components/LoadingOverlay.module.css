@@ -1,6 +1,79 @@
-.overlay { position: fixed; inset: 0; margin: auto; padding: 0; border: 0; background: transparent; overflow: visible; outline: none; }
-:global(html):has(.overlay[open]) { overflow: hidden; }
-.overlay::backdrop { background: rgb(250 247 241 / 20%); backdrop-filter: blur(2px); }
-.art { display: grid; place-items: center; width: clamp(2.5rem, 5vw, 3rem); aspect-ratio: 262 / 243; margin: auto; }
-.art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  outline: none;
+}
 
+:global(html):has(.overlay[open]) {
+  overflow: hidden;
+}
+
+.overlay::backdrop {
+  background: rgb(250 247 241 / 32%);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(3.5rem, 6.5vw, 4.5rem);
+  aspect-ratio: 262 / 243;
+  margin: auto;
+}
+
+.fallback,
+.hdPicture,
+.hd {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.fallback {
+  opacity: 0.9;
+  transition: opacity 160ms ease;
+  animation: fallbackPulse 1.1s ease-in-out infinite;
+}
+
+.fallbackHidden {
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+
+.hd {
+  opacity: 0;
+  transition: opacity 160ms ease;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.hdVisible {
+  opacity: 1;
+}
+
+@keyframes fallbackPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fallback {
+    animation: none;
+  }
+}

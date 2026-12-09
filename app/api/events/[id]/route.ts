@@ -53,7 +53,7 @@ export async function GET(
           professional: {
             select: {
               professionalProfile: {
-                select: { businessName: true, businessImage: true }
+                select: { businessName: true }
               }
             }
           }

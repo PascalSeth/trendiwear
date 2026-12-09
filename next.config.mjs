@@ -37,6 +37,19 @@ const nextConfig = {
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384, 512],
     formats: ['image/webp', 'image/avif'],
   },
+  async headers() {
+    return [
+      {
+        source: '/loader-bounce-transparent.webp',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

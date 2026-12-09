@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { 
   Trash2,  CheckCircle2, AlertCircle, ImageIcon, RefreshCw, 
-  Wand2, Zap, X, Tag
+  Aperture as StudioLensIcon, Zap, X, Tag
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -218,11 +218,9 @@ export function TrendGeneratorCard() {
             disabled={loading || resetting}
             className="w-full bg-white border border-stone-300 rounded-lg px-4 py-3 text-xs font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
           >
-            <option value="dalle3">🎨 OpenAI GPT-Image Studio (Ultra HD)</option>
-            <option value="ai">✨ High-Speed AI Engine (Pollinations / Flux)</option>
-            <option value="replicate">⚡ Replicate Flux 1.1 Pro</option>
-            <option value="afrocentric_curated">🌍 African Fashion Library (Photo Bank)</option>
-            <option value="unsplash">📷 Unsplash African Search API</option>
+            <option value="dalle3">OpenAI GPT-Image Studio (Ultra HD)</option>
+            <option value="afrocentric_curated">African Fashion Library (Photo Bank)</option>
+            <option value="unsplash">Unsplash African Search API</option>
           </select>
         </div>
 
@@ -271,7 +269,7 @@ export function TrendGeneratorCard() {
               </>
             ) : (
               <>
-                <Wand2 className="h-4 w-4 text-white" />
+                <StudioLensIcon className="h-4 w-4 text-white" />
                 Generate &amp; Preview
               </>
             )}

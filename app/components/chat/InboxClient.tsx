@@ -31,13 +31,13 @@ interface Conversation {
     id: string;
     firstName: string;
     lastName: string;
-    profileImage?: string;
+    image?: string;
   };
   professional: {
     id: string;
     firstName: string;
     lastName: string;
-    profileImage?: string;
+    image?: string;
     professionalProfile?: {
       businessName?: string;
       businessImage?: string;
@@ -58,7 +58,7 @@ interface Message {
     id: string;
     firstName: string;
     lastName: string;
-    profileImage?: string;
+    image?: string;
     professionalProfile?: {
       businessName?: string;
     };
@@ -197,8 +197,8 @@ export function InboxClient({ currentUserId }: { currentUserId: string, business
                 ? (conv.professional.professionalProfile?.businessName || `${conv.professional.firstName} ${conv.professional.lastName}`)
                 : `${conv.customer.firstName} ${conv.customer.lastName}`;
               const otherImg = isOtherPro 
-                ? (conv.professional.professionalProfile?.businessImage || conv.professional.profileImage)
-                : conv.customer.profileImage;
+                ? conv.professional.image
+                : conv.customer.image;
               
               const isSelected = selectedId === conv.id;
 
@@ -271,16 +271,16 @@ export function InboxClient({ currentUserId }: { currentUserId: string, business
                    <div className="absolute inset-0 bg-amber-200/50 rounded-full blur-xl group-hover:blur-2xl transition-all opacity-0 group-hover:opacity-40" />
                    <Avatar className="h-12 w-12 md:h-16 md:w-16 border-2 border-white overflow-hidden shadow-xl relative z-10 transition-transform duration-700 group-hover:scale-105">
                      {selectedConv.professionalId === currentUserId ? (
-                       selectedConv.customer.profileImage ? (
-                         <NextImage src={selectedConv.customer.profileImage} alt={selectedConv.customer.firstName} width={64} height={64} className="object-cover w-full h-full" />
+                       selectedConv.customer.image ? (
+                         <NextImage src={selectedConv.customer.image} alt={selectedConv.customer.firstName} width={64} height={64} className="object-cover w-full h-full" />
                        ) : (
                          <AvatarFallback className="bg-stone-50 font-serif text-xl border border-stone-100">
                            {selectedConv.customer.firstName.charAt(0)}
                          </AvatarFallback>
                        )
                      ) : (
-                       (selectedConv.professional.professionalProfile?.businessImage || selectedConv.professional.profileImage) ? (
-                         <NextImage src={selectedConv.professional.professionalProfile?.businessImage || selectedConv.professional.profileImage || ''} alt={selectedConv.professional.firstName} width={64} height={64} className="object-cover w-full h-full" />
+                       selectedConv.professional.image ? (
+                         <NextImage src={selectedConv.professional.image || ''} alt={selectedConv.professional.firstName} width={64} height={64} className="object-cover w-full h-full" />
                        ) : (
                          <AvatarFallback className="bg-stone-50 font-serif text-xl border border-stone-100">
                            {selectedConv.professional.firstName.charAt(0)}
@@ -339,9 +339,9 @@ export function InboxClient({ currentUserId }: { currentUserId: string, business
                          )
                       ) : (
                          msg.senderId === selectedConv.professionalId ? (
-                            (selectedConv.professional.professionalProfile?.businessImage || selectedConv.professional.profileImage) ? (
+                            selectedConv.professional.image ? (
                                <NextImage 
-                                 src={selectedConv.professional.professionalProfile?.businessImage || selectedConv.professional.profileImage || ''} 
+                                 src={selectedConv.professional.image || ''} 
                                  alt={selectedConv.professional.firstName} 
                                  fill className="object-cover" 
                                />
@@ -351,8 +351,8 @@ export function InboxClient({ currentUserId }: { currentUserId: string, business
                                </div>
                             )
                          ) : (
-                            selectedConv.customer.profileImage ? (
-                               <NextImage src={selectedConv.customer.profileImage} alt={selectedConv.customer.firstName} fill className="object-cover" />
+                            selectedConv.customer.image ? (
+                               <NextImage src={selectedConv.customer.image} alt={selectedConv.customer.firstName} fill className="object-cover" />
                             ) : (
                                <div className="w-full h-full flex items-center justify-center bg-stone-100 text-xs text-stone-400 font-serif">
                                   {selectedConv.customer.firstName[0]}

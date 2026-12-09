@@ -12,7 +12,7 @@ export default async function Page() {
         select: {
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           professionalProfile: {
             select: {
               businessName: true,

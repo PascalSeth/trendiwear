@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
+import { mapErrorToResponse } from "@/lib/api-utils";
+import { checkListingCapacity } from "@/lib/listing-capacity";
 
 export async function POST(
   req: Request,
@@ -28,8 +30,11 @@ export async function POST(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Create a new product with duplicated data
-    const duplicatedProduct = await prisma.product.create({
+    const duplicatedProduct = await prisma.$transaction(async (tx) => {
+      if (user.role === "PROFESSIONAL") {
+        await checkListingCapacity(tx, user.id);
+      }
+      return tx.product.create({
       data: {
         name: `Copy of ${originalProduct.name}`,
         description: originalProduct.description,
@@ -86,17 +91,11 @@ export async function POST(
           },
         },
       },
+      });
     });
-    return NextResponse.json(duplicatedProduct);
+    return NextResponse.json(duplicatedProduct, { status: 201 });
   } catch (error: unknown) {
-    if (error instanceof Error) {
-      const status = (error as { statusCode?: number }).statusCode;
-      if (typeof status === 'number') {
-        return NextResponse.json({ error: error.message }, { status });
-      }
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    console.error("[PRODUCT_DUPLICATE_POST]", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    const { status, message } = mapErrorToResponse(error, { route: "products.[id].duplicate.POST" });
+    return NextResponse.json({ error: message }, { status });
   }
 }

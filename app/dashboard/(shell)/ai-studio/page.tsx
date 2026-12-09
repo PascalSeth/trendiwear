@@ -5,11 +5,11 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { 
-  Wand2, Palette, Image as ImageIcon,  
+  Aperture as StudioLensIcon, Palette, Image as ImageIcon,  
   Zap, Upload, Download, X, Key,
   FolderPlus, Check, Layers,
   TrendingUp, DollarSign, Rocket, BarChart3, Calculator, Package,
-  Bot, ArrowRight, ArrowUpRight, RefreshCw, Send, Eye
+  Compass as StudioGuideIcon, ArrowRight, ArrowUpRight, RefreshCw, Send, Eye
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -56,7 +56,7 @@ const FASHION_STYLE_PRESETS = [
 ];
 
 const AI_ENGINES = [
-  { id: "pro", label: "Catalog edit", badge: "1 Credit", cost: 1, speed: "Medium detail", desc: "Everyday product listings and color variations.", icon: Wand2 },
+  { id: "pro", label: "Catalog edit", badge: "1 Credit", cost: 1, speed: "Medium detail", desc: "Everyday product listings and color variations.", icon: StudioLensIcon },
   { id: "exclusive", label: "Editorial edit", badge: "4 Credits", cost: 4, speed: "High detail", desc: "Final campaign images and intricate fabric details.", icon: Layers },
 ].map(engine => ({ ...engine, cardBorder: "border-slate-200", activeCard: "border-indigo-500 bg-indigo-50", badgeClass: "bg-indigo-600 text-white" }));
 
@@ -441,7 +441,7 @@ export default function AIStudioPage() {
             activeSuiteTab === "copilot" ? "bg-white text-amber-800 shadow-xs ring-1 ring-amber-200" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
           }`}
         >
-          <Bot className="w-3.5 h-3.5 text-amber-600" />
+          <StudioGuideIcon className="w-3.5 h-3.5 text-amber-600" />
           <span>Trendibot AI</span>
         </button>
 
@@ -679,7 +679,7 @@ export default function AIStudioPage() {
           {/* AI Business Brief */}
           <div className="bg-gradient-to-r from-stone-900 via-stone-850 to-stone-900 text-white p-4 sm:p-5 rounded-xl shadow-xs space-y-1.5">
             <div className="flex items-center gap-2 text-amber-400 text-xs font-mono uppercase tracking-wider font-semibold">
-              <Wand2 size={13} />
+              <StudioLensIcon size={13} />
               AI Business Brief
             </div>
             <p className="text-xs sm:text-sm text-stone-200 leading-relaxed font-sans">
@@ -696,7 +696,7 @@ export default function AIStudioPage() {
                   Draft descriptions, prepare customer replies, or ask about your shop. {messagesLeft !== null && <strong>{messagesLeft} messages remaining.</strong>}
                 </p>
               </div>
-              <Bot className="text-amber-600 w-4 h-4 hidden sm:block" />
+              <StudioGuideIcon className="text-amber-600 w-4 h-4 hidden sm:block" />
             </div>
 
             {/* Question Quick Pills */}
@@ -944,7 +944,7 @@ export default function AIStudioPage() {
             <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <Wand2 className="w-3.5 h-3.5 text-indigo-600" />
+                  <StudioLensIcon className="w-3.5 h-3.5 text-indigo-600" />
                   <span>Step 1: Choose Visual Engine</span>
                 </h2>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
@@ -1159,7 +1159,7 @@ export default function AIStudioPage() {
                 </>
               ) : (
                 <>
-                  <Wand2 className="w-4 h-4" /> 
+                  <StudioLensIcon className="w-4 h-4" /> 
                   {`Transform Garment (${selectedEngineConfig.badge})`}
                 </>
               )}
@@ -1172,7 +1172,7 @@ export default function AIStudioPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                    <Wand2 className="w-3.5 h-3.5 text-indigo-600" /> Result Preview
+                    <StudioLensIcon className="w-3.5 h-3.5 text-indigo-600" /> Result Preview
                   </h2>
                   {transformedResult && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">

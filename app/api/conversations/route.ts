@@ -24,7 +24,7 @@ export async function GET() {
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             email: true
           }
         },
@@ -33,12 +33,11 @@ export async function GET() {
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             email: true,
             professionalProfile: {
                 select: {
-                    businessName: true,
-                    businessImage: true
+                    businessName: true
                 }
             }
           }

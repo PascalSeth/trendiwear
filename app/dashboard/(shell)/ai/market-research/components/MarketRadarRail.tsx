@@ -12,7 +12,7 @@ import {
   Flame,
   Scissors,
   Shirt,
-  Sparkles,
+  Layers as StudioHighlightIcon,
 } from "lucide-react";
 import type {
   RadarOccasion,
@@ -37,7 +37,7 @@ const QUICK_PROMPTS = [
     title: "Wedding guests",
     description: "Explore the occasion.",
     prompt: "What are wedding guests buying this month?",
-    icon: Sparkles,
+    icon: StudioHighlightIcon,
     iconClass: "bg-[#EEE8F7] text-[#796097]",
   },
   {
@@ -289,7 +289,7 @@ export function MarketRadarRail({
             </h2>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5DEEC] bg-[#F0EBF5] text-[#927BA6]" aria-hidden="true">
-            <Sparkles className="h-4 w-4" strokeWidth={1.5} />
+            <StudioHighlightIcon className="h-4 w-4" strokeWidth={1.5} />
           </span>
         </div>
 

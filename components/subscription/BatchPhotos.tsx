@@ -1,4 +1,5 @@
 'use client'
+/* eslint-disable @next/next/no-img-element -- blob/data/hotlinked images of unknown size; next/image cannot optimize them */
 
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import { useState } from 'react'

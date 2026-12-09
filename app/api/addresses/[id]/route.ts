@@ -17,7 +17,18 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "Address not found" }, { status: 404 })
     }
 
-    const { isDefault, ...updateData } = body
+    const { isDefault } = body
+    const safeUpdateData: Record<string, unknown> = {}
+    const allowedStringFields = [
+      'type', 'firstName', 'lastName', 'phone', 'street', 'city',
+      'state', 'country', 'zipCode', 'landmark', 'label'
+    ] as const
+    for (const field of allowedStringFields) {
+      if (body[field] !== undefined) safeUpdateData[field] = body[field]
+    }
+    if (typeof body.latitude === 'number' && Number.isFinite(body.latitude)) safeUpdateData.latitude = body.latitude
+    if (typeof body.longitude === 'number' && Number.isFinite(body.longitude)) safeUpdateData.longitude = body.longitude
+    if (typeof isDefault === 'boolean') safeUpdateData.isDefault = isDefault
 
     // If setting as default, unset other defaults
     if (isDefault) {
@@ -29,7 +40,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const address = await prisma.address.update({
       where: { id },
-      data: { ...updateData, isDefault },
+      data: safeUpdateData,
     })
 
     return NextResponse.json(address)

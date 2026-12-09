@@ -18,6 +18,9 @@ export default async function Page() {
         professionalProfile: {
           include: {
             socialMedia: true,
+            portfolioCollections: {
+              orderBy: { order: 'asc' },
+            },
           }
         }
       }

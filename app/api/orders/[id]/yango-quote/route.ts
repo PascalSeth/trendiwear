@@ -31,9 +31,18 @@ export async function POST(
     }
 
     // Verify user is the professional for at least one item
-    const isProfessionalForOrder = order.items.some(item => item.professionalId === user.id)
-    if (!isProfessionalForOrder && !["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+    const isAdmin = ["ADMIN", "SUPER_ADMIN"].includes(user.role)
+    const sellerItems = order.items.filter(item => item.professionalId === user.id)
+    if (sellerItems.length === 0 && !isAdmin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+    }
+
+    if (order.paymentStatus !== "PAID") {
+      return NextResponse.json({ error: "Cannot request delivery quote for an unpaid order" }, { status: 400 })
+    }
+
+    if (["CANCELLED", "REFUNDED", "DELIVERED"].includes(order.status)) {
+      return NextResponse.json({ error: `Cannot request delivery quote for a ${order.status} order` }, { status: 400 })
     }
 
     // 2. Fetch Professional's profile for origin coordinates
@@ -61,7 +70,7 @@ export async function POST(
           fullname: `${order.address.street}, ${order.address.city}`,
         }
       ],
-      items: order.items.map(item => ({
+      items: (isAdmin ? order.items : sellerItems).map(item => ({
         title: item.product.name,
         quantity: item.quantity,
         cost_value: item.price.toString(),

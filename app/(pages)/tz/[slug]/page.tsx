@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import ProfileClient, { ProfessionalProfile, PortfolioCollection } from './ProfileClient';
 import { JsonLd } from '@/components/seo';
+import ProfileViewTracker from '@/components/tracking/ProfileViewTracker';
 
 // Generate metadata for SEO with instant data access
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -27,14 +28,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description: profile.bio || `${displayName} - ${profile.specialization.name}`,
       url: `https://trendizip.com/tz/${slug}`,
       siteName: 'TrendiZip',
-      images: profile.businessImage ? [profile.businessImage] : [],
+      images: profile.user?.image ? [profile.user.image] : [],
       type: 'profile',
     },
     twitter: {
       card: 'summary',
       title: displayName,
       description: profile.bio || `${displayName} - ${profile.specialization.name}`,
-      images: profile.businessImage ? [profile.businessImage] : [],
+      images: profile.user?.image ? [profile.user.image] : [],
     }
   };
 }
@@ -47,7 +48,7 @@ async function getProfileBySlug(slug: string) {
     select: {
       id: true,
       businessName: true,
-      businessImage: true,
+      
       coverImage: true,
       galleryImages: true,
       portfolioCollections: true,
@@ -67,7 +68,7 @@ async function getProfileBySlug(slug: string) {
           id: true,
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           email: true,
         },
       },
@@ -100,7 +101,7 @@ async function getProfileBySlug(slug: string) {
       select: {
         id: true,
         businessName: true,
-        businessImage: true,
+        
         coverImage: true,
       galleryImages: true,
       portfolioCollections: true,
@@ -120,7 +121,7 @@ async function getProfileBySlug(slug: string) {
             id: true,
             firstName: true,
             lastName: true,
-            profileImage: true,
+            image: true,
             email: true,
           },
         },
@@ -160,7 +161,7 @@ async function getProfileBySlug(slug: string) {
     select: {
       id: true,
       businessName: true,
-      businessImage: true,
+      
       coverImage: true,
       galleryImages: true,
       portfolioCollections: true,
@@ -180,7 +181,7 @@ async function getProfileBySlug(slug: string) {
           id: true,
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           email: true,
         },
       },
@@ -242,7 +243,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
+                
                 isVerified: true,
               },
             },
@@ -259,7 +260,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
         targetType: 'PRODUCT' 
       },
       include: {
-        user: { select: { firstName: true, lastName: true, profileImage: true } },
+        user: { select: { firstName: true, lastName: true, image: true } },
       },
       take: 5,
       orderBy: { createdAt: 'desc' },
@@ -280,7 +281,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
     id: profileData.id,
     businessName: profileData.businessName,
     slug: profileData.slug || slug,
-    businessImage: profileData.businessImage || undefined,
+    businessImage: profileData.user.image || undefined,
     coverImage: profileData.coverImage || undefined,
     galleryImages: profileData.galleryImages || undefined,
     portfolioCollections: (profileData as unknown as { portfolioCollections?: PortfolioCollection[] }).portfolioCollections || undefined,
@@ -300,7 +301,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
     reviews: reviews.map(r => ({
       id: r.id,
       userName: `${r.user.firstName} ${r.user.lastName}`,
-      userAvatar: r.user.profileImage || undefined,
+      userAvatar: r.user.image || undefined,
       rating: r.rating,
       comment: r.comment || '',
       date: new Date(r.createdAt).toLocaleDateString(),
@@ -312,7 +313,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
     }, {}),
     user: {
       ...profileData.user,
-      profileImage: profileData.user.profileImage || undefined
+      profileImage: profileData.user.image || undefined
     },
     specialization: profileData.specialization,
   };
@@ -343,6 +344,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
   return (
     <>
       <JsonLd schema={profileSchema} />
+      {!isOwner && <ProfileViewTracker professionalId={profileData.userId} />}
       <ProfileClient 
         profile={initialData} 
         slug={slug} 

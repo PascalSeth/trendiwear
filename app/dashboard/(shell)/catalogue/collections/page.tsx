@@ -1,14 +1,12 @@
-import React from 'react'
-import { CollectionsTable } from './CollectionsDataTable'
+import React from 'react';
+import { CollectionsTable } from './CollectionsDataTable';
 
-
-
-function Collections() {
+export default function CollectionsPage() {
   return (
-    <div className="w-full max-w-7xl mx-auto p-3 sm:p-5">
-      <CollectionsTable />
+    <div className="w-full min-h-full bg-[#F8FAFC]">
+      <div className="w-full max-w-7xl mx-auto p-4 sm:p-6">
+        <CollectionsTable />
+      </div>
     </div>
   );
 }
-
-export default Collections

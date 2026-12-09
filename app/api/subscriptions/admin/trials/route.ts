@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAdmin } from '@/lib/auth'
+import { mapErrorToResponse } from '@/lib/api-utils'
 
 /**
  * GET /api/subscriptions/admin/trials
@@ -7,6 +9,7 @@ import prisma from '@/lib/prisma'
  */
 export async function GET(request: Request) {
   try {
+    await requireAdmin()
     const { searchParams } = new URL(request.url)
     const completed = searchParams.get('completed') // Optional filter: 'true', 'false', or null for all
 
@@ -37,10 +40,7 @@ export async function GET(request: Request) {
       data: trials,
     })
   } catch (error) {
-    console.error('Error fetching trials:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch trials' },
-      { status: 500 }
-    )
+    const { status, message } = mapErrorToResponse(error, { route: 'subscriptions.admin.trials.GET' })
+    return NextResponse.json({ error: message }, { status })
   }
 }

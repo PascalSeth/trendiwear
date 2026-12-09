@@ -3,9 +3,10 @@
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { 
   RefreshCw, 
-  ArrowLeft, Sparkles 
+  ArrowLeft, Layers as StudioHighlightIcon 
 } from "lucide-react";
 import type { InventoryAnalyticsData, InventoryRiskItem } from "@/lib/ai/types";
 
@@ -109,7 +110,7 @@ export default function InventoryAdvisorPage() {
           {/* AI Advisor Guidance Box */}
           <div className="bg-slate-900 text-white p-4 sm:p-5 rounded-xl space-y-1.5 shadow-xs">
             <div className="flex items-center gap-2 text-amber-400 text-xs font-mono uppercase tracking-wider font-semibold">
-              <Sparkles size={13} />
+              <StudioHighlightIcon size={13} />
               AI Inventory Recommendation
             </div>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-sans">
@@ -148,7 +149,7 @@ export default function InventoryAdvisorPage() {
                       <tr key={item.id} className="hover:bg-slate-50/50 transition-colors">
                         <td className="py-2 sm:py-2.5 px-3 sm:px-4 flex items-center gap-2.5">
                           {item.imageUrl ? (
-                            <img src={item.imageUrl} alt={item.name} className="w-8 h-8 object-cover rounded-lg border border-slate-100" />
+                            <Image src={item.imageUrl} alt={item.name} width={32} height={32} unoptimized className="w-8 h-8 object-cover rounded-lg border border-slate-100" />
                           ) : (
                             <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-xs">🧵</div>
                           )}

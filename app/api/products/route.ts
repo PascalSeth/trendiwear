@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth"
 import { mapErrorToResponse } from '@/lib/api-utils'
 import { createSlug } from "@/lib/utils"
 import { AnalyticsTracker } from "@/lib/analytics"
+import { hashValue, isBotUserAgent } from "@/lib/tracking"
 import { suggestTags } from "@/lib/fashion-engine"
 import type { Prisma, ProductTag } from "@prisma/client"
 
@@ -113,19 +114,28 @@ export async function GET(request: NextRequest) {
       const childIds = await getAllChildIds(categoryId);
       const allTargetCategoryIds = [categoryId, ...childIds];
 
-      // Update filtering to find products associated with ANY of these categories
-      where.OR = [
-        { categoryId: { in: allTargetCategoryIds } },
-        { categories: { some: { id: { in: allTargetCategoryIds } } } }
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        {
+          OR: [
+            { categoryId: { in: allTargetCategoryIds } },
+            { categories: { some: { id: { in: allTargetCategoryIds } } } }
+          ]
+        }
       ]
     }
     if (collectionId) where.collections = { some: { id: collectionId } }
     if (professionalId) where.professionalId = professionalId
 
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { description: { contains: search, mode: "insensitive" } },
+          ]
+        }
       ]
     }
 
@@ -169,11 +179,11 @@ export async function GET(request: NextRequest) {
               id: true,
               firstName: true,
               lastName: true,
+              image: true,
               role: true,
               professionalProfile: {
                 select: {
                   businessName: true,
-                  businessImage: true,
                   rating: true,
                   totalReviews: true,
                   isVerified: true,
@@ -253,7 +263,7 @@ export async function GET(request: NextRequest) {
     })
 
     // Track search analytics if search was performed
-    if (search && !dashboard) {
+    if (search && !dashboard && !isBotUserAgent(request.headers.get('user-agent'))) {
       try {
         // Get user ID if authenticated
         let userId = null;
@@ -271,7 +281,7 @@ export async function GET(request: NextRequest) {
           categoryId || undefined,
           productsWithReviewCounts.length,
           undefined, // sessionId
-          request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined,
+          hashValue(request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown'),
           request.headers.get('user-agent') || undefined
         ).catch(e => console.error('Search tracking failed:', e))
       } catch (error) {
@@ -385,9 +395,10 @@ export async function POST(request: NextRequest) {
             select: {
               firstName: true,
               lastName: true,
+              image: true,
               role: true,
               professionalProfile: {
-                select: { businessName: true, businessImage: true },
+                select: { businessName: true },
               },
             },
           },
@@ -401,8 +412,9 @@ export async function POST(request: NextRequest) {
       ...product,
       professional: {
         ...product.professional,
-        professionalProfile: user.role === 'SUPER_ADMIN' 
-          ? { businessName: 'TrendiZip', businessImage: '/logo3d.jpg', isVerified: true }
+        image: user.role === 'SUPER_ADMIN' ? '/logo3d.jpg' : product.professional.image,
+        professionalProfile: user.role === 'SUPER_ADMIN'
+          ? { businessName: 'TrendiZip', isVerified: true }
           : product.professional.professionalProfile,
       },
     }

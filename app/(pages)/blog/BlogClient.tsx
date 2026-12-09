@@ -24,7 +24,7 @@ export type BlogPost = {
   author: {
     firstName: string;
     lastName: string;
-    profileImage: string | null;
+    image: string | null;
     professionalProfile?: {
       businessName: string | null;
     };

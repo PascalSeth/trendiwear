@@ -130,9 +130,7 @@ export default function RegisterProfessionalForm() {
 
   useEffect(() => {
     if (!businessImage) {
-      if (businessImagePreview !== "/reg.jpg") {
-        setBusinessImagePreview("");
-      }
+      setBusinessImagePreview((current) => (current === "/reg.jpg" ? current : ""));
       return;
     }
     const url = URL.createObjectURL(businessImage);
@@ -306,7 +304,7 @@ export default function RegisterProfessionalForm() {
           ? `${formData.bio.trim()}\n\nSpecialties: ${selectedTags.join(", ")}`
           : formData.bio;
 
-      // 2. Submit Professional Profile
+      // 2. Submit Professional Profile (single unified profile photo -> User.image)
       const registrationRes = await fetch("/api/professional-profiles", {
         method: "POST",
         headers: {
@@ -315,7 +313,7 @@ export default function RegisterProfessionalForm() {
         body: JSON.stringify({
           ...formData,
           bio: enrichedBio,
-          businessImage: businessImageUrl,
+          image: businessImageUrl,
           coverImage: coverImageUrl,
           specializationId: selectedSpecialization,
           latitude,
@@ -331,7 +329,10 @@ export default function RegisterProfessionalForm() {
       }
 
       setSubmissionStatus("Profile Created Successfully!");
-      await update({ role: "PROFESSIONAL" });
+      await update({
+        role: "PROFESSIONAL",
+        ...(businessImageUrl ? { image: businessImageUrl } : {}),
+      });
       setIsSuccessModalOpen(true);
     } catch (err) {
       console.error("[RegisterProfessionalForm] Submission failed:", err);
@@ -1338,31 +1339,153 @@ function AtelierPassCard({
   );
 }
 
-const LoginPrompt = () => (
-  <div className="min-h-[calc(100dvh-64px)] lg:min-h-[calc(100dvh-80px)] bg-[#fafaf9] flex items-center justify-center p-6 text-stone-900 relative">
-    <div className="max-w-md w-full text-center space-y-6 p-7 sm:p-8 rounded-xl bg-white border border-stone-200 shadow-sm">
-      <div className="w-12 h-12 rounded-lg bg-stone-100 border border-stone-200 text-stone-700 flex items-center justify-center mx-auto shadow-2xs">
-        <Store size={22} />
-      </div>
+function LoginPrompt() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [creating, setCreating] = useState(false);
 
-      <div className="space-y-1.5">
-        <span className="text-[11px] font-medium text-stone-600 bg-stone-100 px-2.5 py-0.5 rounded-md border border-stone-200">
-          Partner Portal
-        </span>
-        <h1 className="text-xl font-semibold text-stone-900 leading-tight">
-          Your work deserves its own space
-        </h1>
-        <p className="text-stone-500 text-xs leading-relaxed max-w-xs mx-auto">
-          Please sign in to your TrendiZip account to set up your business profile and start taking orders.
-        </p>
-      </div>
+  const handleDirectSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim() || password.length < 6) {
+      toast.error("Enter your full name, email, and a password (at least 6 characters).");
+      return;
+    }
+    setCreating(true);
+    try {
+      const res = await fetch("/api/auth/creation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          phone: phone.trim() || undefined,
+          password,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Could not create your account.");
+      }
 
-      <Button
-        onClick={() => signIn(undefined, { callbackUrl: "/register-as-professional" })}
-        className="w-full h-10 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs transition-colors shadow-2xs"
-      >
-        Sign In to Continue
-      </Button>
+      const login = await signIn("credentials", {
+        email: email.trim().toLowerCase(),
+        password,
+        redirect: false,
+      });
+      if (login?.error) {
+        throw new Error("Account created, but sign-in failed. Please sign in to continue.");
+      }
+      toast.success("Account ready — let’s set up your studio!");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Registration failed.");
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div className="min-h-[calc(100dvh-64px)] lg:min-h-[calc(100dvh-80px)] bg-[#fafaf9] flex items-center justify-center p-6 pt-24 text-stone-900 relative">
+      <div className="max-w-md w-full space-y-5 p-7 sm:p-8 rounded-2xl bg-white border border-stone-200 shadow-sm">
+        <div className="text-center space-y-1.5">
+          <div className="w-11 h-11 rounded-xl bg-[#6B1D2F]/10 border border-[#6B1D2F]/20 text-[#6B1D2F] flex items-center justify-center mx-auto">
+            <Store size={20} />
+          </div>
+          <h1 className="text-xl font-semibold text-stone-900 leading-tight pt-1">
+            Create your studio account
+          </h1>
+          <p className="text-stone-500 text-xs leading-relaxed max-w-xs mx-auto">
+            One TrendiZip login lets you manage your studio, receive MoMo payouts, and shop on the platform.
+          </p>
+        </div>
+
+        <form onSubmit={handleDirectSignup} className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="pro-name" className="text-xs text-stone-700">Full name</Label>
+            <Input
+              id="pro-name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Ama Mensah"
+              className="h-9 text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="pro-email" className="text-xs text-stone-700">Email address</Label>
+            <Input
+              id="pro-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="studio@example.com"
+              className="h-9 text-xs"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="pro-phone" className="text-xs text-stone-700">Phone (optional)</Label>
+              <Input
+                id="pro-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="024 000 0000"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pro-password" className="text-xs text-stone-700">Password</Label>
+              <Input
+                id="pro-password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min. 6 characters"
+                className="h-9 text-xs"
+              />
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={creating}
+            className="w-full h-10 rounded-lg bg-[#6B1D2F] hover:bg-[#521422] text-white font-medium text-xs transition-colors"
+          >
+            {creating ? "Creating account..." : "Continue to Studio Setup"}
+          </Button>
+        </form>
+
+        <div className="relative flex items-center justify-center">
+          <span className="w-full border-t border-stone-200" />
+          <span className="bg-white px-2.5 text-[10px] uppercase tracking-wider text-stone-400">or</span>
+          <span className="w-full border-t border-stone-200" />
+        </div>
+
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => signIn("google", { callbackUrl: "/register-as-professional" })}
+            className="w-full h-9 rounded-lg border-stone-200 text-stone-700 hover:bg-stone-50 font-medium text-xs"
+          >
+            Continue with Google
+          </Button>
+          <p className="text-center text-[11px] text-stone-500 pt-1">
+            Already have a TrendiZip account?{" "}
+            <button
+              type="button"
+              onClick={() => signIn(undefined, { callbackUrl: "/register-as-professional" })}
+              className="font-semibold text-[#6B1D2F] hover:underline"
+            >
+              Sign in to open a studio
+            </button>
+          </p>
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+}

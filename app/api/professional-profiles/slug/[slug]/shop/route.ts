@@ -44,7 +44,7 @@ export async function GET(
             professionalProfile: {
               select: {
                 businessName: true,
-                businessImage: true,
+                
                 rating: true,
                 totalReviews: true,
                 isVerified: true,

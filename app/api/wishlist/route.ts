@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
 import { mapErrorToResponse } from '@/lib/api-utils'
+import { recordWishlistAdd } from '@/lib/tracking'
 
 export async function GET() {
   try {
@@ -134,6 +135,7 @@ export async function POST(request: NextRequest) {
     })
 
     console.log(`Successfully added product ${productId} to user ${user.id}'s wishlist`)
+    recordWishlistAdd(user.id, { id: productId, professionalId: product.professionalId }).catch(() => {})
 
     return NextResponse.json({ item: result }, { status: 201 })
   } catch (error) {

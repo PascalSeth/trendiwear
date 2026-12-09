@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
 import { mapErrorToResponse } from '@/lib/api-utils'
 import { PAYSTACK_CONFIG } from "@/lib/paystack"
+import { recordCartAdd } from "@/lib/tracking"
 
 // Helper function to calculate effective price with discount
 function calculateEffectivePrice(product: {
@@ -120,6 +121,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { productId, quantity = 1, size, color } = body
 
+    if (typeof productId !== "string" || !productId.trim()) {
+      return NextResponse.json({ error: "Valid productId is required" }, { status: 400 })
+    }
+    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      return NextResponse.json({ error: "Quantity must be an integer between 1 and 99" }, { status: 400 })
+    }
+
     const product = await prisma.product.findUnique({
       where: { id: productId },
     })
@@ -132,10 +140,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Product currently out of stock" }, { status: 400 })
     }
 
-    if (!product.isPreorder && product.stockQuantity < quantity) {
-      return NextResponse.json({ error: "Insufficient stock" }, { status: 400 })
-    }
-
     const existingItem = await prisma.cartItem.findUnique({
       where: {
         userId_productId_size_color: {
@@ -146,6 +150,11 @@ export async function POST(request: NextRequest) {
         },
       },
     })
+
+    const nextQuantity = (existingItem?.quantity || 0) + quantity
+    if (!product.isPreorder && product.stockQuantity < nextQuantity) {
+      return NextResponse.json({ error: "Insufficient stock" }, { status: 400 })
+    }
 
     let cartItem
     if (existingItem) {
@@ -205,11 +214,10 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Background analytical update (SPEED UP)
-    prisma.product.update({
-      where: { id: productId },
-      data: { cartCount: { increment: 1 } },
-    }).catch(() => {})
+    // Authoritative cart-add tracking: counted once per new bag line, never for quantity bumps
+    if (!existingItem) {
+      recordCartAdd(user.id, { id: productId, professionalId: product.professionalId }).catch(() => {})
+    }
 
     // Calculate effective price for the item
     const { effectivePrice, isDiscountActive, discountAmount } = calculateEffectivePrice(cartItem.product)

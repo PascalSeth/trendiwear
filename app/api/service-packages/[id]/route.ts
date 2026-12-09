@@ -45,8 +45,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       where: { id }
     });
 
-    if (!existing || existing.professionalId !== session.user.id) {
-      return NextResponse.json({ error: "Unauthorized or not found" }, { status: 401 });
+    if (!existing) {
+      return NextResponse.json({ error: "Service package not found" }, { status: 404 });
+    }
+    if (existing.professionalId !== session.user.id && !["ADMIN", "SUPER_ADMIN"].includes(session.user.role || "")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const parsedPrice = price !== undefined ? Number.parseFloat(String(price)) : existing.totalPrice;
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return NextResponse.json({ error: "Invalid price" }, { status: 400 });
+    }
+
+    if (Array.isArray(serviceIds) && serviceIds.length > 0) {
+      const uniqueIds = Array.from(new Set<string>(serviceIds));
+      const ownedServices = await prisma.professionalService.findMany({
+        where: { id: { in: uniqueIds }, professionalId: existing.professionalId },
+        select: { id: true },
+      });
+      if (ownedServices.length !== uniqueIds.length) {
+        return NextResponse.json({ error: "One or more services do not belong to your studio" }, { status: 403 });
+      }
     }
 
     // Atomic update with smart service syncing
@@ -55,14 +74,16 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       data: {
         name,
         description,
-        totalPrice: Number.parseFloat(price),
+        totalPrice: parsedPrice,
         isActive,
-        services: {
-          deleteMany: {}, // Clear current links
-          create: serviceIds?.map((serviceId: string) => ({
-            professionalServiceId: serviceId
-          })) || []
-        }
+        ...(Array.isArray(serviceIds) ? {
+          services: {
+            deleteMany: {},
+            create: Array.from(new Set<string>(serviceIds)).map((serviceId: string) => ({
+              professionalServiceId: serviceId
+            }))
+          }
+        } : {})
       },
       include: {
         services: {

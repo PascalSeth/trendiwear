@@ -81,19 +81,37 @@ export async function POST(request: NextRequest) {
     // Validate bucket - only allow images, documents, videos
     const allowedBuckets = ['images', 'documents', 'videos', 'categories'];
     let targetBucket = bucket || "images";
-    let targetFolder = folder || "uploads";
+    let rawFolder = folder || "uploads";
 
     if (!allowedBuckets.includes(targetBucket)) {
-      targetFolder = targetBucket;
+      rawFolder = targetBucket;
       targetBucket = "images";
     }
 
-    // Validate file type
+    const safeFolder = rawFolder.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "uploads";
+
+    const mimeToExt: Record<string, string[]> = {
+      'image/jpeg': ['jpg', 'jpeg'],
+      'image/png': ['png'],
+      'image/webp': ['webp'],
+      'image/gif': ['gif'],
+      'video/mp4': ['mp4'],
+      'video/webm': ['webm'],
+      'video/quicktime': ['mov'],
+      'video/x-msvideo': ['avi'],
+      'application/pdf': ['pdf'],
+      'application/msword': ['doc'],
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+      'text/plain': ['txt'],
+      'application/rtf': ['rtf'],
+    };
+
+    // Validate file type (disallow SVG to prevent stored XSS)
     let allowedTypes: string[] = [];
     if (targetBucket === 'videos') {
-      allowedTypes = ['video/mp4', 'video/avi', 'video/mov', 'video/wmv', 'video/flv', 'video/webm', 'video/mkv'];
+      allowedTypes = ['video/mp4', 'video/x-msvideo', 'video/quicktime', 'video/webm'];
     } else if (targetBucket === 'images' || targetBucket === 'categories') {
-      allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
+      allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     } else if (targetBucket === 'documents') {
       allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'application/rtf'];
     }
@@ -118,9 +136,11 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    const fileExt = file.name.split(".").pop();
+    const validExts = mimeToExt[file.type] || ['bin'];
+    const rawExt = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const fileExt = validExts.includes(rawExt) ? rawExt : validExts[0];
     const timestamp = Date.now();
-    const fileName = `${targetFolder}/${user.id}/${timestamp}.${fileExt}`;
+    const fileName = `${safeFolder}/${user.id}/${timestamp}.${fileExt}`;
 
     console.log(`Upload API: Attempting upload to bucket: '${targetBucket}', path: '${fileName}'`);
 

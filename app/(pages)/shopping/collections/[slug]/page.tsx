@@ -42,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           professionalProfile: {
             select: {
               businessName: true,
-              businessImage: true,
+              
               rating: true,
               isVerified: true
             }

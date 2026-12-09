@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import crypto from "node:crypto"
 import { prisma } from "@/lib/prisma"
 
 /**
@@ -10,9 +11,13 @@ export async function GET(request: NextRequest) {
   try {
     const authHeader = request.headers.get("authorization")
     const cronSecret = process.env.CRON_SECRET
-
-    // Optional secret check if CRON_SECRET is configured
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || !authHeader) {
+      return NextResponse.json({ error: "Unauthorized cron trigger" }, { status: 401 })
+    }
+    const expected = `Bearer ${cronSecret}`
+    const a = Buffer.from(authHeader)
+    const b = Buffer.from(expected)
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return NextResponse.json({ error: "Unauthorized cron trigger" }, { status: 401 })
     }
 

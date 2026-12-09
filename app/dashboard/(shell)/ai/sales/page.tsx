@@ -3,9 +3,10 @@
 import { LoadingMarker } from '@/app/components/LoadingOverlay';
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { 
   TrendingUp, TrendingDown, DollarSign, ShoppingBag, 
-  ArrowLeft, BarChart3, RefreshCw, Sparkles, CheckCircle2 
+  ArrowLeft, BarChart3, RefreshCw, Layers as StudioHighlightIcon, CheckCircle2 
 } from "lucide-react";
 import type { SalesAnalyticsData } from "@/lib/ai/types";
 
@@ -98,7 +99,7 @@ export default function SalesAnalystPage() {
           <div className="bg-gradient-to-br from-amber-50/70 via-stone-50 to-white p-4 sm:p-5 rounded-xl border border-amber-200/80 shadow-xs">
             <div className="flex items-start gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <Sparkles size={14} />
+                <StudioHighlightIcon size={14} />
               </div>
               <div className="space-y-0.5">
                 <h3 className="text-[11px] font-mono uppercase tracking-wider text-amber-900 font-semibold">
@@ -190,7 +191,7 @@ export default function SalesAnalystPage() {
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="text-xs font-mono text-slate-400 w-3 shrink-0">{idx + 1}</span>
                         {p.imageUrl ? (
-                          <img src={p.imageUrl} alt={p.name} className="w-8 h-8 object-cover rounded-lg border border-slate-100 shrink-0" />
+                          <Image src={p.imageUrl} alt={p.name} width={32} height={32} unoptimized className="w-8 h-8 object-cover rounded-lg border border-slate-100 shrink-0" />
                         ) : (
                           <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-xs shrink-0">🧵</div>
                         )}

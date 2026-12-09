@@ -24,7 +24,6 @@ interface TopSeller {
   id: string;
   userId: string;
   businessName: string;
-  businessImage: string | null;
   rating: number;
   totalReviews: number;
   completedOrders: number;
@@ -32,7 +31,7 @@ interface TopSeller {
   user: {
     firstName: string;
     lastName: string;
-    profileImage: string | null;
+    image: string | null;
     _count: {
       products: number;
     };
@@ -50,7 +49,6 @@ async function getTopSellers(): Promise<TopSeller[]> {
       id: true,
       userId: true,
       businessName: true,
-      businessImage: true,
       rating: true,
       totalReviews: true,
       completedOrders: true,
@@ -59,7 +57,7 @@ async function getTopSellers(): Promise<TopSeller[]> {
         select: {
           firstName: true,
           lastName: true,
-          profileImage: true,
+          image: true,
           _count: {
             select: {
               products: true,
@@ -183,7 +181,7 @@ export default async function TopSellersPage() {
                 >
                   <div className="relative aspect-square rounded-xl overflow-hidden mb-3 border border-stone-100 bg-stone-100">
                     <Image 
-                      src={seller.businessImage || seller.user?.profileImage || ""} 
+                      src={seller.user?.image || ""} 
                       alt={seller.businessName} 
                       fill 
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -253,7 +251,7 @@ export default async function TopSellersPage() {
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border border-stone-200 flex-shrink-0 bg-stone-100">
                     <Image 
-                      src={seller.businessImage || seller.user?.profileImage || ""} 
+                      src={seller.user?.image || ""} 
                       alt={seller.businessName} 
                       fill 
                       className="object-cover transition-transform duration-300 group-hover:scale-105"

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/auth"
 import { mapErrorToResponse } from "@/lib/api-utils"
+import { lockPayment } from "@/lib/payments/locking"
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,8 +20,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "orderId is required" }, { status: 400 })
     }
 
-    // Amount can be 0 if the user selected PICKUP
-    if (typeof amount !== 'number' || amount < 0) {
+    // Amount can be 0 only if the user selected PICKUP
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) {
       return NextResponse.json({ error: "valid amount is required" }, { status: 400 })
     }
 
@@ -37,6 +38,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 })
     }
 
+    if (order.paymentStatus !== 'PAID') {
+      return NextResponse.json({ error: "Cannot issue shipping invoice for an unpaid order" }, { status: 400 })
+    }
+
+    if (['CANCELLED', 'REFUNDED'].includes(order.status)) {
+      return NextResponse.json({ error: `Cannot issue shipping invoice for a ${order.status} order` }, { status: 400 })
+    }
+
     // Check if seller owns items in this order
     const hasItems = order.items.some(item => item.professionalId === user.id)
     if (!hasItems && !["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
@@ -44,45 +53,50 @@ export async function POST(request: NextRequest) {
     }
 
     // Ensure customer didn't select pickup if charging a shipping fee
-    if (order.deliveryMethod === 'PICKUP' && amount > 0) {
+    const isPickup = order.deliveryMethod === 'PICKUP'
+    if (isPickup && amount > 0) {
       return NextResponse.json(
         { error: "Customer selected PICKUP for this order. Shipping amount must be 0." },
         { status: 400 }
       )
     }
-
-    const isPickup = order.deliveryMethod === 'PICKUP'
-
-    // Prevent duplicate active invoices
-    const existingActive = await prisma.shippingInvoice.findFirst({
-      where: {
-        orderId,
-        professionalId: user.id,
-        status: 'PENDING',
-      }
-    })
-
-    if (existingActive) {
-      return NextResponse.json({ error: "Active invoice already exists for this order" }, { status: 400 })
+    if (!isPickup && amount === 0) {
+      return NextResponse.json(
+        { error: "Shipping amount must be greater than 0 for delivery orders." },
+        { status: 400 }
+      )
     }
 
-    // Create the invoice
-    // Expires in 7 days
+    // Prevent duplicate active invoices atomically
     const expiresAt = new Date()
     expiresAt.setDate(expiresAt.getDate() + 7)
+    const initialStatus = amount === 0 && isPickup ? 'PAID' : 'PENDING'
 
-    // Wait, if amount is 0 (Pickup), we can immediately mark it as PAID and pickupReady
-    const initialStatus = amount === 0 ? 'PAID' : 'PENDING'
+    const invoice = await prisma.$transaction(async (tx) => {
+      await lockPayment(tx, `shipping-invoice:${orderId}:${user.id}`)
 
-    const invoice = await prisma.shippingInvoice.create({
-      data: {
-        orderId,
-        professionalId: user.id,
-        amount,
-        status: initialStatus,
-        expiresAt,
-        pickupReady: isPickup,
+      const existingActive = await tx.shippingInvoice.findFirst({
+        where: {
+          orderId,
+          professionalId: user.id,
+          status: 'PENDING',
+        }
+      })
+
+      if (existingActive) {
+        throw Object.assign(new Error("Active invoice already exists for this order"), { status: 409 })
       }
+
+      return tx.shippingInvoice.create({
+        data: {
+          orderId,
+          professionalId: user.id,
+          amount,
+          status: initialStatus,
+          expiresAt,
+          pickupReady: isPickup,
+        }
+      })
     })
 
     // Note: The logic for handling pre-order completion (notifying buyer) goes here.

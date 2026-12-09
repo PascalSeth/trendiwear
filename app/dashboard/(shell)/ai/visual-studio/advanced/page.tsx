@@ -6,10 +6,10 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Sparkles, Upload, Download, X,
+  Layers as StudioHighlightIcon, Upload, Download, X,
   ShoppingBag, Zap, Eye, EyeOff, Search, Shirt,
   Check, Sliders, ChevronRight, ChevronLeft,
-  Plus, Copy, Wand2, Scissors, Maximize2,
+  Plus, Copy, Aperture as StudioLensIcon, Scissors, Maximize2,
   Palette, SunMedium, ChevronDown,
   UserCheck, Crown, Flame, Wine, Briefcase, Palmtree,
   Store, Landmark, Camera, ShieldCheck, Type, Compass,
@@ -57,7 +57,7 @@ const FASHION_STYLE_PRESETS: Array<{
     tag: "Authentic",
     desc: "Preserve natural cut, drape & soft studio lighting",
     imageUrl: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=500&q=80",
-    icon: Sparkles,
+    icon: StudioHighlightIcon,
     iconColor: "text-amber-600",
     bgTint: "bg-amber-100"
   },
@@ -141,7 +141,7 @@ const AI_ENGINES: Array<{
   desc: string;
 }> = [
   { id: "pro", label: "Studio Catalog", badge: "1 Credit", cost: "1 Credit", icon: Camera, iconColor: "text-violet-600", bgTint: "bg-violet-50", desc: "Studio softbox lighting for online store catalog." },
-  { id: "exclusive", label: "Ultra Editorial", badge: "4 Credits", cost: "4 Credits", icon: Sparkles, iconColor: "text-purple-600", bgTint: "bg-purple-50", desc: "Magazine quality with sharp fabric weave." },
+  { id: "exclusive", label: "Ultra Editorial", badge: "4 Credits", cost: "4 Credits", icon: StudioHighlightIcon, iconColor: "text-purple-600", bgTint: "bg-purple-50", desc: "Magazine quality with sharp fabric weave." },
 ];
 
 const QUICK_COLORS = [
@@ -183,7 +183,7 @@ const PROMPT_SUGGESTIONS = ["Silk sheen", "Gold embroidery", "Studio softbox", "
 const GENERATION_PHASES: Array<{ title: string; detail: string; icon: LucideIcon }> = [
   { title: "Composing Scene", detail: "Studio lighting & backdrop", icon: Compass },
   { title: "Tailoring Garment", detail: "Preserving authentic drape", icon: Scissors },
-  { title: "Refining Details", detail: "Fabric texture & highlights", icon: Sparkles },
+  { title: "Refining Details", detail: "Fabric texture & highlights", icon: StudioHighlightIcon },
   { title: "Developing Photo", detail: "Rendering high-res visual", icon: Camera },
 ];
 
@@ -738,7 +738,7 @@ export default function VisualStudioPage() {
             {/* Aurora Glow Blob 3: Center Halo (Peach, Violet & Cream) */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-gradient-to-r from-violet-300/25 via-pink-200/30 to-amber-200/25 blur-[100px]" />
 
-            {/* Whimsical Floating Sparkles */}
+            
             <div className="absolute top-8 left-12 text-indigo-400/40 text-lg select-none">✦</div>
             <div className="absolute top-20 right-24 text-pink-400/40 text-sm select-none">✨</div>
             <div className="absolute bottom-24 left-20 text-teal-400/40 text-base select-none">✧</div>
@@ -1131,7 +1131,7 @@ export default function VisualStudioPage() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5 fill-white" />
+                    <StudioHighlightIcon className="w-3.5 h-3.5 fill-white" />
                     <span>Render</span>
                     <span className="text-[10px] font-bold text-indigo-100 opacity-90">({activeEngineObj.cost})</span>
                   </>
@@ -1365,7 +1365,7 @@ export default function VisualStudioPage() {
                     {([
                       ["shirt_only", "Shirt", Shirt],
                       ["from_photo", "Photo", UserCheck],
-                      ["imagined", "AI Model", Wand2],
+                      ["imagined", "AI Model", StudioLensIcon],
                     ] as const).map(([mode, label, Icon]) => (
                       <button
                         key={mode}
@@ -1546,7 +1546,7 @@ export default function VisualStudioPage() {
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 fill-white" />
+                      <StudioHighlightIcon className="w-3.5 h-3.5 fill-white" />
                       <span>Render</span>
                       <span className="text-[9px] font-bold text-indigo-100 opacity-90">({activeEngineObj.cost})</span>
                     </>
