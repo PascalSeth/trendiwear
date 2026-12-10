@@ -105,14 +105,14 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 w-full border-b border-stone-200/80 bg-white/90 backdrop-blur-xl">
-        <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
+      <header className="sticky top-0 z-30 w-full border-b border-stone-200/80 bg-white/95 backdrop-blur-xl">
+        <div className="flex h-14 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4 lg:px-6">
           {/* LEFT: Sidebar Toggles & Breadcrumb */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onMenuClick}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -121,7 +121,7 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
             <button
               type="button"
               onClick={onDesktopToggleSidebar}
-              className="hidden h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] lg:flex"
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] lg:flex"
               aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
@@ -134,6 +134,17 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
 
             <div className="hidden h-4 w-px bg-stone-200 sm:block" />
 
+            {/* Mobile Page Title */}
+            <div className="flex flex-col min-w-0 sm:hidden">
+              <span className="text-[13.5px] font-bold text-slate-900 tracking-tight truncate leading-tight">
+                {pageTitle}
+              </span>
+              <span className="text-[10px] font-medium text-slate-400 truncate leading-tight">
+                {displayName}
+              </span>
+            </div>
+
+            {/* Desktop Breadcrumb */}
             <div className="hidden sm:flex items-center gap-1.5 text-xs min-w-0">
               <span className="font-medium text-stone-400">Dashboard</span>
               <ChevronRight className="h-3.5 w-3.5 text-stone-300 shrink-0" />
@@ -164,11 +175,11 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
           </div>
 
           {/* RIGHT: Subscription, Notifications & User Capsule */}
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] md:hidden"
+              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl sm:rounded-lg border border-stone-200 bg-white text-stone-600 transition-colors hover:border-[#2563EB]/40 hover:text-[#2563EB] md:hidden"
               aria-label="Search"
             >
               <Search className="h-4 w-4" />
@@ -180,13 +191,13 @@ const DashboardTopBar: React.FC<DashboardTopBarProps> = ({
               <NotificationBell context="business" />
             </div>
 
-            <div className="h-4 w-px bg-stone-200" />
+            <div className="hidden sm:block h-4 w-px bg-stone-200" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="group flex items-center gap-2 rounded-full border border-stone-200/90 bg-white p-0.5 pr-2.5 text-left transition-colors hover:border-[#2563EB]/35 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
+                  className="group flex items-center gap-2 rounded-full border border-stone-200/90 bg-white p-0.5 sm:pr-2.5 text-left transition-colors hover:border-[#2563EB]/35 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                 >
                   <div className="relative shrink-0">
                     {displayImage ? (

@@ -1,13 +1,13 @@
 'use client';
 
-import { 
-  LayoutDashboard, 
-  Package, 
-  ShoppingCart, 
-  Calendar, 
-  Menu, 
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Calendar,
+  Menu,
   Users,
-  Layers
+  Layers,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -18,120 +18,159 @@ import { motion } from 'framer-motion';
 interface DashboardBottomNavProps {
   role: Role;
   onMenuClick: () => void;
+  isMenuOpen?: boolean;
 }
 
-const DashboardBottomNav: React.FC<DashboardBottomNavProps> = ({ role, onMenuClick }) => {
-  const pathname = usePathname();
+interface BottomNavItem {
+  label: string;
+  href: string;
+  icon: React.ElementType;
+  matchPrefix?: string;
+}
 
-  const isActive = (path: string) => pathname === path;
+const DashboardBottomNav: React.FC<DashboardBottomNavProps> = ({
+  role,
+  onMenuClick,
+  isMenuOpen = false,
+}) => {
+  const pathname = usePathname() || '';
 
-  const getNavItems = () => {
-    const baseItems = [
-      {
-        label: 'Home',
-        href: '/dashboard',
-        icon: <LayoutDashboard className="h-5 w-5" />,
-      },
-    ];
+  const navItems: BottomNavItem[] =
+    role === Role.PROFESSIONAL
+      ? [
+          {
+            label: 'Home',
+            href: '/dashboard',
+            icon: LayoutDashboard,
+          },
+          {
+            label: 'Products',
+            href: '/dashboard/catalogue/products',
+            matchPrefix: '/dashboard/catalogue',
+            icon: Package,
+          },
+          {
+            label: 'Orders',
+            href: '/dashboard/orders',
+            matchPrefix: '/dashboard/orders',
+            icon: ShoppingCart,
+          },
+          {
+            label: 'Bookings',
+            href: '/dashboard/bookings',
+            matchPrefix: '/dashboard/bookings',
+            icon: Calendar,
+          },
+        ]
+      : [
+          {
+            label: 'Home',
+            href: '/dashboard',
+            icon: LayoutDashboard,
+          },
+          {
+            label: 'Catalogue',
+            href: '/dashboard/catalogue/products',
+            matchPrefix: '/dashboard/catalogue',
+            icon: Layers,
+          },
+          {
+            label: 'Orders',
+            href: '/dashboard/orders',
+            matchPrefix: '/dashboard/orders',
+            icon: ShoppingCart,
+          },
+          {
+            label: 'Users',
+            href: '/dashboard/customers',
+            matchPrefix: '/dashboard/customers',
+            icon: Users,
+          },
+        ];
 
-    if (role === Role.PROFESSIONAL) {
-      return [
-        ...baseItems,
-        {
-          label: 'Products',
-          href: '/dashboard/catalogue/products',
-          icon: <Package className="h-5 w-5" />,
-        },
-        {
-          label: 'Orders',
-          href: '/dashboard/orders',
-          icon: <ShoppingCart className="h-5 w-5" />,
-        },
-        {
-          label: 'Bookings',
-          href: '/dashboard/bookings',
-          icon: <Calendar className="h-5 w-5" />,
-        },
-      ];
-    }
-
-    return [
-      ...baseItems,
-      {
-        label: 'Catalogue',
-        href: '/dashboard/catalogue/products',
-        icon: <Layers className="h-5 w-5" />,
-      },
-      {
-        label: 'Orders',
-        href: '/dashboard/orders',
-        icon: <ShoppingCart className="h-5 w-5" />,
-      },
-      {
-        label: 'Users',
-        href: '/dashboard/customers', // Defaulting to customers for admins
-        icon: <Users className="h-5 w-5" />,
-      },
-    ];
+  const isItemActive = (item: BottomNavItem) => {
+    if (item.href === '/dashboard') return pathname === '/dashboard';
+    return pathname === item.href || (item.matchPrefix ? pathname.startsWith(item.matchPrefix) : false);
   };
 
-  const navItems = getNavItems();
+  const anyTabActive = navItems.some(isItemActive);
+  const moreActive = isMenuOpen || (!anyTabActive && pathname.startsWith('/dashboard/'));
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden">
-      <div className="relative">
-        {/* Visual Background with Glassmorphism */}
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl border-t border-slate-200/50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]" />
-        
-        {/* Navigation Items */}
-        <div className="relative flex items-center justify-around h-20 px-2 pb-safe">
-          {navItems.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
+    <nav
+      aria-label="Mobile dashboard navigation"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 lg:hidden"
+    >
+      <div className="pointer-events-auto mx-auto flex h-[62px] max-w-md items-center justify-between rounded-[24px] border border-slate-200/90 bg-white/95 px-2 shadow-[0_14px_36px_-10px_rgba(15,23,42,0.22),0_4px_14px_-4px_rgba(37,99,235,0.14)] backdrop-blur-2xl">
+        {navItems.map((item) => {
+          const active = isItemActive(item) && !isMenuOpen;
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className="relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-colors"
+            >
+              {active && (
+                <motion.span
+                  layoutId="dashboard-mobile-nav-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-x-1 inset-y-1 rounded-2xl bg-[#EFF6FF] border border-[#2563EB]/20"
+                />
+              )}
+              <span
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1.5 min-w-[64px] transition-all duration-300",
-                  active ? "text-violet-600" : "text-slate-400"
+                  'relative z-10 flex h-6 w-6 items-center justify-center transition-colors',
+                  active ? 'text-[#2563EB]' : 'text-slate-500'
                 )}
               >
-                <div className={cn(
-                  "relative p-2 rounded-2xl transition-all duration-500",
-                  active ? "bg-violet-50 shadow-sm" : "hover:bg-slate-50"
-                )}>
-                  {active && (
-                    <motion.div
-                      layoutId="bottom-nav-indicator"
-                      className="absolute inset-0 bg-violet-100/50 rounded-2xl -z-10"
-                      transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                    />
-                  )}
-                  {item.icon}
-                </div>
-                <span className={cn(
-                  "text-[10px] font-bold uppercase tracking-wider",
-                  active ? "opacity-100" : "opacity-70"
-                )}>
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
+                <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.25 : 1.9} />
+              </span>
+              <span
+                className={cn(
+                  'relative z-10 text-[10px] leading-none tracking-tight transition-colors',
+                  active ? 'font-bold text-[#2563EB]' : 'font-medium text-slate-500'
+                )}
+              >
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
 
-          {/* "More" Button to open Sidebar */}
-          <button
-            onClick={onMenuClick}
-            className="flex flex-col items-center justify-center gap-1.5 min-w-[64px] text-slate-400 hover:text-slate-900 transition-all duration-300"
+        {/* Menu / More Drawer Trigger */}
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-expanded={isMenuOpen}
+          aria-label="Open full dashboard menu"
+          className="relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-colors"
+        >
+          {moreActive && (
+            <motion.span
+              layoutId="dashboard-mobile-nav-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-x-1 inset-y-1 rounded-2xl bg-[#EFF6FF] border border-[#2563EB]/20"
+            />
+          )}
+          <span
+            className={cn(
+              'relative z-10 flex h-6 w-6 items-center justify-center transition-colors',
+              moreActive ? 'text-[#2563EB]' : 'text-slate-500'
+            )}
           >
-            <div className="p-2 rounded-2xl hover:bg-slate-50">
-              <Menu className="h-5 w-5" />
-            </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider opacity-70">
-              More
-            </span>
-          </button>
-        </div>
+            <Menu className="h-[19px] w-[19px]" strokeWidth={moreActive ? 2.25 : 1.9} />
+          </span>
+          <span
+            className={cn(
+              'relative z-10 text-[10px] leading-none tracking-tight transition-colors',
+              moreActive ? 'font-bold text-[#2563EB]' : 'font-medium text-slate-500'
+            )}
+          >
+            Menu
+          </span>
+        </button>
       </div>
     </nav>
   );

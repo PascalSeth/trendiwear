@@ -29,6 +29,7 @@ import {
   DollarSign,
   Rocket,
   Eye,
+  X,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -47,6 +48,8 @@ type DashboardSidebarProps = {
   userInfo?: UserInfo;
   collapsed?: boolean;
   onToggle?: () => void;
+  isMobileDrawer?: boolean;
+  onClose?: () => void;
 };
 
 interface NavItem {
@@ -75,6 +78,8 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   userInfo,
   onToggle,
   collapsed = false,
+  isMobileDrawer = false,
+  onClose,
 }) => {
   const { start, pending } = useSignOut();
   const pathname = usePathname();
@@ -399,7 +404,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }
 
     return (
-      <Link key={item.label} href={item.href!} className="block">
+      <Link key={item.label} href={item.href!} onClick={() => onClose?.()} className="block">
         {content}
       </Link>
     );
@@ -408,21 +413,24 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   return (
     <aside
       className={cn(
-        'fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-stone-200/80 bg-white transition-all duration-300 ease-in-out',
-        collapsed ? 'w-16' : 'w-56'
+        'flex flex-col border-r border-stone-200/80 bg-white transition-all duration-300 ease-in-out',
+        isMobileDrawer
+          ? 'relative h-full w-full'
+          : cn('fixed left-0 top-0 z-40 h-screen', collapsed ? 'w-16' : 'w-56')
       )}
     >
       <div className="flex h-full flex-col overflow-hidden">
         {/* Brand Header */}
         <div
           className={cn(
-            'relative flex-shrink-0 border-b border-stone-100 bg-gradient-to-b from-[#EFF6FF] to-white py-4',
-            collapsed ? 'px-2' : 'px-4'
+            'relative flex-shrink-0 border-b border-stone-100 bg-gradient-to-b from-[#EFF6FF] to-white py-4 flex items-center justify-between gap-2',
+            collapsed ? 'px-2 justify-center' : 'px-4'
           )}
         >
           <Link
             href="/"
-            className={cn('flex items-center', collapsed ? 'justify-center' : 'gap-2.5')}
+            onClick={() => onClose?.()}
+            className={cn('flex items-center min-w-0', collapsed ? 'justify-center' : 'gap-2.5')}
           >
             <div className="relative h-8 w-8 shrink-0 rounded-xl bg-white border border-stone-200/80 shadow-2xs flex items-center justify-center p-1">
               <Image
@@ -444,6 +452,17 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </div>
             )}
           </Link>
+
+          {isMobileDrawer && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close navigation menu"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200/80 bg-white text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* Navigation Groups */}
