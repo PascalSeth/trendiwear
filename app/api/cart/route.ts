@@ -140,13 +140,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Product currently out of stock" }, { status: 400 })
     }
 
+    const normalizedSize = typeof size === "string" ? size.trim() : ""
+    const normalizedColor = typeof color === "string" ? color.trim() : ""
+
     const existingItem = await prisma.cartItem.findUnique({
       where: {
         userId_productId_size_color: {
           userId: user.id,
           productId,
-          size: size || "",
-          color: color || "",
+          size: normalizedSize,
+          color: normalizedColor,
         },
       },
     })
@@ -188,8 +191,8 @@ export async function POST(request: NextRequest) {
           userId: user.id,
           productId,
           quantity,
-          size,
-          color,
+          size: normalizedSize,
+          color: normalizedColor,
         },
         include: {
           product: {

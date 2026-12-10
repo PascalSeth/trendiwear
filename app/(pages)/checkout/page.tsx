@@ -1,18 +1,35 @@
 'use client'
 
-import { LoadingMarker } from '@/app/components/LoadingOverlay';
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, MapPin, Check, Plus,  ShieldCheck, Info, Pencil, X, Truck, Package } from 'lucide-react'
+import {
+  ArrowLeft,
+  MapPin,
+  Check,
+  Plus,
+  ShieldCheck,
+  Info,
+  Pencil,
+  X,
+  Truck,
+  Store,
+  Loader2,
+  Lock,
+  ChevronDown,
+  ChevronUp,
+  Home,
+  Briefcase,
+  ArrowRight,
+} from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useCartStore, selectCartItems, selectCartSummary } from '@/lib/stores'
-import { Button } from '@/components/ui/button'
 import AddressAutocomplete, { AddressResult } from '@/app/components/AddressAutocomplete'
 import dynamic from 'next/dynamic'
 import { calculateDistance } from '@/lib/utils/geo'
+
 const PickupMap = dynamic(() => import('@/app/components/checkout/PickupMap'), { ssr: false })
 
 interface Address {
@@ -30,7 +47,6 @@ interface Address {
   isDefault: boolean
   isDeleted: boolean
 }
-
 
 const EMPTY_FORM = {
   type: 'HOME',
@@ -56,22 +72,37 @@ export default function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null)
 
   const [isProcessing, setIsProcessing] = useState(false)
-  // 'none' | 'new' | 'edit'
+  const [savingAddress, setSavingAddress] = useState(false)
   const [formMode, setFormMode] = useState<'none' | 'new' | 'edit'>('none')
   const [editingAddress, setEditingAddress] = useState<Address | null>(null)
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false)
 
-  // Form State
   const [form, setForm] = useState(EMPTY_FORM)
-  const [deliveryMethod, setDeliveryMethod] = useState<'DELIVERY' | 'PICKUP'>('DELIVERY')
-  // Geolocation handled by AddressAutocomplete component
-  const allAllowPickup = cartItems.every(i => i.product.allowPickup)
-  const allAllowDelivery = cartItems.every(i => i.product.allowDelivery)
+  const allAllowPickup = cartItems.every((i) => i.product.allowPickup)
+  const allAllowDelivery = cartItems.every((i) => i.product.allowDelivery)
+  const [deliveryMethod, setDeliveryMethod] = useState<'DELIVERY' | 'PICKUP'>(
+    allAllowDelivery ? 'DELIVERY' : 'PICKUP'
+  )
 
+  useEffect(() => {
+    if (!allAllowDelivery && allAllowPickup) {
+      setDeliveryMethod('PICKUP')
+    }
+  }, [allAllowDelivery, allAllowPickup])
 
-  // Derived: Unique sellers for pickup
-  const pickupSellers = React.useMemo(() => {
-    const sellersMap = new Map()
-    cartItems.forEach(item => {
+  // Unique sellers for pickup map & distance list
+  const pickupSellers = useMemo(() => {
+    const sellersMap = new Map<
+      string,
+      {
+        name: string
+        lat: number | null
+        lng: number | null
+        address: string | null
+        fullName: string
+      }
+    >()
+    cartItems.forEach((item) => {
       const prof = item.product.professional
       if (prof && prof.professionalProfile) {
         sellersMap.set(prof.professionalProfile.businessName, {
@@ -79,14 +110,14 @@ export default function CheckoutPage() {
           lat: prof.professionalProfile.latitude,
           lng: prof.professionalProfile.longitude,
           address: prof.professionalProfile.location,
-          fullName: `${prof.firstName} ${prof.lastName}`
+          fullName: `${prof.firstName} ${prof.lastName}`,
         })
       }
     })
     return Array.from(sellersMap.values())
   }, [cartItems])
 
-  const selectedAddress = addresses.find(a => a.id === selectedAddressId)
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId)
 
   useEffect(() => {
     if (cartItems.length === 0) router.push('/cart')
@@ -98,15 +129,16 @@ export default function CheckoutPage() {
         const [addrRes, meRes] = await Promise.all([fetch('/api/addresses'), fetch('/api/me')])
         if (addrRes.ok) {
           const data = await addrRes.json()
-          setAddresses(data.addresses)
-          if (data.addresses.length > 0) {
-            setSelectedAddressId(data.addresses[0].id)
+          const list: Address[] = data.addresses || []
+          setAddresses(list)
+          if (list.length > 0) {
+            const defaultAddr = list.find((a) => a.isDefault) || list[0]
+            setSelectedAddressId(defaultAddr.id)
           } else {
             setFormMode('new')
           }
         }
         if (meRes.ok) {
-          // meData fetch remains if needed for other things, but email state was removed
           await meRes.json()
         }
       } catch (err) {
@@ -149,6 +181,7 @@ export default function CheckoutPage() {
 
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSavingAddress(true)
     try {
       const isEditing = formMode === 'edit' && editingAddress
       const url = isEditing ? `/api/addresses/${editingAddress.id}` : '/api/addresses'
@@ -163,10 +196,10 @@ export default function CheckoutPage() {
       if (res.ok) {
         const saved = await res.json()
         if (isEditing) {
-          setAddresses(prev => prev.map(a => (a.id === saved.id ? saved : a)))
+          setAddresses((prev) => prev.map((a) => (a.id === saved.id ? saved : a)))
           toast.success('Address updated')
         } else {
-          setAddresses(prev => [saved, ...prev])
+          setAddresses((prev) => [saved, ...prev])
           setSelectedAddressId(saved.id)
           toast.success('Address saved')
         }
@@ -175,13 +208,19 @@ export default function CheckoutPage() {
         toast.error('Failed to save address')
       }
     } catch {
-      toast.error('An error occurred')
+      toast.error('Could not save address')
+    } finally {
+      setSavingAddress(false)
     }
   }
 
   const handlePayNow = async () => {
     if (!selectedAddressId) {
-      toast.error('Please select a delivery address')
+      toast.error('Please select or save a delivery address')
+      return
+    }
+    if (formMode !== 'none') {
+      toast.error('Please finish saving your address first')
       return
     }
     setIsProcessing(true)
@@ -195,14 +234,13 @@ export default function CheckoutPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           addressId: selectedAddressId,
-          items: cartItems.map(i => ({
+          items: cartItems.map((i) => ({
             productId: i.product.id,
             quantity: i.quantity,
             size: i.size,
             color: i.color,
           })),
           deliveryMethod,
-          // No paystackReference yet — order created as PENDING
         }),
       })
 
@@ -212,7 +250,7 @@ export default function CheckoutPage() {
       const orderId: string = orderData.id
       toast.dismiss('checkout-toast')
 
-      // Step 2: Initialize payment with proper per-seller splits
+      // Step 2: Initialize payment with server-built per-seller splits
       const initRes = await fetch('/api/payments/initialize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -227,8 +265,7 @@ export default function CheckoutPage() {
 
       const { accessCode, reference } = initData
 
-      // Step 3: Open Paystack inline widget using the server-generated access code
-      // This ensures the split configuration built server-side is used
+      // Step 3: Open Paystack inline widget using server-generated access code
       setTimeout(async () => {
         const PaystackPop = (await import('@paystack/inline-js')).default
         const popup = new PaystackPop()
@@ -238,25 +275,34 @@ export default function CheckoutPage() {
             try {
               toast.loading('Verifying payment…', { id: 'verify-toast' })
 
-              const verifyRes = await fetch(`/api/payments/verify?reference=${encodeURIComponent(transaction.reference || reference)}`)
+              const verifyRes = await fetch(
+                `/api/payments/verify?reference=${encodeURIComponent(
+                  transaction.reference || reference
+                )}`
+              )
               const verifyData = await verifyRes.json()
 
-              if (!verifyRes.ok || !verifyData.success) throw new Error(verifyData.error || 'Verification failed')
+              if (!verifyRes.ok || !verifyData.success) {
+                throw new Error(verifyData.error || 'Verification failed')
+              }
 
               if (verifyData.status === 'refund_pending' || verifyData.status === 'refunded') {
                 toast.dismiss('verify-toast')
                 toast.info(verifyData.message)
-                router.push(`/orders/${orderId}/payment-complete?reference=${encodeURIComponent(transaction.reference || reference)}`)
+                router.push(
+                  `/orders/${orderId}/payment-complete?reference=${encodeURIComponent(
+                    transaction.reference || reference
+                  )}`
+                )
                 return
               }
 
               toast.dismiss('verify-toast')
               toast.success('Payment successful! Order placed.')
-              
-              // Clear the local cart state instantly (backend cart is cleared by the webhook/verification)
               useCartStore.getState().clearCart()
-              
-              router.push(`/orders/${orderId}/payment-complete?reference=${transaction.reference || reference}`)
+              router.push(
+                `/orders/${orderId}/payment-complete?reference=${transaction.reference || reference}`
+              )
             } catch (err) {
               toast.dismiss('verify-toast')
               console.error('Verification error:', err)
@@ -281,380 +327,749 @@ export default function CheckoutPage() {
 
   if (cartItems.length === 0) return null
 
+  const itemCount =
+    summary?.itemCount ?? cartItems.reduce((sum, item) => sum + item.quantity, 0)
+  const subtotal =
+    summary?.subtotal ??
+    cartItems.reduce(
+      (sum, item) =>
+        sum + (item.product.effectivePrice || item.product.price) * item.quantity,
+      0
+    )
+  const handlingFee = Math.round(subtotal * 0.03 * 100) / 100
+  const estimatedTotal =
+    summary?.estimatedTotal ?? Math.round((subtotal + handlingFee) * 100) / 100
+
+  const canPay = !isProcessing && Boolean(selectedAddressId) && formMode === 'none'
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] text-stone-900 pb-24">
+    <div className="min-h-screen bg-[#FDFBF8] text-stone-900 pt-20 pb-28 lg:pb-16">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10">
+        {/* ── EDITORIAL HEADER + 3-STEP PROGRESS ── */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pb-6 border-b border-stone-200/80">
+          <div>
+            <Link
+              href="/cart"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-[#6B1D2F] transition-colors mb-2.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Bag</span>
+            </Link>
+            <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-stone-950 leading-none">
+              Secure Checkout
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-stone-500">
+              Choose how you&apos;d like to receive your order and complete payment securely.
+            </p>
+          </div>
 
-      {/* Top Nav */}
-      <div className="bg-white border-b border-stone-200 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <Link href="/cart" className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-stone-500 hover:text-stone-900 transition-colors">
-            <ArrowLeft size={16} /> Back to Bag
-          </Link>
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="text-emerald-600" size={20} />
-            <span className="font-serif">Secure Checkout</span>
+          {/* 3-Step Checkout Progress */}
+          <div className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full border border-stone-200/80 bg-white px-3.5 py-2 text-[11px] font-semibold">
+            <Link href="/cart" className="inline-flex items-center gap-1.5 text-emerald-700">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <Check className="h-3 w-3" strokeWidth={2.5} />
+              </span>
+              Bag
+            </Link>
+            <span className="h-px w-4 bg-emerald-200" />
+            <span className="inline-flex items-center gap-1.5 text-[#6B1D2F]">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#6B1D2F] text-[10px] font-bold text-white">
+                2
+              </span>
+              Delivery
+            </span>
+            <span className="h-px w-4 bg-stone-200" />
+            <span className="inline-flex items-center gap-1.5 text-stone-400">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-stone-100 text-[10px] font-bold text-stone-500">
+                3
+              </span>
+              Payment
+            </span>
           </div>
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-
-          {/* LEFT: Delivery */}
-          <div className="lg:col-span-7 space-y-10">
-            <div>
-              <h1 className="text-3xl font-serif font-medium mb-2">Delivery Details</h1>
-              <p className="text-stone-500 font-light">Choose where you&apos;d like your items delivered</p>
+        {/* ── MOBILE COLLAPSIBLE ORDER SUMMARY ACCORDION ── */}
+        <div className="mt-5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileSummaryOpen((o) => !o)}
+            className="flex w-full items-center justify-between rounded-2xl border border-stone-200/80 bg-white px-4 py-3.5 text-left shadow-xs"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-stone-800">
+              <span>
+                Order Summary ({itemCount} {itemCount === 1 ? 'piece' : 'pieces'})
+              </span>
+              {mobileSummaryOpen ? (
+                <ChevronUp className="h-4 w-4 text-stone-400" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-stone-400" />
+              )}
             </div>
+            <span className="text-sm font-bold text-[#6B1D2F] tabular-nums">
+              GH₵{estimatedTotal.toFixed(2)}
+            </span>
+          </button>
 
-            {/* Fulfillment Selection */}
-            {(allAllowDelivery || allAllowPickup) && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {allAllowDelivery && (
-                  <div
-                    onClick={() => setDeliveryMethod('DELIVERY')}
-                    className={`cursor-pointer p-6 border transition-all flex items-center gap-4 ${deliveryMethod === 'DELIVERY' ? 'border-stone-900 bg-white shadow-sm' : 'border-stone-200 bg-transparent hover:border-stone-300'}`}
-                  >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${deliveryMethod === 'DELIVERY' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-400'}`}>
-                      <Truck size={20} />
-                    </div>
-                    <div>
-                      <h4 className="font-medium text-stone-900">Standard Delivery</h4>
-                      <p className="text-xs text-stone-500">Delivered to your address</p>
-                    </div>
-                    {deliveryMethod === 'DELIVERY' && <Check size={16} className="ml-auto text-stone-900" />}
-                  </div>
-                )}
-                {allAllowPickup && (
-                  <div
-                    onClick={() => setDeliveryMethod('PICKUP')}
-                    className={`cursor-pointer p-6 border transition-all flex items-center gap-4 ${deliveryMethod === 'PICKUP' ? 'border-stone-900 bg-white shadow-sm' : 'border-stone-200 bg-transparent hover:border-stone-300'}`}
-                  >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${deliveryMethod === 'PICKUP' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-400'}`}>
-                      <Package size={20} />
-                    </div>
-                    <div>
-                      <h4 className="font-medium text-stone-900">Store Pickup</h4>
-                      <p className="text-xs text-stone-500">Collect from seller location</p>
-                    </div>
-                    {deliveryMethod === 'PICKUP' && <Check size={16} className="ml-auto text-stone-900" />}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {loadingAddresses ? (
-              <div className="flex items-center gap-3 text-stone-500 py-10">
-                <LoadingMarker /> Loading addresses...
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <AnimatePresence mode="popLayout">
-                  {/* Address Cards */}
-                  {formMode !== 'new' && addresses.map(addr => (
-                    <motion.div
-                      key={addr.id}
-                      layout
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                    >
-                      {/* Edit mode for this address */}
-                      {formMode === 'edit' && editingAddress?.id === addr.id ? (
-                        <AddressForm 
-                          form={form}
-                          setForm={setForm}
-                          formMode={formMode as 'new' | 'edit'}
-                          addresses={addresses}
-                          handleSaveAddress={handleSaveAddress}
-                          closeForm={closeForm}
-                        />
-                      ) : (
-                        <div
-                          onClick={() => setSelectedAddressId(addr.id)}
-                          className={`group cursor-pointer p-6 border transition-all ${selectedAddressId === addr.id ? 'border-stone-900 bg-white shadow-sm' : 'border-stone-200 bg-transparent hover:border-stone-300'}`}
-                        >
-                          <div className="flex justify-between items-start mb-4">
-                            <span className="font-mono text-xs uppercase tracking-widest text-stone-500 flex items-center gap-2">
-                              <MapPin size={14} /> {addr.type}
-                            </span>
-                            <div className="flex items-center gap-3">
-                              {/* Edit button */}
-                              <button
-                                onClick={e => { e.stopPropagation(); openEdit(addr) }}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity text-stone-400 hover:text-stone-900 flex items-center gap-1 font-mono text-xs uppercase tracking-widest"
-                              >
-                                <Pencil size={12} /> Edit
-                              </button>
-                              {selectedAddressId === addr.id && (
-                                <div className="w-5 h-5 bg-stone-900 rounded-full flex items-center justify-center">
-                                  <Check size={12} className="text-white" />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <h3 className="font-medium text-stone-900 mb-1">{addr.firstName} {addr.lastName}</h3>
-                          <p className="text-sm text-stone-500 leading-relaxed">
-                            {addr.street}<br />
-                            {addr.city}, {addr.state} {addr.zipCode}<br />
-                            {addr.country}
-                          </p>
-                        </div>
-                      )}
-                    </motion.div>
-                  ))}
-
-                  {/* New address form */}
-                  {formMode === 'new' && (
-                    <motion.div key="new-form" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                      <AddressForm 
-                        form={form}
-                        setForm={setForm}
-                        formMode={formMode as 'new' | 'edit'}
-                        addresses={addresses}
-                        handleSaveAddress={handleSaveAddress}
-                        closeForm={closeForm}
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Add new prompt */}
-                {formMode === 'none' && (
-                  <div
-                    onClick={openNew}
-                    className="cursor-pointer p-6 border border-dashed border-stone-300 bg-transparent hover:bg-white transition-all flex flex-col items-center justify-center text-stone-500 hover:text-stone-900 gap-2 min-h-[80px]"
-                  >
-                    <Plus size={20} />
-                    <span className="font-mono text-xs uppercase tracking-widest">Add New Address</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Pickup Details & Map */}
-            {deliveryMethod === 'PICKUP' && pickupSellers.length > 0 && (
-              <motion.div 
+          <AnimatePresence>
+            {mobileSummaryOpen && (
+              <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
-                className="space-y-6"
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
               >
-                <div className="bg-white border border-stone-200 p-8 rounded-none space-y-8">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-xl font-serif">Collection Points</h3>
-                      <p className="text-stone-500 text-sm mt-1">Visit our artisans at their studio locations</p>
+                <div className="mt-2 rounded-2xl border border-stone-200/80 bg-white p-4 space-y-3">
+                  {cartItems.map((item) => (
+                    <div key={`m-${item.id}`} className="flex items-center gap-3">
+                      <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-stone-100 border border-stone-200/60">
+                        <Image
+                          src={item.product.images?.[0] || '/placeholder-product.jpg'}
+                          alt={item.product.name}
+                          fill
+                          sizes="44px"
+                          className="object-cover"
+                        />
+                        <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-stone-900 px-1 text-[9px] font-bold text-white">
+                          {item.quantity}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-stone-900">
+                          {item.product.name}
+                        </p>
+                        {(item.size || item.color) && (
+                          <p className="text-[11px] text-stone-400">
+                            {[item.size && `Size ${item.size}`, item.color]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-xs font-bold text-stone-900 tabular-nums">
+                        GH₵{((item.product.effectivePrice || item.product.price) * item.quantity).toFixed(2)}
+                      </span>
                     </div>
-                    <div className="h-10 w-10 bg-amber-50 rounded-full flex items-center justify-center text-amber-600">
-                      <MapPin size={20} />
+                  ))}
+                  <div className="border-t border-stone-100 pt-2.5 space-y-1 text-xs">
+                    <div className="flex justify-between text-stone-500">
+                      <span>Subtotal</span>
+                      <span className="tabular-nums">GH₵{subtotal.toFixed(2)}</span>
                     </div>
-                  </div>
-
-                  {/* Map Aspect - Cinematic Atelier Style */}
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.98 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="max-w-full rounded-[2.5rem] overflow-hidden border-8 border-white shadow-2xl relative group bg-stone-100 h-[400px]"
-                  >
-                    <PickupMap 
-                      userAddress={selectedAddress}
-                      sellers={pickupSellers}
-                    />
-                  </motion.div>
-
-                  {/* Seller List with Distances */}
-                  <div className="space-y-4">
-                    {pickupSellers.map((seller, idx) => {
-                      const dist = selectedAddress?.latitude && selectedAddress?.longitude && seller.lat && seller.lng
-                        ? calculateDistance(selectedAddress.latitude as number, selectedAddress.longitude as number, seller.lat as number, seller.lng as number)
-                        : null;
-
-                      return (
-                        <div key={idx} className="flex items-center justify-between p-4 border border-stone-100 hover:border-stone-200 transition-colors">
-                          <div className="flex gap-4 items-center">
-                            <div className="w-12 h-12 bg-stone-50 flex items-center justify-center border border-stone-100 italic font-serif text-lg text-stone-400">
-                              {seller.name.charAt(0)}
-                            </div>
-                            <div>
-                              <h4 className="font-medium text-stone-900">{seller.name}</h4>
-                              <p className="text-xs text-stone-500 truncate max-w-[200px]">{seller.address}</p>
-                            </div>
-                          </div>
-                          {dist !== null && (
-                             <div className="text-right">
-                               <span className="block text-sm font-bold text-stone-900">{dist} km</span>
-                               <span className="text-[9px] font-mono uppercase tracking-widest text-stone-400">to collection</span>
-                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                    <div className="flex justify-between text-stone-500">
+                      <span>Handling fee (3%)</span>
+                      <span className="tabular-nums">GH₵{handlingFee.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-stone-500">
+                      <span>Delivery</span>
+                      <span>
+                        {deliveryMethod === 'PICKUP' ? 'Free (Pickup)' : 'Carrier quote'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </motion.div>
             )}
+          </AnimatePresence>
+        </div>
 
-            {/* Payment Notice */}
-            <div className="p-6 bg-emerald-50/50 border border-emerald-100 flex gap-4 items-start">
-              <ShieldCheck className="text-emerald-600 mt-1" size={24} />
-              <div>
-                <h4 className="font-medium text-stone-900 mb-1">✅ 100% Protected Payment</h4>
-                <div className="text-sm text-stone-600 leading-relaxed">
-                  Your payment is safely held by <strong>TrendiZip</strong>. The seller is only paid when your delivery is complete. 
-                  <span className="block mt-2 text-stone-400 text-xs italic">Note: We are not responsible for any payments made outside our official checkout.</span>
+        {/* ── MAIN 2-COLUMN CHECKOUT GRID ── */}
+        <div className="mt-6 lg:mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT 7 COLS: FULFILLMENT + ADDRESSES + PICKUP MAP */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Step 1: Fulfillment Method */}
+            {(allAllowDelivery || allAllowPickup) && (
+              <section className="rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-[0_6px_24px_-12px_rgba(28,25,23,0.06)] space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-serif text-lg font-semibold text-stone-950">
+                      1. Fulfillment Method
+                    </h2>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Choose door-to-door delivery or collect directly from the studio
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          {/* RIGHT: Order Summary */}
-          <div className="lg:col-span-5">
-            <div className="bg-white border border-stone-200 p-8 sticky top-28">
-              <h2 className="text-xl font-serif text-stone-900 mb-6">Order Summary</h2>
-
-              {/* Items */}
-              <div className="max-h-[280px] overflow-y-auto mb-6 pr-2 space-y-4">
-                {cartItems.map(item => (
-                  <div key={item.id} className="flex gap-4">
-                    <div className="relative w-16 h-20 bg-stone-100 border border-stone-100 flex-shrink-0">
-                      <Image src={item.product.images[0] || '/placeholder-product.jpg'} alt={item.product.name} fill className="object-cover" />
-                      <div className="absolute -top-2 -right-2 w-5 h-5 bg-stone-900 text-white rounded-full flex items-center justify-center text-[10px] font-mono">
-                        {item.quantity}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {allAllowDelivery && (
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod('DELIVERY')}
+                      className={`flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+                        deliveryMethod === 'DELIVERY'
+                          ? 'border-[#6B1D2F] bg-[#6B1D2F]/[0.04] ring-2 ring-[#6B1D2F]/15'
+                          : 'border-stone-200 bg-white hover:border-stone-300'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                          deliveryMethod === 'DELIVERY'
+                            ? 'bg-[#6B1D2F] text-white'
+                            : 'bg-stone-100 text-stone-500'
+                        }`}
+                      >
+                        <Truck className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-stone-950">Standard Delivery</p>
+                        <p className="text-xs text-stone-500">Delivered to your door</p>
                       </div>
-                    </div>
-                    <div className="flex-1 py-1 min-w-0">
-                      <h4 className="text-sm font-medium text-stone-900 line-clamp-1">{item.product.name}</h4>
-                      <div className="flex items-center gap-2 mt-1.5 text-xs text-stone-500">
-                        {item.size && <span className="bg-stone-50 px-2 py-0.5 rounded-md border border-stone-200">{item.size}</span>}
-                        {item.color && (
-                          <span 
-                            className="w-4 h-4 rounded-full border border-stone-200 shadow-sm shrink-0" 
-                            style={{ backgroundColor: item.color }}
-                            title={item.color}
-                          />
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                          deliveryMethod === 'DELIVERY'
+                            ? 'border-[#6B1D2F] bg-[#6B1D2F] text-white'
+                            : 'border-stone-300'
+                        }`}
+                      >
+                        {deliveryMethod === 'DELIVERY' && <Check className="h-3 w-3" strokeWidth={2.6} />}
+                      </span>
+                    </button>
+                  )}
+
+                  {allAllowPickup && (
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod('PICKUP')}
+                      className={`flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all ${
+                        deliveryMethod === 'PICKUP'
+                          ? 'border-[#6B1D2F] bg-[#6B1D2F]/[0.04] ring-2 ring-[#6B1D2F]/15'
+                          : 'border-stone-200 bg-white hover:border-stone-300'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                          deliveryMethod === 'PICKUP'
+                            ? 'bg-[#6B1D2F] text-white'
+                            : 'bg-stone-100 text-stone-500'
+                        }`}
+                      >
+                        <Store className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-stone-950">Studio Pickup</p>
+                        <p className="text-xs text-stone-500">Collect in person · Free</p>
+                      </div>
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                          deliveryMethod === 'PICKUP'
+                            ? 'border-[#6B1D2F] bg-[#6B1D2F] text-white'
+                            : 'border-stone-300'
+                        }`}
+                      >
+                        {deliveryMethod === 'PICKUP' && <Check className="h-3 w-3" strokeWidth={2.6} />}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Step 2: Delivery / Contact Address */}
+            <section className="rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-[0_6px_24px_-12px_rgba(28,25,23,0.06)] space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-lg font-semibold text-stone-950">
+                    2. {deliveryMethod === 'PICKUP' ? 'Your Contact Address' : 'Delivery Address'}
+                  </h2>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    {deliveryMethod === 'PICKUP'
+                      ? 'Used for distance estimates and studio order confirmation'
+                      : 'Select where your order should be delivered'}
+                  </p>
+                </div>
+
+                {formMode === 'none' && addresses.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={openNew}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 hover:border-[#6B1D2F]/40 hover:bg-[#6B1D2F]/5 hover:text-[#6B1D2F] px-3.5 py-1.5 text-xs font-semibold text-stone-700 transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add New</span>
+                  </button>
+                )}
+              </div>
+
+              {loadingAddresses ? (
+                <div className="space-y-3 py-2">
+                  {[1, 2].map((i) => (
+                    <div key={i} className="h-24 rounded-2xl bg-stone-100 animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <AnimatePresence mode="popLayout">
+                    {formMode !== 'new' &&
+                      addresses.map((addr) => {
+                        const isSelected = selectedAddressId === addr.id
+                        return (
+                          <motion.div
+                            key={addr.id}
+                            layout
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                          >
+                            {formMode === 'edit' && editingAddress?.id === addr.id ? (
+                              <AddressForm
+                                form={form}
+                                setForm={setForm}
+                                formMode="edit"
+                                addresses={addresses}
+                                savingAddress={savingAddress}
+                                handleSaveAddress={handleSaveAddress}
+                                closeForm={closeForm}
+                              />
+                            ) : (
+                              <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedAddressId(addr.id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault()
+                                    setSelectedAddressId(addr.id)
+                                  }
+                                }}
+                                className={`cursor-pointer rounded-2xl border p-4 transition-all ${
+                                  isSelected
+                                    ? 'border-[#6B1D2F] bg-[#6B1D2F]/[0.03] ring-2 ring-[#6B1D2F]/15'
+                                    : 'border-stone-200/90 bg-[#FAF8F5]/60 hover:border-stone-300 hover:bg-white'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex items-center gap-2">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-white border border-stone-200 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-stone-700">
+                                      {addr.type === 'WORK' ? (
+                                        <Briefcase className="h-3 w-3 text-[#6B1D2F]" />
+                                      ) : (
+                                        <Home className="h-3 w-3 text-[#6B1D2F]" />
+                                      )}
+                                      {addr.type}
+                                    </span>
+                                    {addr.isDefault && (
+                                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                        Default
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-2.5">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        openEdit(addr)
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-[#6B1D2F] transition-colors"
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                      <span>Edit</span>
+                                    </button>
+
+                                    <span
+                                      className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                                        isSelected
+                                          ? 'border-[#6B1D2F] bg-[#6B1D2F] text-white'
+                                          : 'border-stone-300 bg-white'
+                                      }`}
+                                    >
+                                      {isSelected && <Check className="h-3 w-3" strokeWidth={2.6} />}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="mt-2.5">
+                                  <h3 className="text-sm font-bold text-stone-950">
+                                    {addr.firstName} {addr.lastName}
+                                  </h3>
+                                  <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                                    {addr.street} · {addr.city}, {addr.state}{' '}
+                                    {addr.zipCode && `${addr.zipCode} · `}
+                                    {addr.country}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </motion.div>
+                        )
+                      })}
+
+                    {formMode === 'new' && (
+                      <motion.div
+                        key="new-form"
+                        layout
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                      >
+                        <AddressForm
+                          form={form}
+                          setForm={setForm}
+                          formMode="new"
+                          addresses={addresses}
+                          savingAddress={savingAddress}
+                          handleSaveAddress={handleSaveAddress}
+                          closeForm={closeForm}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </section>
+
+            {/* Studio Pickup Map & Distance List */}
+            {deliveryMethod === 'PICKUP' && pickupSellers.length > 0 && (
+              <motion.section
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-3xl border border-stone-200/80 bg-white p-5 sm:p-6 shadow-[0_6px_24px_-12px_rgba(28,25,23,0.06)] space-y-5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-serif text-lg font-semibold text-stone-950">
+                      Studio Collection Points
+                    </h2>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Pick up your order directly from the studio once notified
+                    </p>
+                  </div>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#6B1D2F]/10 text-[#6B1D2F]">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                </div>
+
+                <div className="h-[300px] sm:h-[340px] w-full overflow-hidden rounded-2xl border border-stone-200 bg-stone-100">
+                  <PickupMap userAddress={selectedAddress} sellers={pickupSellers} />
+                </div>
+
+                <div className="space-y-2.5">
+                  {pickupSellers.map((seller, idx) => {
+                    const dist =
+                      selectedAddress?.latitude &&
+                      selectedAddress?.longitude &&
+                      seller.lat &&
+                      seller.lng
+                        ? calculateDistance(
+                            selectedAddress.latitude,
+                            selectedAddress.longitude,
+                            seller.lat,
+                            seller.lng
+                          )
+                        : null
+
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-stone-100 bg-[#FAF8F5] p-3.5"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-stone-200 font-serif text-base font-semibold text-[#6B1D2F]">
+                            {seller.name.charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="truncate text-sm font-semibold text-stone-900">
+                              {seller.name}
+                            </h4>
+                            <p className="truncate text-xs text-stone-500">
+                              {seller.address || 'Studio location confirmed after order'}
+                            </p>
+                          </div>
+                        </div>
+                        {dist !== null && (
+                          <div className="shrink-0 text-right tabular-nums">
+                            <span className="block text-sm font-bold text-stone-950">
+                              {dist} km
+                            </span>
+                            <span className="text-[10px] font-medium text-stone-400">away</span>
+                          </div>
                         )}
                       </div>
-                    </div>
-                    <div className="py-1">
-                      <span className="text-sm font-medium text-stone-900">
-                        {item.product.currency} {((item.product.effectivePrice || item.product.price) * item.quantity).toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                    )
+                  })}
+                </div>
+              </motion.section>
+            )}
+
+            {/* Buyer Protection Card */}
+            <div className="rounded-3xl border border-emerald-200/70 bg-emerald-50/50 p-5 flex items-start gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 shadow-xs border border-emerald-100">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-stone-950">100% Protected Payment</h3>
+                <p className="text-xs leading-relaxed text-stone-600">
+                  Your payment is held safely by <strong>TrendiZip</strong> and released to the
+                  studio only after your order is fulfilled. Always pay through official checkout to
+                  stay protected.
+                </p>
               </div>
-
-              {/* Pricing */}
-              <div className="space-y-4 mb-6 pt-6 border-t border-stone-100">
-                <div className="flex justify-between text-sm">
-                  <span className="text-stone-500 font-light">Subtotal</span>
-                  <span className="font-medium">{cartItems[0]?.product?.currency || 'GHS'} {summary?.subtotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-stone-500 font-light flex items-center gap-1">Shipping <Info size={12} /></span>
-                  <span className="text-stone-500 font-mono text-xs uppercase tracking-widest">
-                    {deliveryMethod === 'PICKUP' ? 'Free (Pickup)' : 'Carrier Quote'}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-stone-500 font-light">Handling Fee (3%)</span>
-                  <span className="font-medium">{cartItems[0]?.product?.currency || 'GHS'} {((summary?.subtotal || 0) * 0.03).toFixed(2)}</span>
-                </div>
-              </div>
-
-              <div className="pt-6 border-t border-stone-200 mb-8">
-                <div className="flex justify-between items-end">
-                  <span className="font-serif text-stone-900">Total</span>
-                  <span className="text-3xl font-serif text-stone-900">
-                    {cartItems[0]?.product?.currency || 'GHS'} {summary?.estimatedTotal.toFixed(2)}
-                  </span>
-                </div>
-              </div>
-
-              <Button
-                onClick={handlePayNow}
-                disabled={isProcessing || !selectedAddressId || formMode !== 'none'}
-                className="w-full bg-stone-900 hover:bg-stone-800 text-white rounded-none py-7 font-mono text-sm uppercase tracking-widest shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {isProcessing ? <><LoadingMarker /> Processing...</> : 'Pay Now'}
-              </Button>
-
-              {formMode !== 'none' && (
-                <p className="text-center text-xs text-amber-600 mt-3 font-mono">Please finish editing your address first</p>
-              )}
-
-              <p className="text-center text-xs text-stone-400 mt-4 flex items-center justify-center gap-1 font-mono uppercase tracking-widest">
-                <ShieldCheck size={12} /> Powered by Paystack
-              </p>
             </div>
           </div>
 
+          {/* RIGHT 5 COLS: STICKY VELVET WINE & IVORY ORDER SUMMARY */}
+          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-24">
+            <div className="overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-[0_18px_45px_-20px_rgba(28,25,23,0.14)]">
+              {/* Velvet Wine Accent Top */}
+              <div className="bg-gradient-to-br from-[#2C0913] via-[#581425] to-[#6B1D2F] px-6 py-5 text-white">
+                <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-rose-200/85">
+                  Order Summary · {itemCount} {itemCount === 1 ? 'Piece' : 'Pieces'}
+                </p>
+                <div className="mt-1.5 flex items-baseline justify-between">
+                  <span className="font-serif text-2xl font-semibold">Total to Pay</span>
+                  <span className="text-2xl font-bold tabular-nums">
+                    GH₵{estimatedTotal.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-6 space-y-5">
+                {/* Compact Items Preview */}
+                <div className="max-h-[260px] overflow-y-auto space-y-3.5 pr-1">
+                  {cartItems.map((item) => (
+                    <div key={item.id} className="flex items-center gap-3.5">
+                      <div className="relative h-16 w-13 shrink-0 overflow-hidden rounded-xl bg-stone-100 border border-stone-200/70">
+                        <Image
+                          src={item.product.images?.[0] || '/placeholder-product.jpg'}
+                          alt={item.product.name}
+                          fill
+                          sizes="52px"
+                          className="object-cover"
+                        />
+                        <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-stone-950 px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
+                          {item.quantity}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="truncate text-sm font-semibold text-stone-900">
+                          {item.product.name}
+                        </h4>
+                        {(item.size || item.color) && (
+                          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-500">
+                            {item.size && (
+                              <span className="rounded bg-stone-100 px-1.5 py-0.5 font-medium">
+                                Size {item.size}
+                              </span>
+                            )}
+                            {item.color && (
+                              <span className="inline-flex items-center gap-1 rounded bg-stone-100 px-1.5 py-0.5 font-medium">
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full border border-stone-300"
+                                  style={{ backgroundColor: item.color }}
+                                />
+                                {!/^#([0-9A-F]{3}|[0-9A-F]{6})$/i.test(item.color.trim()) && (
+                                  <span>{item.color}</span>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-sm font-bold text-stone-950 tabular-nums">
+                        GH₵
+                        {(
+                          (item.product.effectivePrice || item.product.price) * item.quantity
+                        ).toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Pricing Breakdown */}
+                <div className="space-y-2.5 border-t border-stone-100 pt-4 text-sm">
+                  <div className="flex items-center justify-between text-stone-600">
+                    <span>Subtotal</span>
+                    <span className="font-semibold text-stone-900 tabular-nums">
+                      GH₵{subtotal.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-stone-600">
+                    <span>Delivery</span>
+                    <span className="text-xs font-semibold text-stone-500">
+                      {deliveryMethod === 'PICKUP' ? (
+                        <span className="text-emerald-700">Free (Studio Pickup)</span>
+                      ) : (
+                        'Carrier quote'
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-stone-600">
+                    <span>Handling fee (3%)</span>
+                    <span className="font-semibold text-stone-900 tabular-nums">
+                      GH₵{handlingFee.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-stone-100 pt-3 text-base font-bold text-stone-950">
+                    <span>Total</span>
+                    <span className="tabular-nums">GH₵{estimatedTotal.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Pay Now Button */}
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={handlePayNow}
+                    disabled={!canPay}
+                    className="flex h-13 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#581425] via-[#6B1D2F] to-[#84223A] hover:brightness-110 active:scale-[0.99] py-3.5 text-sm font-semibold text-white shadow-[0_14px_28px_-10px_rgba(107,29,47,0.55)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Initializing Payment...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-4 w-4" />
+                        <span>Pay GH₵{estimatedTotal.toFixed(2)} Now</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+
+                  {formMode !== 'none' && (
+                    <p className="text-center text-xs font-medium text-amber-700">
+                      Save your address above to continue to payment
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
+                    {['MTN MoMo', 'Telecel Cash', 'Visa', 'Mastercard'].map((method) => (
+                      <span
+                        key={method}
+                        className="rounded-md border border-stone-200/80 bg-stone-50 px-2 py-0.5 text-[10px] font-semibold text-stone-600"
+                      >
+                        {method}
+                      </span>
+                    ))}
+                  </div>
+
+                  <p className="flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Encrypted payment powered by Paystack</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── MOBILE STICKY PAY NOW DOCK ── */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200/80 bg-white/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur-xl shadow-[0_-8px_24px_-12px_rgba(28,25,23,0.16)] lg:hidden">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[10.5px] font-medium text-stone-400">
+              {formMode !== 'none' ? 'Save address first' : 'Total to Pay'}
+            </p>
+            <p className="text-lg font-bold text-stone-950 tabular-nums leading-tight">
+              GH₵{estimatedTotal.toFixed(2)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handlePayNow}
+            disabled={!canPay}
+            className="inline-flex h-11 flex-1 max-w-[220px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#581425] via-[#6B1D2F] to-[#84223A] px-5 text-sm font-semibold text-white shadow-md disabled:opacity-50"
+          >
+            {isProcessing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <>
+                <Lock className="h-3.5 w-3.5" />
+                <span>Pay Now</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </div>
   )
 }
 
-// AddressForm extracted outside of CheckoutPage to prevent focus loss issues
+// ── CLEAN ROUNDED ADDRESS FORM ──────────────────────────────────────────────
 interface AddressFormProps {
   form: typeof EMPTY_FORM
   setForm: React.Dispatch<React.SetStateAction<typeof EMPTY_FORM>>
   formMode: 'new' | 'edit'
   addresses: Address[]
+  savingAddress: boolean
   handleSaveAddress: (e: React.FormEvent) => Promise<void>
   closeForm: () => void
 }
 
-const AddressForm = ({ 
-  form, 
-  setForm, 
-  formMode, 
-  addresses, 
-  handleSaveAddress, 
-  closeForm
+const AddressForm = ({
+  form,
+  setForm,
+  formMode,
+  addresses,
+  savingAddress,
+  handleSaveAddress,
+  closeForm,
 }: AddressFormProps) => (
   <motion.form
-    initial={{ opacity: 0, y: -8 }}
+    initial={{ opacity: 0, y: -6 }}
     animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -8 }}
+    exit={{ opacity: 0, y: -6 }}
     onSubmit={handleSaveAddress}
-    className="bg-white border border-stone-200 p-8 space-y-6 overflow-hidden"
+    className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 sm:p-5 space-y-4"
   >
-    <div className="flex items-center justify-between mb-2">
-      <h3 className="font-serif text-xl">{formMode === 'edit' ? 'Edit Address' : 'New Delivery Address'}</h3>
+    <div className="flex items-center justify-between">
+      <h3 className="font-serif text-base font-semibold text-stone-950">
+        {formMode === 'edit' ? 'Edit Address' : 'New Delivery Address'}
+      </h3>
       {(addresses.length > 0 || formMode === 'edit') && (
-        <button type="button" onClick={closeForm} className="text-stone-400 hover:text-stone-900 transition-colors">
-          <X size={18} />
+        <button
+          type="button"
+          onClick={closeForm}
+          aria-label="Close address form"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-stone-400 hover:bg-white hover:text-stone-900 transition-colors"
+        >
+          <X className="h-4 w-4" />
         </button>
       )}
     </div>
 
-    {/* Address type toggle */}
-    <div className="flex gap-3">
-      {(['HOME', 'WORK'] as const).map(t => (
+    {/* Address Type Pill Switch */}
+    <div className="inline-flex rounded-full border border-stone-200 bg-white p-1">
+      {(['HOME', 'WORK'] as const).map((t) => (
         <button
           key={t}
           type="button"
-          onClick={() => setForm(f => ({ ...f, type: t }))}
-          className={`px-4 py-2 border text-xs font-mono uppercase tracking-widest transition-all ${form.type === t ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 text-stone-500 hover:border-stone-400'}`}
+          onClick={() => setForm((f) => ({ ...f, type: t }))}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+            form.type === t
+              ? 'bg-[#6B1D2F] text-white shadow-xs'
+              : 'text-stone-600 hover:text-stone-950'
+          }`}
         >
-          {t}
+          {t === 'WORK' ? <Briefcase className="h-3 w-3" /> : <Home className="h-3 w-3" />}
+          <span>{t === 'HOME' ? 'Home' : 'Work'}</span>
         </button>
       ))}
     </div>
 
-    <div className="grid grid-cols-2 gap-6">
-      <Field label="First Name" value={form.firstName} onChange={v => setForm(f => ({ ...f, firstName: v }))} />
-      <Field label="Last Name" value={form.lastName} onChange={v => setForm(f => ({ ...f, lastName: v }))} />
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <Field
+        label="First Name"
+        value={form.firstName}
+        onChange={(v) => setForm((f) => ({ ...f, firstName: v }))}
+      />
+      <Field
+        label="Last Name"
+        value={form.lastName}
+        onChange={(v) => setForm((f) => ({ ...f, lastName: v }))}
+      />
     </div>
-    <div className="space-y-1">
-      <label className="text-[10px] font-mono uppercase tracking-widest text-stone-500 ml-1">Street Address</label>
+
+    <div className="space-y-1.5">
+      <label className="text-xs font-semibold text-stone-700">Street Address</label>
       <AddressAutocomplete
         value={form.street}
-        onChange={v => setForm(f => ({ ...f, street: v }))}
+        onChange={(v) => setForm((f) => ({ ...f, street: v }))}
         onAddressSelect={(res: AddressResult) => {
-          setForm(f => ({
+          setForm((f) => ({
             ...f,
             street: res.street,
             city: res.city || f.city,
@@ -662,64 +1077,74 @@ const AddressForm = ({
             zipCode: res.zipCode || f.zipCode,
             country: res.country || f.country,
             latitude: res.latitude,
-            longitude: res.longitude
+            longitude: res.longitude,
           }))
         }}
       />
     </div>
-    <div className="grid grid-cols-2 gap-6">
-      <Field label="City" value={form.city} onChange={v => setForm(f => ({ ...f, city: v }))} />
-      <Field label="State / Region" value={form.state} onChange={v => setForm(f => ({ ...f, state: v }))} />
-    </div>
-    <div className="grid grid-cols-2 gap-6">
-      <Field label="Zip / Postal Code" value={form.zipCode} onChange={v => setForm(f => ({ ...f, zipCode: v }))} />
-      <Field label="Country" value={form.country} onChange={v => setForm(f => ({ ...f, country: v }))} />
+
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <Field
+        label="City"
+        value={form.city}
+        onChange={(v) => setForm((f) => ({ ...f, city: v }))}
+      />
+      <Field
+        label="Region / State"
+        value={form.state}
+        onChange={(v) => setForm((f) => ({ ...f, state: v }))}
+      />
     </div>
 
-    <AnimatePresence mode="wait">
-      {(form.latitude !== 0 || form.longitude !== 0) ? (
-        <motion.div 
-          key="coord-success"
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-          className="bg-emerald-50 border border-emerald-100 p-4 flex items-center gap-3 rounded-lg"
-        >
-          <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-emerald-200 shadow-sm">
-            <Check size={14} className="text-emerald-600" />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-800">✅ Location Verified for Map</p>
-            <p className="text-[10px] font-mono text-emerald-600">{form.latitude.toFixed(4)}, {form.longitude.toFixed(4)}</p>
-          </div>
-        </motion.div>
-      ) : (
-        <motion.div 
-          key="coord-missing"
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-          className="bg-amber-50 border border-amber-100 p-4 flex items-start gap-3 rounded-lg"
-        >
-          <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-amber-200 shadow-sm shrink-0">
-            <Info size={14} className="text-amber-600" />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-800">⚠️ Coordinates Missing</p>
-            <p className="text-[9px] text-amber-600 leading-relaxed italic">
-              Use &quot;Search&quot; or &quot;Detect&quot; above to add your address to the map for accurate distance calculation.
-            </p>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <Field
+        label="Postal / Digital Address"
+        value={form.zipCode}
+        onChange={(v) => setForm((f) => ({ ...f, zipCode: v }))}
+      />
+      <Field
+        label="Country"
+        value={form.country}
+        onChange={(v) => setForm((f) => ({ ...f, country: v }))}
+      />
+    </div>
 
-    <div className="pt-4 flex items-center gap-4">
-      <Button type="submit" variant="default" className="bg-stone-900 hover:bg-stone-800 text-white rounded-none px-8 py-6 font-mono text-xs uppercase tracking-widest">
-        {formMode === 'edit' ? 'Update Address' : 'Save Address'}
-      </Button>
-      {formMode === 'edit' && (
-        <button type="button" onClick={closeForm} className="text-stone-500 hover:text-stone-900 font-mono text-xs uppercase tracking-widest">
+    {/* Map Coordinate Verification Status */}
+    {form.latitude !== 0 || form.longitude !== 0 ? (
+      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+        <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+        <p className="text-xs text-emerald-800">
+          <span className="font-semibold">Location pinned for delivery</span>{' '}
+          <span className="font-mono text-[11px] text-emerald-700">
+            ({form.latitude.toFixed(4)}, {form.longitude.toFixed(4)})
+          </span>
+        </p>
+      </div>
+    ) : (
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5">
+        <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+        <p className="text-xs text-amber-800 leading-relaxed">
+          Use Search or Detect above to pin your location for accurate delivery distance.
+        </p>
+      </div>
+    )}
+
+    <div className="flex items-center gap-3 pt-1">
+      <button
+        type="submit"
+        disabled={savingAddress}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#6B1D2F] hover:bg-[#581425] px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-60"
+      >
+        {savingAddress && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        <span>{formMode === 'edit' ? 'Update Address' : 'Save Address'}</span>
+      </button>
+
+      {(addresses.length > 0 || formMode === 'edit') && (
+        <button
+          type="button"
+          onClick={closeForm}
+          className="rounded-full px-4 py-2.5 text-xs font-semibold text-stone-500 hover:bg-stone-200/60 hover:text-stone-900 transition-colors"
+        >
           Cancel
         </button>
       )}
@@ -727,15 +1152,23 @@ const AddressForm = ({
   </motion.form>
 )
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function Field({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+}) {
   return (
-    <div className="space-y-2">
-      <label className="font-mono text-xs uppercase tracking-widest text-stone-500">{label}</label>
+    <div className="space-y-1.5">
+      <label className="text-xs font-semibold text-stone-700">{label}</label>
       <input
         required
         value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full border-b border-stone-200 pb-2 focus:outline-none focus:border-stone-900 bg-transparent transition-colors text-stone-900"
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-[#6B1D2F] focus:outline-none focus:ring-2 focus:ring-[#6B1D2F]/15 transition-all"
       />
     </div>
   )

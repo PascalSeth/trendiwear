@@ -1,11 +1,13 @@
 'use client'
 
-import React, { useRef } from 'react'
-import { ShoppingBag, Check } from 'lucide-react'
+import React, { useMemo, useRef, useState } from 'react'
+import { ShoppingBag, Check, Loader2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
-import { useSession } from 'next-auth/react' // ADD THIS
+import { useSession } from 'next-auth/react'
+import { useRouter, usePathname } from 'next/navigation'
 import { useCartStore } from '@/lib/stores'
+import { cn } from '@/lib/utils'
 
 interface AddToCartButtonProps {
   productId: string
@@ -23,6 +25,10 @@ interface AddToCartButtonProps {
   hasVariations?: boolean
 }
 
+function norm(v?: string | null): string {
+  return (v || '').trim()
+}
+
 export function AddToCartButton({
   productId,
   className = '',
@@ -36,125 +42,168 @@ export function AddToCartButton({
   selectedColor,
   isOutOfStock = false,
   onShowSelection,
-  hasVariations = false
+  hasVariations = false,
 }: AddToCartButtonProps) {
-  const { status } = useSession() // GET SESSION STATUS
-  const isInCart = useCartStore(state => state.isInCart)
-  const addToCart = useCartStore(state => state.addToCart)
-  const removeFromCart = useCartStore(state => state.removeFromCart)
-  const pendingRef = useRef(false)
+  const { status } = useSession()
+  const router = useRouter()
+  const pathname = usePathname()
 
-  const productInCart = isInCart(productId)
+  const items = useCartStore((state) => state.items)
+  const addToCart = useCartStore((state) => state.addToCart)
+  const setDrawerOpen = useCartStore((state) => state.setDrawerOpen)
+
+  const pendingRef = useRef(false)
+  const [isPending, setIsPending] = useState(false)
+
+  const productInCart = useMemo(() => {
+    const hasFilter = selectedSize !== undefined || selectedColor !== undefined
+    if (hasFilter) {
+      return items.some(
+        (item) =>
+          item.productId === productId &&
+          norm(item.size) === norm(selectedSize) &&
+          norm(item.color) === norm(selectedColor)
+      )
+    }
+    return items.some((item) => item.productId === productId)
+  }, [items, productId, selectedSize, selectedColor])
 
   const handleCartAction = async (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
 
-    // Browsing sizes and colors does not require an account.
-    if (!productInCart && !isOutOfStock && hasVariations && !selectedSize && !selectedColor && onShowSelection) {
+    // Already in bag -> open the Your Bag drawer cleanly
+    if (productInCart) {
+      setDrawerOpen(true)
+      return
+    }
+
+    // Let guests browse sizes/colors first before requiring sign-in
+    if (!isOutOfStock && hasVariations && !selectedSize && !selectedColor && onShowSelection) {
       onShowSelection()
       return
     }
-    
-    // AUTH CHECK: If not logged in, prompt user
+
     if (status === 'unauthenticated') {
-      toast.error("Please login to add items to your bag", {
-        description: "You need an account to manage your shopping cart.",
-        duration: 3000,
+      const callbackUrl = encodeURIComponent(pathname || '/')
+      toast('Sign in to add items to your bag', {
+        description: 'Save items to your bag and check out faster.',
+        duration: 4000,
+        action: {
+          label: 'Sign In',
+          onClick: () => router.push(`/auth/signin?callbackUrl=${callbackUrl}`),
+        },
       })
       return
     }
 
     if (pendingRef.current) return
-    if (isOutOfStock && !productInCart) {
-      toast.error("Item is out of stock")
+    if (isOutOfStock) {
+      toast.error('This item is currently sold out')
       return
     }
 
     pendingRef.current = true
+    setIsPending(true)
 
-    if (productInCart) {
-      onCartChange?.(false)
-      const success = await removeFromCart(productId)
-      if (success) {
-        toast.success("Removed from bag", { duration: 1500 })
-      }
-      pendingRef.current = false
-    } else {
-      // For adding, we'll wait for the result to avoid fake success toasts
+    try {
       const success = await addToCart(productId, quantity, selectedSize, selectedColor)
       if (success) {
         onCartChange?.(true)
-        toast.success("Added to bag!", { duration: 1500 })
+        toast.success('Added to your bag', {
+          duration: 2400,
+          action: {
+            label: 'View Bag',
+            onClick: () => setDrawerOpen(true),
+          },
+        })
       }
+    } finally {
       pendingRef.current = false
+      setIsPending(false)
     }
   }
 
   const sizeClasses = {
     sm: 'w-4 h-4',
-    md: 'w-5 h-5',
-    lg: 'w-6 h-6'
+    md: 'w-4 h-4',
+    lg: 'w-5 h-5',
   }
 
   const buttonSizeClasses = {
     sm: 'p-2',
     md: 'p-2.5',
-    lg: 'p-3'
+    lg: 'p-3',
   }
 
-  // Bold & Modern variant styles
   const variantClasses = {
     default: `${buttonSizeClasses[size]} bg-stone-900 text-white rounded-full shadow-md hover:bg-black hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-200`,
     overlay: `${buttonSizeClasses[size]} bg-black/80 backdrop-blur-md text-white rounded-full shadow-2xl hover:bg-black hover:scale-110 active:scale-95 transition-all duration-300 ring-2 ring-white/20`,
     inline: 'text-stone-600 hover:text-black transition-colors duration-200',
-    primary: 'w-full bg-black hover:bg-stone-800 text-white py-4 px-8 rounded-full font-semibold tracking-wide flex items-center justify-center gap-3 shadow-lg hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-300',
-    card: 'pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/40 bg-[#FFFAEF] text-[#29271F] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/60 motion-reduce:transition-none'
+    primary:
+      'w-full bg-stone-950 hover:bg-stone-800 text-white py-3.5 px-6 rounded-full font-semibold tracking-wide flex items-center justify-center gap-2.5 shadow-lg hover:shadow-xl active:scale-[0.98] transition-all duration-200',
+    card: 'pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/40 bg-[#FFFAEF] text-[#29271F] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/60 motion-reduce:transition-none',
   }
 
-  // In-cart state styles
   const inCartClasses = {
-    default: 'bg-emerald-500 hover:bg-emerald-600 text-white',
-    overlay: 'bg-emerald-500 hover:bg-emerald-600 text-white ring-emerald-300/50',
-    inline: 'text-emerald-500',
-    primary: 'bg-emerald-500 hover:bg-emerald-600',
-    card: '!bg-[#EAF0E4] !text-[#4D6441] hover:!bg-[#DDE7D4]'
+    default: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+    overlay: 'bg-emerald-600 hover:bg-emerald-700 text-white ring-emerald-300/60',
+    inline: 'text-emerald-600',
+    primary: '!bg-emerald-600 hover:!bg-emerald-700 !text-white',
+    card: '!bg-[#EAF0E4] !text-[#2E4C24] hover:!bg-[#DDE7D4]',
   }
 
-  const shouldShowText = showText ?? (variant === 'primary' || variant === 'card')
-  const actionLabel = isOutOfStock ? 'Sold out' : (addLabel || 'Add to Bag')
+  const shouldShowText = showText ?? variant === 'primary'
+  const actionLabel = isOutOfStock ? 'Sold Out' : addLabel || 'Add to Bag'
 
   return (
     <motion.button
       type="button"
       onClick={handleCartAction}
-      whileTap={{ scale: 0.9 }}
-      className={`relative overflow-hidden ${variantClasses[variant]} ${className} ${productInCart ? inCartClasses[variant] : ''}`}
-      disabled={isOutOfStock && !productInCart}
-      aria-label={productInCart ? 'Remove from bag' : actionLabel}
-      title={productInCart ? 'Remove from bag' : actionLabel}
+      whileTap={{ scale: 0.94 }}
+      className={cn(
+        'relative overflow-hidden',
+        variantClasses[variant],
+        className,
+        productInCart && inCartClasses[variant]
+      )}
+      disabled={(isOutOfStock && !productInCart) || isPending}
+      aria-label={productInCart ? 'In your bag — open bag' : actionLabel}
+      title={productInCart ? 'In your bag — tap to view' : actionLabel}
     >
-      <AnimatePresence mode="wait">
-        {productInCart ? (
+      <AnimatePresence mode="wait" initial={false}>
+        {isPending ? (
+          <motion.span
+            key="loading"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.14 }}
+            className={shouldShowText ? 'flex items-center justify-center gap-2' : 'flex items-center justify-center'}
+          >
+            <Loader2 className={cn(sizeClasses[size], 'animate-spin')} />
+            {shouldShowText && <span>Adding...</span>}
+          </motion.span>
+        ) : productInCart ? (
           <motion.span
             key="in-cart"
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.5, opacity: 0 }}
+            initial={{ opacity: 0, scale: 0.75 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.75 }}
             transition={{ duration: 0.15 }}
-            className={shouldShowText ? 'flex items-center justify-center gap-3' : ''}
+            className={shouldShowText ? 'flex items-center justify-center gap-2' : 'flex items-center justify-center'}
           >
             <Check className={sizeClasses[size]} strokeWidth={2.5} />
-            {shouldShowText && <span>In Your Bag</span>}
+            {shouldShowText && <span>In Bag</span>}
           </motion.span>
         ) : (
           <motion.span
             key="add"
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.5, opacity: 0 }}
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
             transition={{ duration: 0.15 }}
-            className={shouldShowText ? 'flex items-center justify-center gap-3' : ''}
+            className={shouldShowText ? 'flex items-center justify-center gap-2' : 'flex items-center justify-center'}
           >
             <ShoppingBag className={sizeClasses[size]} strokeWidth={2} />
             {shouldShowText && <span>{actionLabel}</span>}

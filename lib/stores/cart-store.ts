@@ -55,9 +55,11 @@ interface CartState {
   summary: CartSummary | null
   isLoading: boolean
   isHydrated: boolean
+  isDrawerOpen: boolean
   error: string | null
 
   // Actions
+  setDrawerOpen: (open: boolean) => void
   fetchCart: () => Promise<void>
   addToCart: (productId: string, quantity?: number, size?: string, color?: string) => Promise<boolean>
   removeFromCart: (productId: string) => Promise<boolean>
@@ -66,8 +68,9 @@ interface CartState {
   clearCart: () => void
   
   // Selectors
-  isInCart: (productId: string) => boolean
-  getItemByProductId: (productId: string) => CartItem | undefined
+  isInCart: (productId: string, size?: string, color?: string) => boolean
+  getItemByProductId: (productId: string, size?: string, color?: string) => CartItem | undefined
+  getProductQuantity: (productId: string, size?: string, color?: string) => number
   getItemCount: () => number
 
   // Hydration
@@ -78,6 +81,25 @@ interface CartState {
 // STORE
 // ================================
 
+// Helper to match a cart item by productId + optional normalized size/color
+function normalizeVariantVal(val?: string | null): string {
+  return (val || '').trim()
+}
+
+function matchesCartVariant(
+  item: CartItem,
+  productId: string,
+  size?: string,
+  color?: string
+): boolean {
+  if (item.productId !== productId) return false
+  if (size === undefined && color === undefined) return true
+  return (
+    normalizeVariantVal(item.size) === normalizeVariantVal(size) &&
+    normalizeVariantVal(item.color) === normalizeVariantVal(color)
+  )
+}
+
 export const useCartStore = create<CartState>()(
   subscribeWithSelector((set, get) => ({
     // Initial State
@@ -85,7 +107,11 @@ export const useCartStore = create<CartState>()(
     summary: null,
     isLoading: true,
     isHydrated: false,
+    isDrawerOpen: false,
     error: null,
+
+    // Drawer control
+    setDrawerOpen: (open) => set({ isDrawerOpen: open }),
 
     // Set hydrated (call after initial fetch)
     setHydrated: () => set({ isHydrated: true }),
@@ -128,38 +154,51 @@ export const useCartStore = create<CartState>()(
       }
     },
 
-    // Add item to cart (optimistic)
+    // Add item to cart (optimistic, variant-aware)
     addToCart: async (productId, quantity = 1, size, color) => {
       const { items, summary } = get()
-      
-      // Check if already in cart - update quantity instead
-      const existingItem = items.find(item => item.productId === productId)
-      
-      // ALWAYS do optimistic update immediately for instant UI feedback
+      const normSize = normalizeVariantVal(size)
+      const normColor = normalizeVariantVal(color)
+      const tempId = `temp-${productId}-${normSize}-${normColor}-${Date.now()}`
+
+      // Match exact productId + size + color variant
+      const existingItem = items.find(
+        (item) =>
+          item.productId === productId &&
+          normalizeVariantVal(item.size) === normSize &&
+          normalizeVariantVal(item.color) === normColor
+      )
+
+      // Optimistic update immediately for instant UI feedback
       if (existingItem) {
-        // Existing item - update quantity
-        const optimisticItems = items.map(item => 
-          item.productId === productId 
+        const optimisticItems = items.map((item) =>
+          item.id === existingItem.id
             ? { ...item, quantity: item.quantity + quantity }
             : item
         )
-        const newSubtotal = Math.round(((summary?.subtotal || 0) + (existingItem.product.effectivePrice || existingItem.product.price) * quantity) * 100) / 100
-        set({ 
+        const newSubtotal =
+          Math.round(
+            ((summary?.subtotal || 0) +
+              (existingItem.product.effectivePrice || existingItem.product.price) * quantity) *
+              100
+          ) / 100
+        set({
           items: optimisticItems,
-          summary: summary ? { 
-            ...summary, 
-            itemCount: summary.itemCount + quantity,
-            subtotal: newSubtotal,
-            estimatedTotal: Math.round(newSubtotal * 1.03 * 100) / 100
-          } : null
+          summary: summary
+            ? {
+                ...summary,
+                itemCount: summary.itemCount + quantity,
+                subtotal: newSubtotal,
+                estimatedTotal: Math.round(newSubtotal * 1.03 * 100) / 100,
+              }
+            : null,
         })
       } else {
-        // New item - create placeholder for instant feedback
         const placeholderItem: CartItem = {
-          id: `temp-${productId}-${Date.now()}`,
+          id: tempId,
           quantity,
-          size: size || undefined,
-          color: color || undefined,
+          size: normSize || undefined,
+          color: normColor || undefined,
           productId,
           product: {
             id: productId,
@@ -173,15 +212,17 @@ export const useCartStore = create<CartState>()(
             isInStock: true,
             professional: { firstName: '', lastName: '' },
             allowPickup: true,
-            allowDelivery: true
-          }
+            allowDelivery: true,
+          },
         }
-        set({ 
+        set({
           items: [...items, placeholderItem],
-          summary: summary ? { 
-            ...summary, 
-            itemCount: summary.itemCount + quantity
-          } : { itemCount: quantity, subtotal: 0, estimatedTotal: 0 }
+          summary: summary
+            ? {
+                ...summary,
+                itemCount: summary.itemCount + quantity,
+              }
+            : { itemCount: quantity, subtotal: 0, estimatedTotal: 0 },
         })
       }
 
@@ -189,43 +230,54 @@ export const useCartStore = create<CartState>()(
         const response = await fetch('/api/cart', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ productId, quantity, size, color }),
+          body: JSON.stringify({
+            productId,
+            quantity,
+            size: normSize,
+            color: normColor,
+          }),
         })
 
         if (response.ok) {
           const data = await response.json()
-          // Update with server data (includes full item details)
           if (data.item) {
-            // Get current state (may have changed)
             const currentItems = get().items
-            const updatedItems = currentItems.map(item => 
-              (item.productId === productId || item.id.startsWith('temp-')) && item.productId === productId
-                ? data.item 
-                : item
-            ).filter(item => !item.id.startsWith('temp-') || item.productId !== productId)
-            
-            // If item wasn't in list (edge case), add it
-            if (!updatedItems.find(i => i.productId === productId)) {
+            let replaced = false
+            const updatedItems = currentItems
+              .map((item) => {
+                if (item.id === tempId || item.id === data.item.id) {
+                  replaced = true
+                  return data.item
+                }
+                return item
+              })
+              .filter((item) => item.id !== tempId)
+
+            if (!replaced) {
               updatedItems.push(data.item)
             }
-            
-            const newSubtotal = Math.round(updatedItems.reduce((sum, item) => 
-              sum + (item.product.effectivePrice || item.product.price) * item.quantity, 0
-            ) * 100) / 100
-            set({ 
+
+            const newSubtotal =
+              Math.round(
+                updatedItems.reduce(
+                  (sum, item) =>
+                    sum + (item.product.effectivePrice || item.product.price) * item.quantity,
+                  0
+                ) * 100
+              ) / 100
+            set({
               items: updatedItems,
               summary: {
                 itemCount: updatedItems.reduce((count, item) => count + item.quantity, 0),
                 subtotal: newSubtotal,
-                estimatedTotal: Math.round(newSubtotal * 1.03 * 100) / 100
-              }
+                estimatedTotal: Math.round(newSubtotal * 1.03 * 100) / 100,
+              },
             })
           }
           return true
         } else {
-          // Revert on failure
           set({ items, summary })
-          const errorData = await response.json()
+          const errorData = await response.json().catch(() => ({}))
           toast.error(errorData.error || 'Failed to add to bag')
           console.error('Failed to add to bag:', errorData.error)
           return false
@@ -370,14 +422,21 @@ export const useCartStore = create<CartState>()(
       set({ items: [], summary: null })
     },
 
-    // Check if product is in cart
-    isInCart: (productId) => {
-      return get().items.some(item => item.productId === productId)
+    // Check if product (or specific variant) is in cart
+    isInCart: (productId, size, color) => {
+      return get().items.some((item) => matchesCartVariant(item, productId, size, color))
     },
 
-    // Get cart item by product ID
-    getItemByProductId: (productId) => {
-      return get().items.find(item => item.productId === productId)
+    // Get cart item by product ID (and optional size/color)
+    getItemByProductId: (productId, size, color) => {
+      return get().items.find((item) => matchesCartVariant(item, productId, size, color))
+    },
+
+    // Get total quantity in bag for a product (or specific variant)
+    getProductQuantity: (productId, size, color) => {
+      return get()
+        .items.filter((item) => matchesCartVariant(item, productId, size, color))
+        .reduce((sum, item) => sum + item.quantity, 0)
     },
 
     // Get total item count
